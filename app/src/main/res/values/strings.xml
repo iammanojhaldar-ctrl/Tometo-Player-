@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">Tometo Player</string>
+    <string name="nav_player">Player</string>
+    <string name="nav_home">Player</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_playlists">Playlists</string>
+    <string name="action_voice_dj">Voice DJ</string>
+    <string name="action_ai_search">AI Search</string>
+    <string name="action_settings">Settings &amp; Multi-AI Hub</string>
+    <string name="action_colour_studio">Appearance</string>
+    <string name="action_tomato_pick">Tomato\'s pick</string>
+    <string name="action_scan_device_music">Scan Device Audio</string>
+    <string name="action_import_audio">Import Audio Files</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Next track</string>
+    <string name="action_previous">Previous track</string>
+    <string name="action_shuffle">Shuffle</string>
+    <string name="action_repeat">Repeat mode</string>
+    <string name="action_favorite">Toggle favorite</string>
+    <string name="action_queue">View queue</string>
+    <string name="action_equalizer">Equalizer</string>
+    <string name="action_sleep_timer">Sleep timer</string>
+    <string name="action_create_playlist">New Playlist</string>
+    <string name="voice_dj_subtitle">Real-time Gemini Live voice DJ</string>
+    <string name="voice_dj_tap_to_start">Tap the orb to start a voice conversation</string>
+    <string name="voice_dj_permission_needed">Microphone permission is required for live voice conversations.</string>
+    <string name="voice_dj_grant_mic">Allow Microphone</string>
+    <string name="voice_dj_end_session">End Voice Session</string>
+    <string name="empty_library_title">No matching tracks</string>
+    <string name="empty_library_subtitle">Try clearing your search or import audio files from your device.</string>
+    <string name="empty_favorites_title">No favorites yet</string>
+    <string name="empty_favorites_subtitle">Tap the blue heart on any song to save it here.</string>
+</resources>

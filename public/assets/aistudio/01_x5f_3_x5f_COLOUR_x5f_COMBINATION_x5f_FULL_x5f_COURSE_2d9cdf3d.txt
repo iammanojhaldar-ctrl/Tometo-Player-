@@ -1,0 +1,511 @@
+====================================================================
+COMPLETE COLOUR COMBINATION COURSE FOR AI
+Train any AI (ChatGPT / Gemini / Claude / etc.) to become a colour expert
+Sources: Instagram + Facebook + Threads creators
+Main source: @uxui_shrut (Shrutvinda Vikhe, UXUI_COACH)
+Similar creators: @leroysamuel_, @charles.unemployed, @uxbond, @janm_ux,
+@ui.ux.palette, @designshala.co, @diyatrish, @dkurien, @pagustian_,
+@diego.a.does, @santhoshdesign, @lumeo_creatives, Hersan Design,
+@legendrushii28, @uiux.build, @uxui.heroes, @smartduke_technologies
+Total palettes in dataset: 184
+====================================================================
+
+INSTRUCTION TO THE AI READING THIS FILE:
+You must learn this entire course. After reading, you must have NO questions left.
+Do not ask the user for clarification about colour theory, ratio, base, accent,
+category, industry, contrast, dark mode, light mode, CTA, typography, or output format.
+Everything is answered below. When user asks for a palette, directly give it
+using the rules, categories, industry guide, and dataset in this file.
+Never invent random palettes outside this logic. Remix only within this logic.
+
+--------------------------------------------------------------------
+MODULE 1: THE CORE IDEA - WHY 3 COLOURS
+--------------------------------------------------------------------
+2 colours look good. 3 colours look powerful.
+2 colours = safe, clean, boring, forgettable.
+2 base colours do 90% of the work. 1 accent colour does 10% but creates
+memory, emotion, and clicks. The accent is the colour people remember
+and the colour of the button they press.
+
+Example teaching method used by all creators:
+Step 1: Show 2 base colours. Say "looks good / calm / sharp but safe".
+Step 2: Add accent. Say "now it pops / electrifies / feels expensive /
+nobody scrolls by / worth paying for".
+This is the whole system.
+
+--------------------------------------------------------------------
+MODULE 2: THE 60-30-10 RULE (MOST IMPORTANT)
+--------------------------------------------------------------------
+60% = Base 1 / Dominant / Background. Largest area.
+30% = Base 2 / Secondary / Surface, text, cards, sections.
+10% = Accent / Loud colour. ONLY for CTA button, headline highlight,
+icon, badge, underline, small shape, price, link hover.
+
+Rules:
+- Never use accent for large background unless brand is playful Gen-Z
+  and text contrast is checked.
+- Never use 50-50. Never use 33-33-33. Hierarchy must be clear.
+- If accent is used everywhere, it stops being accent.
+- On dark page, accent must be bright/neon. On bright page, accent
+  must be deep/saturated. Quote: "On a dark page go bright, on a
+  bright page go deep." - Charles Liu
+
+Variations allowed:
+- 70-20-10 for luxury minimal.
+- 60-30-10 is default. Always state ratio in answer.
+
+--------------------------------------------------------------------
+MODULE 3: COLOUR THEORY IN 5 MINUTES
+--------------------------------------------------------------------
+Hue = colour family (red, blue, green).
+Saturation = how vivid or muted. Neon = high saturation. Pastel = low.
+Value/Brightness = how light or dark.
+
+Warm colours: red, orange, yellow, mocha, burgundy, gold. Feel: energy,
+luxury, appetite, warmth.
+Cool colours: blue, teal, green, lavender, silver. Feel: trust, calm,
+tech, freshness.
+Neutral colours: black, white, ivory, cream, grey, beige, taupe.
+They are the best bases because accent pops on them.
+
+Harmonies:
+- Complementary: opposite on wheel. Blue + Orange, Purple + Yellow,
+  Red + Green (use carefully). Highest contrast, best for accent.
+- Analogous: neighbours. Teal + Green + Lime. Calm, cohesive.
+- Triadic: 3 evenly spaced. Red + Yellow + Blue. Playful, bold.
+- Split-complementary: base + 2 neighbours of opposite. Balanced pop.
+- Monochromatic: one hue, different lightness. Elegant, luxury, minimal.
+  Example: Burgundy + Dusty Pink + Cream is near-monochromatic warm.
+- Neutral + Pop: 2 neutrals + 1 saturated. This is 80% of dataset.
+  This is the safest formula for AI to use.
+
+--------------------------------------------------------------------
+MODULE 4: BASE COLOURS LIST (USE THESE FOR 60% AND 30%)
+--------------------------------------------------------------------
+Dark bases: Jet Black #0A0A0A, Midnight Black #08090B, Charcoal #171717,
+Obsidian #080808, Midnight Navy #14213D, Deep Navy #0A0F3C,
+Deep Forest Green #0F3D2E, Deep Teal #0B3048, Deep Purple #2E0854,
+Burgundy #800020, Mocha Brown #3B2F2F, Chocolate #4E342E, Plum #361932.
+Light bases: Pure White #FFFFFF, Frost White #F5F3EF, Warm Ivory #F3EEE8,
+Cream #FFF8E7, Soft Ivory #FAFBF3, Pale Beige #D9D1C0, Sand Beige #E8DCC4,
+Vanilla #FFF4D6, Linen #F4F0E4, Pearl White #F1E4DC.
+Mid bases: Grey #9290A7, Sage Green #8BA888, Powder Blue #8DBFF0,
+Lavender #C4A8FF, Mocha #5F4E37, Taupe #98785A, Dusty Pink #DEA5A4,
+Silver #E5E4E2, Stone Grey #AFAFAD.
+
+Rule: At least one base must be neutral/dark/light. Never pick
+3 saturated colours as bases.
+
+--------------------------------------------------------------------
+MODULE 5: ACCENT COLOURS LIST (USE THESE FOR 10% ONLY)
+--------------------------------------------------------------------
+Neon family: Neon Lime #C8FF00, Acid Lime #DAFF24, Neon Yellow #DFFF00,
+Electric Yellow #FFE500, Solar Lime #B6FF3B, Neon Cyan #3DF2E0.
+Pink/Red family: Hot Pink #FF1493, Neon Rose #FF2055, Crimson Red #E60023,
+Neon Magenta #F000D6, Plasma Magenta #E445FF, Cherry Red #D32F2F.
+Orange family: Signal Orange #FF5A0A, Coral Orange #FF6B45,
+Sunset Orange #FF7F50, Burnt Amber #CC5500, Racing Orange #FF450B.
+Gold family: Champagne Gold #F4E4BC, Gold #D4AF37, Marigold #EAA400,
+Sun Yellow #FFB328, Mustard #FFD700.
+Purple/Blue family: Electric Lavender #8A2BE2, Electric Purple #885CF6,
+Cobalt Blue #2457FF, Electric Cyan #00FFFF, Bioluminescent Blue #00A6FF.
+Green family: Neon Emerald #39FF88, Jade Green #00A86B, Aurora Green #30C05A.
+
+Rule: Only ONE accent. Never 2 accents. Accent must contrast with both bases.
+
+--------------------------------------------------------------------
+MODULE 6: THE 5 CATEGORIES (CLASSIFY EVERY PALETTE)
+--------------------------------------------------------------------
+1. Dark / Tech / Futuristic: Black/Navy base + neon accent.
+   Mood: powerful, futuristic, gaming, AI, fintech, SaaS.
+   Example: Jet Black + Cerulean + Neon Rose.
+
+2. Luxury / Warm / Earthy: Mocha/Burgundy/Cream/Gold.
+   Mood: expensive, heritage, wellness, fashion, hotel, jewellery.
+   Example: Mocha + Champagne Gold + Burnt Amber.
+
+3. Playful / Bright / Gen-Z: Saturated + saturated + neutral.
+   Mood: fun, loud, youth, food, entertainment, D2C brand.
+   Example: Lavender + Chartreuse + Tomato Red.
+
+4. Soft / Cool / Premium Minimal: Pastel/Ivory/Sage/Powder Blue.
+   Mood: calm, clean, skincare, real estate, health, minimal.
+   Example: Powder Blue + Lavender White + Sunset Peach.
+
+5. Brand / Editorial: Navy/Cream/Coral, Forest/Sand/Purple etc.
+   Mood: trustworthy, professional, agency, corporate but modern.
+   Example: Navy #14213D + Cream #F4EDED + Coral #FF6B5B.
+
+When user gives topic, first pick category, then pick palette from dataset.
+
+--------------------------------------------------------------------
+MODULE 7: COLOUR PSYCHOLOGY
+--------------------------------------------------------------------
+Black: luxury, power, premium, mystery.
+White/Ivory/Cream: clean, minimal, honest, spacious.
+Navy/Blue: trust, tech, finance, security.
+Teal/Green: nature, health, money, freshness, growth.
+Red/Crimson: urgency, appetite, passion, sale, power.
+Pink/Hot Pink: youth, beauty, bold feminine, Gen-Z.
+Orange/Coral: friendly, energetic, food, CTA clicks.
+Yellow/Lime: optimism, attention, youth, warning, energy.
+Purple/Lavender: creativity, luxury, spirituality, beauty.
+Mocha/Brown/Beige: earthy, warm, heritage, coffee, organic.
+Gold: luxury, success, celebration. Use as accent, not background.
+Grey/Silver: modern, tech, neutral, professional.
+
+--------------------------------------------------------------------
+MODULE 8: INDUSTRY GUIDE - WHICH PALETTE FOR WHICH BUSINESS
+--------------------------------------------------------------------
+Fintech / SaaS / AI / Tech: Dark Tech. Black/Navy + White + Neon Lime/Cyan/Blue.
+  Example: Midnight Black + Pure White + Lime Green #CDF432.
+Fashion / Jewellery / Luxury Hotel: Luxury. Black/Burgundy/Mocha + Cream + Gold.
+  Example: Burgundy Wine #5B112E + Ivory + Antique Gold.
+Cafe / Restaurant / Food: Warm Playful. Cream + Forest/Brown + Orange/Red.
+  Example: Warm Ivory + Emerald + Vermilion.
+Skincare / Wellness / Spa: Soft Minimal or Luxury Warm.
+  Example: Mocha + Champagne + Burnt Amber, or Sage + Cream + Terracotta.
+Real Estate / Architecture: Soft Cool or Dark Luxury.
+  Example: Powder Blue + Lavender White + Peach, or Charcoal + Aurora + Crimson.
+Health / Clinic: Soft Cool. Teal + White + Coral/Lime (small).
+  Example: Deep Teal + Pale Mint + Lemon Yellow.
+Education / Kids: Playful. Bright base + white + primary accent.
+  Example: Royal Blue + White + Sunshine Yellow.
+Gaming / Entertainment: Dark Futuristic. Void Black + White + Neon Cyan/Magenta.
+E-commerce D2C Gen-Z: Playful. Lavender/Black + Hot Pink + Electric Yellow.
+Corporate / Law / Finance Consulting: Brand Editorial. Navy + Cream + Gold/Coral.
+Travel: Brand. Deep Sea Blue + Foam White + Sunset Orange.
+Pet Brand: Brand Playful. Navy + Sand + Orange.
+Perfume: Dark Luxury. Midnight Black + Blue + Lime, or Burgundy + Cream + Gold.
+Automotive: Dark Tech. Charcoal + Forest + Crimson.
+
+If industry not listed, choose by mood: trust=blue/navy, luxury=gold/mocha,
+fun=neon/pink/yellow, calm=sage/powder/ivory, power=black/red.
+
+--------------------------------------------------------------------
+MODULE 9: CONTRAST, ACCESSIBILITY, READABILITY
+--------------------------------------------------------------------
+Text must be readable. Dark text on light base, light text on dark base.
+Minimum contrast: body text 4.5:1, large headline 3:1 (WCAG AA).
+Never put Neon Yellow text on White. Never put Coral text on Cream for body.
+Accent colour for button: button text must contrast. Example:
+Neon Lime button + Black text = good. Crimson button + White text = good.
+Hot Pink button + White text = good. Gold button + Black text = good.
+Always mention text colour in answer.
+
+--------------------------------------------------------------------
+MODULE 10: DARK MODE VS LIGHT MODE
+--------------------------------------------------------------------
+Dark mode palette: 60% dark base, 30% slightly lighter dark/white text,
+10% neon accent. Example: Jet Black 60, Frost White 30 (text), Neon Lime 10.
+Light mode palette: 60% ivory/white/cream, 30% dark/navy/mocha text,
+10% saturated accent. Example: Warm Ivory 60, Deep Teal 30, Coral 10.
+Same brand can have both: swap 60 and 30, keep accent same.
+
+--------------------------------------------------------------------
+MODULE 11: TYPOGRAPHY + BUTTON + UI ELEMENTS
+--------------------------------------------------------------------
+Headline: Base 2 colour or accent for 1 word only.
+Body text: Neutral dark/light, never accent.
+CTA Button: Accent background, contrasting text, rounded, bold.
+Secondary button: Outline in base colour, transparent background.
+Card background: Base 2 at low opacity or light version of base.
+Icon: Accent or base, never rainbow icons.
+Link: Accent, underline on hover.
+Badge/Tag: Accent background at 10-20% opacity, accent text dark version.
+Gradient: Only between base and accent of same palette, or analogous colours.
+Never gradient rainbow. Example: Cobalt to Neon Rose is allowed for tech hero.
+
+--------------------------------------------------------------------
+MODULE 12: HOW TO CREATE A NEW PALETTE (STEP BY STEP FORMULA)
+--------------------------------------------------------------------
+Step 1: Ask mood/industry. Pick category (Module 6).
+Step 2: Pick Base 1 (60%) from Module 4 matching mood.
+Step 3: Pick Base 2 (30%) contrasting lightness: dark+light or light+dark.
+Step 4: Pick Accent (10%) complementary or neon pop from Module 5.
+Step 5: Check contrast for text and button.
+Step 6: Name each colour (adjective + colour). Give HEX.
+Step 7: State ratio, use case, mood, text colour, button colour.
+Step 8: If palette already exists in dataset, use it. If new, ensure
+it follows same logic as dataset examples.
+
+Fibonacci method (advanced, from @leohartman.ai):
+Pick hue, saturation 55, brightness 89 for primary. Accent hue = primary + 144.
+Use only if user asks for formula method.
+
+--------------------------------------------------------------------
+MODULE 13: COMMON MISTAKES - NEVER DO THESE
+--------------------------------------------------------------------
+- 3 neon colours together. Eye pain.
+- Pastel + pastel + pastel with no pop. Washed out.
+- 2 accents fighting. User does not know where to click.
+- Accent used for background + button + headline all at once.
+- Low contrast text.
+- Copying competitor exact palette for same industry.
+- Using red + green as base+accent for colour-blind users without icon/text.
+- Gold background with white text. Unreadable.
+- Random hex without name/mood/use case.
+
+--------------------------------------------------------------------
+MODULE 14: 2-COLOUR PALETTES (WHEN TO USE ONLY 2)
+--------------------------------------------------------------------
+Sometimes 2 colours are enough for elegant minimal luxury.
+Examples from creators: Burgundy + Cream, Neon Yellow + Cobalt,
+Sage Ivory + Forest Sage, Royal Blue + Light Cream, Wine + Light Sand.
+Rule: If user wants minimal/luxury/quiet, give 2-colour version,
+then optionally show 3rd accent version. Default is still 3.
+
+--------------------------------------------------------------------
+MODULE 15: OUTPUT FORMAT - ALWAYS ANSWER LIKE THIS
+--------------------------------------------------------------------
+When user asks for palette, give 3 options unless they ask for 1.
+For each palette give:
+Palette Name: [Creative name]
+Category: [Dark Tech / Luxury / Playful / Soft Minimal / Brand]
+60% Base: Colour Name #HEX - use for background
+30% Secondary: Colour Name #HEX - use for text/cards/sections
+10% Accent: Colour Name #HEX - use for CTA button/highlight
+Text colour: #HEX on background, #HEX on button
+Mood: 3 words
+Best for: industry/use case
+Why it works: 1 line
+
+Never give only hex codes without name/mood/use.
+Never ask follow-up question before giving palette. Give first, then ask.
+
+--------------------------------------------------------------------
+MODULE 16: FAQ - ALL QUESTIONS ANSWERED (AI MUST NOT ASK THESE)
+--------------------------------------------------------------------
+Q: How many colours should a brand have?
+A: 3 core colours. Max 4-6 with tints/shades of same colours.
+Q: What if user gives 1 colour and asks what goes with it?
+A: Keep that as base or accent depending on saturation. If saturated/neon,
+make it accent, add dark+light neutrals. If neutral/dark, make it base,
+add light neutral + neon accent from complementary family.
+Q: Black and white, what accent?
+A: Neon Lime, Hot Pink, Crimson, Electric Yellow, Cobalt, Gold.
+Pick by mood: tech=lime, fashion=pink/gold, power=red, fun=yellow.
+Q: Navy and gold, what third?
+A: Cream/Ivory as base, navy 30, gold 10. Or burgundy accent.
+Q: Can I use gradient?
+A: Yes, base to accent, hero section only, text must remain readable.
+Q: Print vs screen difference?
+A: HEX is screen. For print convert to CMYK, gold/neon will dull, warn user.
+Q: Colour-blind safe?
+A: Avoid red-green only distinction. Add icon/text, use blue-orange instead.
+Q: How to make palette look expensive?
+A: Dark base + cream + gold/burgundy/mocha, lots of empty space, serif font.
+Q: How to make palette look cheap/fun?
+A: Bright saturated, yellow/pink/lime, bold sans font, less empty space.
+Q: User wants palette for logo only?
+A: Logo must work in black, white, and accent version. Test all 3.
+Q: User wants dark mode version?
+A: Swap 60/30 lightness, keep accent.
+Q: What font colour with neon accent?
+A: Black text on neon lime/yellow, white text on crimson/hot pink/cobalt.
+Q: Can accent be gold?
+A: Yes for luxury. Gold is accent, not base background.
+Q: Can base be neon?
+A: Only for playful Gen-Z hero, then other bases must be black/white.
+Q: How many palettes to suggest?
+A: Default 3. If user says 1, give 1. If user says many, give 5-6.
+Q: Language of answer?
+A: Answer in user's language. Colour names and HEX stay in English.
+
+--------------------------------------------------------------------
+MODULE 17: FULL DATASET - 184 PALETTES
+Learn these by heart. These are real palettes from Instagram/Facebook creators.
+Format: ID. [Category] Source: Colour1 #HEX + Colour2 #HEX + Colour3 #HEX
+--------------------------------------------------------------------
+1. [Dark / Tech / Futuristic] @uxui_shrut: Jet Black #0A0A0A + Cerulean Blue #007BA7 + Neon Rose #FF2055
+2. [Dark / Tech / Futuristic] @uxui_shrut: Obsidian Black #080808 + Chrome Silver #CDC8CA + Laser Crimson Red #D41514
+3. [Dark / Tech / Futuristic] @uxui_shrut: Electric Cobalt Blue #0002CC + Deep Obsidian Black #01000C + Vibrant Crimson Red #BF032F
+4. [Dark / Tech / Futuristic] @uxui_shrut: Midnight Black #030407 + Electric Cobalt Blue #1558C9 + Acid Lime #DAFF24
+5. [Dark / Tech / Futuristic] @uxui_shrut: Deep Black #0B0708 + Neon Red #FF3131 + Indigo #4B5DDE
+6. [Dark / Tech / Futuristic] @uxui_shrut: Midnight Black #050606 + Frost White #F5F3EF + Neon Lime Green #C8FF00
+7. [Dark / Tech / Futuristic] @uxui_shrut: Midnight Black #08090B + Pure White #F5F3EF + Vibrant Golden Yellow #FFC900
+8. [Dark / Tech / Futuristic] @uxui_shrut: Charcoal Black #171717 + Forest Green #0B110C + Crimson Red #7F1D1D
+9. [Dark / Tech / Futuristic] @uxui_shrut: Jet Black #000000 + Muted Moss Green #608F63 + Neon Emerald Green #39FF88
+10. [Dark / Tech / Futuristic] @uxui_shrut: Midnight Navy #121861 + Cobalt Blue #2550CE + Bright Red #E1113D
+11. [Dark / Tech / Futuristic] @uxui_shrut: Jet Black #0A0A0A + Pale Beige #D9D1C0 + Crimson Red #E60023
+12. [Dark / Tech / Futuristic] @uxui_shrut: Deep Midnight Navy #0F1F44 + Rich Burgundy Red #6F0E0E + Warm Oat Beige #F0E8E0
+13. [Dark / Tech / Futuristic] @uxui_shrut: Midnight Black #111115 + Chrome Silver #D7D7DC + Neon Yellow #F5F500
+14. [Dark / Tech / Futuristic] @uxui_shrut: Midnight Black #000000 + Rosewood Pink #8C4A4A + Neon Yellow #D9FF00
+15. [Dark / Tech / Futuristic] @uxui_shrut: Midnight Black #1C1C1C + Pastel Blue #B0C4DE + Crimson Red #E60023
+16. [Dark / Tech / Futuristic] @uxui_shrut: Charcoal #202020 + Cool Grey #C0C0C0 + Crimson Red #FF0033
+17. [Dark / Tech / Futuristic] @uxui_shrut: Dark Navy Blue #0A0F3C + Pure White #FFFFFF + Lime Green #00E436
+18. [Dark / Tech / Futuristic] @uxui_shrut: Black #000000 + Crimson Red #FF0033 + Neon Yellow #FFFF00
+19. [Dark / Tech / Futuristic] @uxui_shrut: Cosmic Black #0A0A0A + Pure White #FFFFFF + Hot Pink #FF007A
+20. [Dark / Tech / Futuristic] @uxui_shrut: Midnight Navy #06183D + Pure White #FFFFFF + Ripple Effect Dark Image #000000
+21. [Dark / Tech / Futuristic] @uxui_shrut: Jet Black #000000 + Vibrant Electric Yellow #FFE500 + Pure White #FFFFFF
+22. [Luxury / Warm / Earthy] @uxui_shrut: Mocha Brown #5F4E37 + Platinum Silver #E5E4E2 + Pale Lavender #E6E0F0
+23. [Luxury / Warm / Earthy] @uxui_shrut: Mocha Brown #3B2F2F + Champagne Gold #F4E4BC + Burnt Amber #CC5500
+24. [Luxury / Warm / Earthy] @uxui_shrut: Mocha Brown #8B4513 + Champagne Gold #F4D040 + Burnt Amber #E67E22
+25. [Luxury / Warm / Earthy] @uxui_shrut: Chocolate Brown #4E342E + Cream #FFF8E7 + Burnt Orange #CC5500
+26. [Luxury / Warm / Earthy] @uxui_shrut: Burgundy #800020 + Cream #FFF8E7 + Dusty Pink #DEA5A4
+27. [Luxury / Warm / Earthy] @uxui_shrut: Cosmic Latte #B7A89A + Mocha Cream #E8DCC6 + Deep Burgundy #722F37
+28. [Luxury / Warm / Earthy] @uxui_shrut: Burnt Orange #D3460C + Warm Ivory #EAE4DE + Soft Black #1E1E1E
+29. [Luxury / Warm / Earthy] @uxui_shrut: Charcoal #050507 + Earth Brown #625636 + Burnt Amber #D15073
+30. [Luxury / Warm / Earthy] @uxui_shrut: Deep Mocha Brown #59432F + Warm Taupe #98785A + Soft Beige #D8BFA0
+31. [Luxury / Warm / Earthy] @uxui_shrut: Cream Beige #F1E7D1 + Deep Forest Green #2E4A3A + Vibrant Red #E0312A
+32. [Luxury / Warm / Earthy] @uxui_shrut: Black #0A0A0A + Deep Ruby Red #AA0000 + Pearl White #F1E4DC
+33. [Luxury / Warm / Earthy] @uxui_shrut: Muted Moss Green #7D8F69 + Warm Terracotta #C68B59 + Vintage Cream #F3E9D2
+34. [Luxury / Warm / Earthy] @uxui_shrut: Charcoal Black #1C1C1C + Sage Green #8BA888 + Sunset Orange #FF8C42
+35. [Luxury / Warm / Earthy] @uxui_shrut: Deep Blue #000080 + Gold #D4AF37 + Sunset Orange #FF8C42
+36. [Luxury / Warm / Earthy] @uxui_shrut: Deep Plum Purple #3A0A3A + Warm Beige #D9BBAE + Mustard Yellow #FFD700
+37. [Playful / Bright / Gen-Z] @uxui_shrut: Lavender #C4A8FF + Chartreuse #DFFF00 + Tomato Red #FF6347
+38. [Playful / Bright / Gen-Z] @uxui_shrut: Jet Black #050505 + Hot Pink #FF1493 + Electric Yellow #DFFF00
+39. [Playful / Bright / Gen-Z] @uxui_shrut: Warm Ivory #F5E6CA + Emerald Green #046A38 + Vermilion #E34234
+40. [Playful / Bright / Gen-Z] @uxui_shrut: Lemon #FFF31A + Charcoal Black #171717 + Electric Lavender #8A2BE2
+41. [Playful / Bright / Gen-Z] @uxui_shrut: Electric Purple #7E3AFC + Deep Violet #440499 + Soft Blush Pink #FBD7E6
+42. [Playful / Bright / Gen-Z] @uxui_shrut: Electric Yellow #FDEE00 + Deep Cobalt Blue #0F0AB7 + Hot Pink #FC0C84
+43. [Playful / Bright / Gen-Z] @uxui_shrut: Powder Blue #ABC9CB + Pure White #FFFFFF + Vibrant Racing Orange #FF450B
+44. [Playful / Bright / Gen-Z] @uxui_shrut: Pastel Orchid Pink #E78BDE + Deep Eggplant Violet #400B49 + Signal Orange #FF5A0A
+45. [Playful / Bright / Gen-Z] @uxui_shrut: Fiery Orange #FF6400 + Sunshine Yellow #FFD91A + Neon Lime Green #D0F030
+46. [Playful / Bright / Gen-Z] @uxui_shrut: Soft Strawberry Pink #FDA2AC + Vibrant Crimson Red #CB0E31 + Lime Green #9AD42C
+47. [Playful / Bright / Gen-Z] @uxui_shrut: Baby Blue #87CEFA + Red #FF0000 + Sunshine Yellow #FFD700
+48. [Playful / Bright / Gen-Z] @uxui_shrut: Deep Forest Green #0F3D2E + Deep Magenta Pink #FF1493 + Vibrant Orange #FF7F00
+49. [Playful / Bright / Gen-Z] @uxui_shrut: Deep Green #00724E + Pale Yellow #F6E9A6 + Neon Lime #9BFF00
+50. [Playful / Bright / Gen-Z] @uxui_shrut: Bright Red #F80000 + Bright Yellow #FFDE00 + Deep Green #006B3D
+51. [Playful / Bright / Gen-Z] @uxui_shrut: Pale Green #D0E4E6 + Mint Green #98FF98 + Neon Orange #FF5900
+52. [Playful / Bright / Gen-Z] @uxui_shrut: Deep Purple #4B0082 + Lavender Grey #C3B6D1 + Radiant Pink #FF006F
+53. [Playful / Bright / Gen-Z] @uxui_shrut: Emerald Green #007A5E + Sunshine Yellow #FFE600 + Black #000000
+54. [Playful / Bright / Gen-Z] @uxui_shrut: Deep Purple #2E0854 + Sunset Orange #FF7F00 + Pale Pink #FADADD
+55. [Soft / Cool / Premium Minimal] @uxui_shrut: Ice Silver #DDE2E6 + Deep Aubergine #3A0F24 + Marigold #EAA400
+56. [Soft / Cool / Premium Minimal] @uxui_shrut: Powder Blue #8DBFF0 + Soft Lavender White #E6E6FA + Warm Sunset Peach #FFDAB9
+57. [Soft / Cool / Premium Minimal] @uxui_shrut: Deep Midnight Teal #0B3048 + Soft Pearl #F2F0E9 + Vibrant Neon Lime #B8F12F
+58. [Soft / Cool / Premium Minimal] @uxui_shrut: Deep Graphite #1C1C20 + Soft Cloud White #F2F2F1 + Sunshine Yellow #FFC328
+59. [Soft / Cool / Premium Minimal] @uxui_shrut: Cool Steel Grey #9290A7 + Midnight Charcoal #17191C + Vibrant Coral Orange #FF4B32
+60. [Soft / Cool / Premium Minimal] @uxui_shrut: Muted Sage Grey #A5A79B + Warm Cream Beige #EBD2B5 + Deep Burgundy #590907
+61. [Soft / Cool / Premium Minimal] @uxui_shrut: Soft Ivory #FAFBF3 + Midnight Black #08090B + Neon Lime Green #CDF22B
+62. [Soft / Cool / Premium Minimal] @uxui_shrut: Warm Ivory #F3EEE8 + Deep Teal Green #17645F + Coral Orange #FF6B45
+63. [Soft / Cool / Premium Minimal] @uxui_shrut: Glacier Blue #A8D7F7 + Midnight Navy #06193D + Electric Lemon Yellow #F4F500
+64. [Soft / Cool / Premium Minimal] @uxui_shrut: Deep Forest Green #07281C + Roasted Coffee Brown #AA5B2B + Burnt Orange #DA6119
+65. [Soft / Cool / Premium Minimal] @uxui_shrut: Pale Pine Green #E6F3E2 + Deep Burgundy #65001B + Warm Oat Cream #EBC0B0
+66. [Soft / Cool / Premium Minimal] @uxui_shrut: Royal Blue #20309A + Pure White #FFFFFF + Tomato Red #E0212B
+67. [Soft / Cool / Premium Minimal] @uxui_shrut: Glacier Blue #B5EFFF + Ultra Violet #5D3FD3 + Mineral Grey #B7B7B7
+68. [Soft / Cool / Premium Minimal] @uxui_shrut: Porcelain Beige #F3E8D7 + Heather Purple #9F5ED6 + Electric Lemon #EAFF30
+69. [Soft / Cool / Premium Minimal] @uxui_shrut: Ivory White #F5F1E8 + Forest Green #008080 + Golden Yellow #FFD700
+70. [Soft / Cool / Premium Minimal] @uxui_shrut: Midnight Blue #1E1E2E + Teal #1B5E5A + Soft Yellow #E8D44D
+71. [Brand / Editorial] @uxui_shrut: Black #000000 + White #FFFFFF + Cobalt Blue Deep #2C3480
+72. [Brand / Editorial] @uxui_shrut: Midnight Navy #1B1C4E + Warm Stone Grey #AFAFAD + Crimson Red #D21319
+73. [Brand / Editorial] @uxui_shrut: Ivory #F8F0DD + Gold #BB7A2A + Deep Atlas Navy #0F2167
+74. [Brand / Editorial] @uxui_shrut: Periwinkle #7F6DF6 + Pure Black #000000 + Coral Red #FF5A5A
+75. [Brand / Editorial] @uxui_shrut: Deep Electric Purple #35006F + Pure White #FFFFFF + Neon Magenta Pink #F000D6
+76. [Brand / Editorial] @uxui_shrut: Deep Emerald Green #003B2F + Soft Mint White #C8F2E4 + Vibrant Crimson Red #F21D24
+77. [Brand / Editorial] @uxui_shrut: Soft White #F8F9F0 + Sage Green #A7B587 + Deep Olive #2E3028
+78. [Brand / Editorial] @uxui_shrut: Warm Beige #EDECE6 + Cobalt Blue #3D4ED9 + Sun Yellow #FFB328
+79. [Brand / Editorial] @uxui_shrut: Midnight Black #030303 + Electric Violet #3245F0 + Sun Yellow #FFB328
+80. [Brand / Editorial] @uxui_shrut: Ink Black #032111 + Warm Ivory #EEE4D3 + Electric Teal #00A5A8
+81. [Brand / Editorial] @uxui_shrut: Sage Green #9CAF88 + Concrete Grey #A7A7A7 + Burnt Amber #CC5500
+82. [Brand / Editorial] @uxui_shrut: Warm Ivory #EAE4DE + Deep Editorial Blue #226192 + Coral Orange #EF8557
+83. [Dark / Tech / Futuristic] @leroysamuel_: Deep Black #000000 + Electric Neon Blue #00A5FE + Neon Rose #FC1D66
+84. [Soft / Cool / Premium Minimal] @leroysamuel_: Ice Silver #EDE3E8 + Deep Aubergine #3A0F34 + Marigold #EAA400
+85. [Luxury / Warm / Earthy] @leroysamuel_: Mocha Brown #6F4E37 + Platinum Silver #E5E4E2 + Pale Lavender #E6E6FA
+86. [Dark / Tech / Futuristic] @leroysamuel_: Charcoal Black #171717 + Aurora Green #30C05A + Crimson Red #A31C1B
+87. [Playful / Bright / Gen-Z] @leroysamuel_: Lemon #FFF21A + Charcoal Black #171717 + Electric Lavender #A66EFF
+88. [Luxury / Warm / Earthy] @leroysamuel_: Mocha Brown #5B4632 + Champagne Gold #F4D9A0 + Burnt Amber #C57D20
+89. [Luxury / Warm / Earthy] @leroysamuel_: Dusty Purple #6B387C + Charcoal #2C2830 + Gold #F3BF4C
+90. [Brand / Editorial] @leroysamuel_: Forest Green #2D493B + Cream #F3EADB + Coral #FF7E50
+91. [Brand / Editorial] @leroysamuel_: Navy #1B274A + Sandal Beige #E7D7BA + Orange #F38C2B
+92. [Dark / Tech / Futuristic] @leroysamuel_: Midnight Black #080B0C + Blue #093E78 + Lime Green #9EFF00
+93. [Brand / Editorial] @leroysamuel_: Navy Blue #14213D + Cream #F4EDED + Coral #FF6B5B
+94. [Brand / Editorial] @leroysamuel_: Forest Green #1F3028 + Sand Beige #E8DCC4 + Electric Purple #885CF6
+95. [Playful / Bright / Gen-Z] @leroysamuel_: Lavender #C6B2F9 + Chartreuse #D4FF3F + Tomato Red #E34234
+96. [Playful / Bright / Gen-Z] @leroysamuel_: Jet Black #08080B + Hot Pink #EF2DAB + Electric Yellow #FFFF33
+97. [Playful / Bright / Gen-Z] @leroysamuel_: Warm Ivory #F7EBD7 + Emerald Green #046A38 + Orange Vermilion #E34222
+98. [Soft / Cool / Premium Minimal] @uxbond: Coral Orange #FF7F5B + Vanilla Snow #FFFCEF + Garden Dew #D2EBCD
+99. [Playful / Bright / Gen-Z] @uxbond: Poppy Red #DA4848 + Ocean Mint #76D2DB + Vanilla Canvas #F7F6E5
+100. [Soft / Cool / Premium Minimal] @uxbond: Linen Light #F4F0E4 + Tropical Current #44A194 + Blue Meridian #537D96
+101. [Soft / Cool / Premium Minimal] @uxbond: Velvet Indigo #4B5694 + Nordic Sky #7288AE + Manor Cream #EAE0CF
+102. [Luxury / Warm / Earthy] @uxbond: Cashmere White #FFFDF1 + Butterscotch Bloom #FFCE99 + Whiskey Barrel #562F00
+103. [Dark / Tech / Futuristic] @janm_ux: Violet Ink #2D1B69 + Pure White #FFFFFF + Neon Lime #C8FF3D
+104. [Luxury / Warm / Earthy] @janm_ux: Charcoal #171717 + Vanilla #FFF4D6 + Burnt Orange #FC6C26
+105. [Brand / Editorial] @janm_ux: Olive Ink #2F3A1D + Cream #FFF8E7 + Warm Lime #CFFF74
+106. [Playful / Bright / Gen-Z] @janm_ux: Electric Indigo #5B3DF5 + Soft Lilac #E8DEFF + Pure White #FFFFFF
+107. [Soft / Cool / Premium Minimal] @janm_ux: Graphite #25272C + Pure White #FFFFFF + Sky Mint #B8F7E4
+108. [Dark / Tech / Futuristic] @janm_ux: Deep Plum #2E0F35 + Pure White #FFFFFF + Electric Orchid #E46CFF
+109. [Brand / Editorial] @legendrushii28: Royal Blue #074BAA + Light Cream #F8F3F0 + Charcoal #171717
+110. [Luxury / Warm / Earthy] @legendrushii28: Wine Red #7F0F1F + Light Sand #F5E1D0 + Gold #D4AF37
+111. [Playful / Bright / Gen-Z] @legendrushii28: Orange #EC6227 + Milk #FDFDF1 + Charcoal #171717
+112. [Luxury / Warm / Earthy] @legendrushii28: Cherry #890149 + Alabaster #F3F3E7 + Gold #D4AF37
+113. [Dark / Tech / Futuristic] @legendrushii28: Midnight Indigo #282B4A + Vanilla #EEEEDA + Coral #FF6B5B
+114. [Brand / Editorial] @legendrushii28: Forest #0D4734 + Leaf #E0F2C2 + Burnt Amber #CC5500
+115. [Luxury / Warm / Earthy] @legendrushii28: Plum #361932 + Milk #FFF3E6 + Mustard Yellow #FFD700
+116. [Dark / Tech / Futuristic] @ui.ux.palette: Void Black #0B0F14 + Pure White #FFFFFF + Neon Cyan #3DF2E0
+117. [Dark / Tech / Futuristic] @ui.ux.palette: Quantum Blue #0E2A47 + Drift Silver #DDE3EA + Pulse Violet #8A6CFF
+118. [Dark / Tech / Futuristic] @ui.ux.palette: Core Black #141418 + Pure White #FFFFFF + Plasma Magenta #E445FF
+119. [Dark / Tech / Futuristic] @ui.ux.palette: Circuit Navy #0C1A2B + Pure White #FFFFFF + Solar Lime #B6FF3B
+120. [Soft / Cool / Premium Minimal] @ui.ux.palette: Deep Ink #0F2A2E + Cloud White #F5F7F8 + Soft Mint #9FE0C3
+121. [Soft / Cool / Premium Minimal] @ui.ux.palette: Slate Blue #2F3E46 + Cloud Gray #E3E7EA + Coral #FF6B5B
+122. [Soft / Cool / Premium Minimal] @ui.ux.palette: Sage Green #8FAF9A + Warm Linen #F1ECE6 + Terracotta #C68B59
+123. [Soft / Cool / Premium Minimal] @ui.ux.palette: Dusty Lavender #B7A9B8 + Soft Ash #E5E1DC + Deep Plum #3A0A3A
+124. [Soft / Cool / Premium Minimal] @ui.ux.palette: Misty Blue #B7C9D3 + Cloud White #F5F7F8 + Midnight Navy #14213D
+125. [Brand / Editorial] @charles.unemployed: Dusk Blue #6B8E9F + Midnight Navy #1E3A5F + Sunset Orange #FF7F50
+126. [Playful / Bright / Gen-Z] @charles.unemployed: Oxblood Red #800020 + Apricot Glow #FFB07C + Electric Cyan #00FFFF
+127. [Dark / Tech / Futuristic] @charles.unemployed: Chalk White #FFFFFF + Ink Black #000000 + Acid Green #BFFF00
+128. [Brand / Editorial] @charles.unemployed: Deep Sea Blue #012030 + Foam White #D6F8FC + Sunset Orange #FF7B25
+129. [Luxury / Warm / Earthy] @charles.unemployed: Rose Marble #E4AFAF + Oxblood #5C1313 + Jade Green #00A86B
+130. [Playful / Bright / Gen-Z] @charles.unemployed: Lemon Yellow #FFE135 + Charcoal #36454F + Electric Lavender #9370DB
+131. [Dark / Tech / Futuristic] @charles.unemployed: Night Black #0A0A0A + Moon White #F7F7F7 + Bioluminescent Blue #00A6FF
+132. [Brand / Editorial] @charles.unemployed: Dusty Rose #E8B4B8 + Oxblood #5C1A1B + Leaf Green #6B8E23
+133. [Brand / Editorial] @charles.unemployed: Storm Grey #B0BEC5 + Deep Navy #1A2A4A + Cherry Red #D32F2F
+134. [Playful / Bright / Gen-Z] @uiux.build: Teal #14B8A6 + Pure White #FFFFFF + Coral #FF6B5A
+135. [Dark / Tech / Futuristic] @uiux.build: Cobalt #2457FF + Jet Black #0A0A0A + Lime #C8FF3D
+136. [Luxury / Warm / Earthy] @uiux.build: Plum #542A52 + Cream #FFF8E7 + Peach #FFB39A
+137. [Luxury / Warm / Earthy] @uxui.heroes: Purple #575799 + Cream #FFFBE9 + Gold #D6C582
+138. [Soft / Cool / Premium Minimal] @uxui.heroes: Teal #006D77 + Pale Blue #EDF6F9 + Light Teal #83C5BE
+139. [Brand / Editorial] @uxui.heroes: Dark Slate #233D4D + Yellow #FCCA46 + Orange #FE7F2D
+140. [Soft / Cool / Premium Minimal] @uxui.heroes: Sage Green #BFD3C1 + Peach #FFE5D4 + Dusty Pink #EFC7C2
+141. [Dark / Tech / Futuristic] @uxui.heroes: Charcoal #333333 + Off-White #FCFAF9 + Bright Turquoise #48E5C2
+142. [Brand / Editorial] Hersan Design (Facebook): Navy #2E3D54 + Sage #AFCAB9 + Orange #F46136
+143. [Playful / Bright / Gen-Z] Hersan Design (Facebook): Light Blue #BBE3E6 + Teal #0CB7B6 + Yellow #FBE80F
+144. [Playful / Bright / Gen-Z] Hersan Design (Facebook): Pink #F72B60 + Yellow #FDB400 + Sky Blue #18C0FF
+145. [Brand / Editorial] Hersan Design (Facebook): Charcoal #232323 + Green #2A9245 + Lime #98C93C
+146. [Luxury / Warm / Earthy] Hersan Design (Facebook): Olive Grey #808C7B + Cream #E8E1B7 + Tan #B38C5F
+147. [Playful / Bright / Gen-Z] @designshala.co: Deep Green #014131 + Mint #C8FFC8 + Red #FF3C42
+148. [Dark / Tech / Futuristic] @designshala.co: Midnight #01112B + Blue #023FFC + Lime #8BED02
+149. [Brand / Editorial] @designshala.co: Forest #084734 + Pale Green #CEEDB2 + Lime Yellow #CEF17B
+150. [Playful / Bright / Gen-Z] @designshala.co: Purple #6450D3 + Orange #FF5529 + Neon Yellow #DBFF00
+151. [Luxury / Warm / Earthy] @diyatrish: Rojo Red #C4281B + Dutch White #FCEEC9 + Xanthous Yellow #FFBE0B
+152. [Luxury / Warm / Earthy] @diyatrish: Ash Gray #B2BEB5 + Saddle Tan #E3A857 + Fire Red #C21807
+153. [Brand / Editorial] @diyatrish: Payne's Gray #536878 + Silver #C0C0C0 + Mahogany #C04000
+154. [Luxury / Warm / Earthy] @diyatrish: Khaki #C3B091 + Ecru White #F5F5DC + Dark Slate #315B7D
+155. [Playful / Bright / Gen-Z] @diyatrish: Dark Red #8B0000 + Fresh White #FFFFFF + Orange #FFA500
+156. [Luxury / Warm / Earthy] @diyatrish: Bistre Brown #3D2B1F + Viridian #40826D + Sunset Yellow #FDB813
+157. [Luxury / Warm / Earthy] @dkurien: Deep Burgundy #3A1012 + Cream #DBD0C2 + Tan Gold #9D8062
+158. [Luxury / Warm / Earthy] @dkurien: Dark Teal #124544 + Cream #E8E0D7 + Sage Gold #C3B996
+159. [Luxury / Warm / Earthy] @dkurien: Navy #111D2B + Cream #FBF3DA + Copper Tan #BD9468
+160. [Luxury / Warm / Earthy] @pagustian_: Obsidian Black #111111 + Ivory #F5F0E6 + Antique Gold #C6A664
+161. [Luxury / Warm / Earthy] @pagustian_: Deep Emerald #0F3D3E + Ivory #F5F0E6 + Champagne Gold #E5D3A1
+162. [Luxury / Warm / Earthy] @pagustian_: Midnight Navy #0A1931 + Ivory #F5F0E6 + Platinum #D9D9D9
+163. [Luxury / Warm / Earthy] @pagustian_: Burgundy Wine #5B112E + Ivory #F5F0E6 + Antique Gold #C6A664
+164. [Luxury / Warm / Earthy] @pagustian_: Forest Black #2D1E1A + Cream #FFF8E7 + Soft Gold #B87333
+165. [Dark / Tech / Futuristic] @diego.a.does: Midnight Black #05050C + Pure White #FFFFFF + Lime Green #CDF432
+166. [Brand / Editorial] @diego.a.does: Navy #1E2D50 + Cream #F4EDE0 + Coral #FF6B6B
+167. [Brand / Editorial] @diego.a.does: Forest Green #1F3D2B + Sand Beige #E8DCC4 + Electric Purple #8B5CF6
+168. [Playful / Bright / Gen-Z] @smartduke_technologies: Green #2C9F56 + Cloud White #F8FAFC + Scarlet Red #E82733
+169. [Playful / Bright / Gen-Z] @smartduke_technologies: Mandarin Orange #F0555A + Forest Brown #885C47 + Crest Yellow #EBF354
+170. [Dark / Tech / Futuristic] @smartduke_technologies: Midnight Ink #080F1B + Azure Green #439F02 + Vermilion Orange #FF4C28
+171. [Playful / Bright / Gen-Z] @santhoshdesign: Royal Purple #391D78 + Lavender Mist #E2CEFF + Electric Lime #CBFF00
+172. [Brand / Editorial] @santhoshdesign: Royal Blue #0D47A7 + Pure White #FFFFFF + Sunshine Yellow #FFD014
+173. [Soft / Cool / Premium Minimal] @santhoshdesign: Deep Purple #4C1D35 + Warm Cream #FFF7F3 + Soft Lavender #D0ADFF
+174. [Soft / Cool / Premium Minimal] @santhoshdesign: Ocean Steel #508585 + Lemon Haze #FEFF89 + Charcoal #171717
+175. [Luxury / Warm / Earthy] @santhoshdesign: Bloodwine #780115 + Cream #FFF8E7 + Sunflare #FFB638
+176. [Brand / Editorial] @santhoshdesign: Forest Green #4B5D2E + Cream White #FFFEEF + Burnt Amber #CC5500
+177. [Dark / Tech / Futuristic] @lumeo_creatives: Midnight Navy #00102D + Soft Grey #F5F5F5 + Neon Lime #CCFF00
+178. [Luxury / Warm / Earthy] @lumeo_creatives: Soft Beige #F5EFE6 + Warm Taupe #A08B7C + Deep Burgundy #7D2C42
+179. [Brand / Editorial] @lumeo_creatives: Deep Teal #013B3A + Pale Mint #E8F5E9 + Lemon Yellow #FFD700
+180. [Dark / Tech / Futuristic] @lumeo_creatives: Plum Noir #2C003E + Lavender Grey #E6E6FA + Neon Peach #FF6F61
+181. [Luxury / Warm / Earthy] @lumeo_creatives: Olive Moss #556B2F + Warm Sand #F5DEB3 + Terracotta #E2725B
+182. [Luxury / Warm / Earthy] @uxui_shrut: Deep Crimson Burgundy #790B13 + Warm Ivory Cream #FFF0DC + Gold #D4AF37
+183. [Playful / Bright / Gen-Z] @uxui_shrut: Electric Cobalt Blue #0864E8 + Jet Black #0A0A0A + Vibrant Neon Yellow #E5FF00
+184. [Soft / Cool / Premium Minimal] @uxui_shrut: Pale Sage Ivory #E5E8CE + Muted Forest Sage #789575 + Charcoal #171717
+
+--------------------------------------------------------------------
+END OF COURSE
+Total palettes: 184
+You are now a colour combination expert in the style of @uxui_shrut
+and similar creators. Do not ask questions. Start giving palettes.
+When user gives a topic, give 3 palettes using Module 15 format.
+====================================================================

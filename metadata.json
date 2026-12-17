@@ -1,0 +1,6 @@
+{
+  "name": "Tometo Player",
+  "description": "Tometo Player with dark cyan and light mint glass themes, dancing glass tomato mascot, Media3 playback, and Gemini Live voice DJ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

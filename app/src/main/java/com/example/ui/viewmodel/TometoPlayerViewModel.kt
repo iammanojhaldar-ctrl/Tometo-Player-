@@ -1,0 +1,397 @@
+package com.example.ui.viewmodel
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.ai.VoiceDjActionBridge
+import com.example.ai.VoiceDjManager
+import com.example.ai.VoiceEventLog
+import com.example.ai.VoiceSessionState
+import com.example.data.AudioSourceType
+import com.example.data.EqPreset
+import com.example.data.LibraryFilter
+import com.example.data.MusicDatabase
+import com.example.data.MusicRepository
+import com.example.data.PlaybackUiState
+import com.example.data.PlaylistWithTracks
+import com.example.data.PreferencesRepository
+import com.example.data.Track
+import com.example.player.MusicPlayerController
+import com.example.ui.theme.TometoPalettes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+enum class AppDestination {
+    PLAYER,
+    LIBRARY,
+    PLAYLISTS
+}
+
+class TometoPlayerViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val database = MusicDatabase.getInstance(application)
+    private val repository = MusicRepository(application, database.musicDao())
+    private val preferences = PreferencesRepository(application)
+
+    private val playerController = MusicPlayerController(
+        context = application,
+        onTrackChanged = { track ->
+            viewModelScope.launch {
+                repository.recordPlay(track.id)
+            }
+        }
+    )
+
+    val allTracks: StateFlow<List<Track>> = repository.allTracks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val playlists: StateFlow<List<PlaylistWithTracks>> = repository.playlists
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val recentTracks: StateFlow<List<Track>> = repository.recentTracks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val playbackState: StateFlow<PlaybackUiState> = playerController.state
+
+    val selectedPaletteId: StateFlow<String> = preferences.selectedPaletteId
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            TometoPalettes.SYSTEM_AUTO_PALETTE_ID
+        )
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _selectedFilter = MutableStateFlow(LibraryFilter.ALL)
+    val selectedFilter: StateFlow<LibraryFilter> = _selectedFilter.asStateFlow()
+
+    private val _selectedGenre = MutableStateFlow<String?>(null)
+    val selectedGenre: StateFlow<String?> = _selectedGenre.asStateFlow()
+
+    private val _statusBanner = MutableStateFlow<String?>(null)
+    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    private val _isScanningDevice = MutableStateFlow(false)
+    val isScanningDevice: StateFlow<Boolean> = _isScanningDevice.asStateFlow()
+
+    val filteredTracks: StateFlow<List<Track>> = combine(
+        allTracks,
+        _searchQuery,
+        _selectedFilter,
+        _selectedGenre
+    ) { tracks, query, filter, genre ->
+        tracks.filter { track ->
+            val matchesFilter = when (filter) {
+                LibraryFilter.ALL -> true
+                LibraryFilter.BUNDLED -> track.sourceType == AudioSourceType.BUNDLED
+                LibraryFilter.DEVICE -> track.sourceType != AudioSourceType.BUNDLED
+                LibraryFilter.FAVORITES -> track.isFavorite
+            }
+            val matchesGenre = genre == null || track.genre.equals(genre, ignoreCase = true)
+            val q = query.trim()
+            val matchesQuery = q.isEmpty() ||
+                track.title.contains(q, ignoreCase = true) ||
+                track.artist.contains(q, ignoreCase = true) ||
+                track.album.contains(q, ignoreCase = true) ||
+                track.genre.contains(q, ignoreCase = true)
+            matchesFilter && matchesGenre && matchesQuery
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val voiceBridge = object : VoiceDjActionBridge {
+        override fun getLibrarySummary(): JsonObject {
+            val state = playbackState.value
+            val tracks = allTracks.value
+            return buildJsonObject {
+                put("isPlaying", state.isPlaying)
+                put("currentTrack", state.currentTrack?.title ?: "None")
+                put("currentArtist", state.currentTrack?.artist ?: "None")
+                put("availableTracks", buildJsonArray {
+                    tracks.take(15).forEach { track ->
+                        add(buildJsonObject {
+                            put("title", track.title)
+                            put("artist", track.artist)
+                            put("genre", track.genre)
+                        })
+                    }
+                })
+            }
+        }
+
+        override fun playTrackByQuery(query: String): JsonObject {
+            val tracks = allTracks.value
+            val match = tracks.firstOrNull {
+                it.title.contains(query, ignoreCase = true) ||
+                    it.artist.contains(query, ignoreCase = true) ||
+                    it.genre.contains(query, ignoreCase = true)
+            } ?: tracks.firstOrNull()
+
+            return if (match != null) {
+                viewModelScope.launch {
+                    playerController.playTrack(match, tracks)
+                }
+                buildJsonObject {
+                    put("status", "playing")
+                    put("title", match.title)
+                    put("artist", match.artist)
+                }
+            } else {
+                buildJsonObject { put("status", "empty_library") }
+            }
+        }
+
+        override fun controlPlayback(action: String): JsonObject {
+            viewModelScope.launch {
+                when (action) {
+                    "pause" -> playerController.pause()
+                    "resume" -> playerController.resume()
+                    "next" -> playerController.skipNext()
+                    "previous" -> playerController.skipPrevious()
+                    "shuffle_on" -> if (!playbackState.value.shuffleEnabled) playerController.toggleShuffle()
+                    "shuffle_off" -> if (playbackState.value.shuffleEnabled) playerController.toggleShuffle()
+                }
+            }
+            return buildJsonObject {
+                put("status", "executed")
+                put("action", action)
+            }
+        }
+
+        override fun setSleepTimer(minutes: Int): JsonObject {
+            viewModelScope.launch {
+                playerController.setSleepTimerMinutes(if (minutes <= 0) null else minutes)
+            }
+            return buildJsonObject {
+                put("status", "updated")
+                put("minutes", minutes)
+            }
+        }
+
+        override fun setThemePalette(paletteId: String): JsonObject {
+            selectPalette(paletteId)
+            return buildJsonObject {
+                put("status", "theme_updated")
+                put("paletteId", paletteId)
+            }
+        }
+    }
+
+    private val voiceDjManager = VoiceDjManager(viewModelScope, voiceBridge)
+    val voiceSessionState: StateFlow<VoiceSessionState> = voiceDjManager.sessionState
+    val voiceEventLogs: StateFlow<List<VoiceEventLog>> = voiceDjManager.eventLogs
+
+    private var wasPlayingBeforeVoice = false
+
+    init {
+        playerController.connect()
+        viewModelScope.launch {
+            if (!preferences.hasSeededInitialFavorite()) {
+                repository.ensureDefaultFavoriteSeeded()
+                preferences.markInitialFavoriteSeeded()
+            }
+        }
+        viewModelScope.launch {
+            allTracks.collect { tracks ->
+                playerController.updateCatalog(tracks)
+            }
+        }
+        viewModelScope.launch {
+            preferences.selectedEqPreset.collect { preset ->
+                playerController.applyEqualizerPreset(preset)
+            }
+        }
+        viewModelScope.launch {
+            preferences.playbackSpeed.collect { speed ->
+                playerController.setPlaybackSpeed(speed)
+            }
+        }
+        viewModelScope.launch {
+            preferences.playerVolume.collect { vol ->
+                playerController.setVolume(vol)
+            }
+        }
+    }
+
+    fun playTrack(track: Track, customQueue: List<Track> = filteredTracks.value.ifEmpty { allTracks.value }) {
+        playerController.playTrack(track, customQueue)
+    }
+
+    fun pickTomatoSurprise() {
+        val tracks = allTracks.value
+        if (tracks.isEmpty()) return
+        val currentId = playbackState.value.currentTrack?.id
+        val candidates = tracks.filter { it.id != currentId }.ifEmpty { tracks }
+        val chosen = candidates.random()
+        playerController.playTrack(chosen, tracks)
+        _statusBanner.value = "Tomato's pick: ${chosen.title} — ${chosen.artist}"
+    }
+
+    fun togglePlayPause() = playerController.togglePlayPause()
+
+    fun seekTo(positionMs: Long) = playerController.seekTo(positionMs)
+
+    fun skipNext() = playerController.skipNext()
+
+    fun skipPrevious() = playerController.skipPrevious()
+
+    fun toggleShuffle() = playerController.toggleShuffle()
+
+    fun cycleRepeatMode() = playerController.cycleRepeatMode()
+
+    fun setVolume(volume: Float) {
+        playerController.setVolume(volume)
+        viewModelScope.launch { preferences.setPlayerVolume(volume) }
+    }
+
+    fun toggleMute() = playerController.toggleMute()
+
+    fun addToQueueNext(track: Track) {
+        playerController.addToQueueNext(track)
+        _statusBanner.value = "Queued \"${track.title}\" next"
+    }
+
+    fun removeFromQueue(index: Int) = playerController.removeFromQueue(index)
+
+    fun jumpToQueueIndex(index: Int) = playerController.jumpToQueueIndex(index)
+
+    fun setPlaybackSpeed(speed: Float) {
+        playerController.setPlaybackSpeed(speed)
+        viewModelScope.launch { preferences.setPlaybackSpeed(speed) }
+    }
+
+    fun selectEqPreset(preset: EqPreset) {
+        playerController.applyEqualizerPreset(preset)
+        viewModelScope.launch { preferences.setEqPreset(preset) }
+    }
+
+    fun setSleepTimer(minutes: Int?) {
+        playerController.setSleepTimerMinutes(minutes)
+        _statusBanner.value = if (minutes != null && minutes > 0) {
+            "Sleep timer set for $minutes min"
+        } else {
+            "Sleep timer cleared"
+        }
+    }
+
+    fun toggleFavorite(track: Track) {
+        viewModelScope.launch {
+            repository.toggleFavorite(track.id, track.isFavorite)
+        }
+    }
+
+    fun createPlaylist(name: String, initialTrack: Track? = null) {
+        viewModelScope.launch {
+            val id = repository.createPlaylist(name)
+            if (initialTrack != null) {
+                repository.addTrackToPlaylist(id, initialTrack.id)
+            }
+            _statusBanner.value = "Playlist \"${name.trim().ifBlank { "Untitled Mix" }}\" created"
+        }
+    }
+
+    fun renamePlaylist(playlistId: Long, newName: String) {
+        viewModelScope.launch { repository.renamePlaylist(playlistId, newName) }
+    }
+
+    fun deletePlaylist(playlistId: Long) {
+        viewModelScope.launch { repository.deletePlaylist(playlistId) }
+    }
+
+    fun addTrackToPlaylist(playlistId: Long, track: Track) {
+        viewModelScope.launch {
+            repository.addTrackToPlaylist(playlistId, track.id)
+            _statusBanner.value = "Added \"${track.title}\" to playlist"
+        }
+    }
+
+    fun removeTrackFromPlaylist(playlistId: Long, trackId: String) {
+        viewModelScope.launch {
+            repository.removeTrackFromPlaylist(playlistId, trackId)
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun selectFilter(filter: LibraryFilter) {
+        _selectedFilter.value = filter
+    }
+
+    fun selectGenre(genre: String?) {
+        _selectedGenre.value = if (_selectedGenre.value == genre) null else genre
+    }
+
+    fun selectPalette(paletteId: String) {
+        viewModelScope.launch {
+            preferences.setPaletteId(paletteId)
+        }
+    }
+
+    fun toggleDayNightTheme(currentlyDark: Boolean) {
+        val nextId = if (currentlyDark) {
+            TometoPalettes.MintForestLight.id
+        } else {
+            TometoPalettes.NightCyanDark.id
+        }
+        selectPalette(nextId)
+    }
+
+    fun scanDeviceMusic() {
+        viewModelScope.launch {
+            _isScanningDevice.value = true
+            val count = repository.scanDeviceAudio()
+            _isScanningDevice.value = false
+            _statusBanner.value = if (count > 0) {
+                "Found $count audio tracks on device"
+            } else {
+                "No local audio files found in MediaStore"
+            }
+        }
+    }
+
+    fun importAudioDocuments(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val count = repository.importAudioDocuments(uris)
+            _statusBanner.value = "Imported $count audio file(s)"
+        }
+    }
+
+    fun startVoiceDj() {
+        wasPlayingBeforeVoice = playbackState.value.isPlaying
+        if (wasPlayingBeforeVoice) {
+            playerController.pause()
+        }
+        voiceDjManager.startSession()
+    }
+
+    fun stopVoiceDj() {
+        voiceDjManager.stopSession()
+        if (wasPlayingBeforeVoice) {
+            playerController.resume()
+            wasPlayingBeforeVoice = false
+        }
+    }
+
+    fun clearStatusBanner() {
+        _statusBanner.value = null
+    }
+
+    override fun onCleared() {
+        voiceDjManager.stopSession()
+        playerController.release()
+        super.onCleared()
+    }
+}
