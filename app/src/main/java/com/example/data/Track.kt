@@ -5,7 +5,8 @@ import androidx.annotation.DrawableRes
 enum class AudioSourceType {
     BUNDLED,
     DEVICE_MEDIA_STORE,
-    IMPORTED_DOCUMENT
+    IMPORTED_DOCUMENT,
+    ONLINE
 }
 
 enum class RepeatMode {
@@ -25,7 +26,8 @@ enum class EqPreset(val label: String, val bandOffsetsDb: List<Int>) {
 enum class LibraryFilter(val label: String) {
     ALL("All"),
     BUNDLED("Originals"),
-    DEVICE("Device"),
+    DEVICE("My Files"),
+    ONLINE("Online"),
     FAVORITES("Favorites")
 }
 

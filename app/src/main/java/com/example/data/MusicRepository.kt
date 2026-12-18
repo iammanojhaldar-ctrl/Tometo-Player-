@@ -5,10 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.example.R
+import com.example.sources.OpenCatalog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -105,7 +108,7 @@ class MusicRepository(
                 sourceType = AudioSourceType.IMPORTED_DOCUMENT
             )
         }
-        (bundledTracks + importedTracks + deviceTracks)
+        (bundledTracks + importedTracks + deviceTracks + OpenCatalog.tracks)
             .distinctBy { it.id }
             .map { track -> track.copy(isFavorite = track.id in favoriteSet) }
     }
@@ -142,19 +145,26 @@ class MusicRepository(
         dao.addFavorite(FavoriteTrackEntity(trackId = "bundled_afterglow"))
     }
 
+    fun clearDeviceTracks() { deviceTracksFlow.value = emptyList() }
+
     suspend fun scanDeviceAudio(): Int = withContext(Dispatchers.IO) {
         val scanned = mutableListOf<Track>()
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val folderColumn = if (Build.VERSION.SDK_INT >= 29) MediaStore.MediaColumns.RELATIVE_PATH
+            else MediaStore.MediaColumns.DATA
         val projection = arrayOf(
-            MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM,
-            MediaStore.Audio.Media.ALBUM_ID,
-            MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.IS_MUSIC
+            MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.DURATION,
+            MediaStore.MediaColumns.DISPLAY_NAME, folderColumn
         )
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val exclusions = mutableListOf(
+            MediaStore.Audio.Media.IS_ALARM, MediaStore.Audio.Media.IS_RINGTONE,
+            MediaStore.Audio.Media.IS_NOTIFICATION, MediaStore.Audio.Media.IS_PODCAST
+        )
+        if (Build.VERSION.SDK_INT >= 29) exclusions.add(MediaStore.Audio.Media.IS_AUDIOBOOK)
+        if (Build.VERSION.SDK_INT >= 31) exclusions.add(MediaStore.Audio.Media.IS_RECORDING)
+        val selection = (listOf("${MediaStore.Audio.Media.IS_MUSIC} != 0") +
+            exclusions.map { "($it = 0 OR $it IS NULL)" }).joinToString(" AND ")
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
         runCatching {
@@ -172,10 +182,18 @@ class MusicRepository(
                 val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                 val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
 
+                val pathCol = cursor.getColumnIndexOrThrow(folderColumn)
+                val fileCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
                 while (cursor.moveToNext()) {
+                    ensureActive()
                     val mediaId = cursor.getLong(idCol)
                     val durationMs = cursor.getLong(durationCol)
-                    if (durationMs < 2000L) continue
+                    val path = cursor.getString(pathCol).orEmpty()
+                    if (!DeviceSongPolicy.include(
+                        if (Build.VERSION.SDK_INT >= 29) path else path.substringBeforeLast('/', ""),
+                        cursor.getString(fileCol).orEmpty(), cursor.getString(titleCol).orEmpty(),
+                        cursor.getString(artistCol).orEmpty(), durationMs
+                    )) continue
 
                     val contentUri = ContentUris.withAppendedId(collection, mediaId)
                     val albumId = cursor.getLong(albumIdCol)
@@ -203,8 +221,13 @@ class MusicRepository(
                         )
                     )
                 }
-            }
+            } ?: error("Device music unavailable")
+        }.onFailure {
+            ensureActive()
+            deviceTracksFlow.value = emptyList()
+            return@withContext -1
         }
+        ensureActive()
         deviceTracksFlow.value = scanned
         scanned.size
     }

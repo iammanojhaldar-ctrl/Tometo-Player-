@@ -4,14 +4,11 @@ import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,8 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -205,19 +200,10 @@ fun TometoMascotButton(
     Box(
         modifier = modifier
             .size(buttonSize)
-            .shadow(elevation = 10.dp, shape = CircleShape, ambientColor = palette.shadeShadow, spotColor = palette.shadeShadow)
-            .clip(CircleShape)
-            .background(palette.heartBed)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)
-                )
-            )
-            .border(1.dp, palette.glint, CircleShape)
             .semantics { contentDescription = tomatoContentDesc }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = palette.tomato),
+                indication = ripple(bounded = false, color = palette.tomato),
                 role = Role.Button,
                 onClick = onClick
             )
@@ -226,7 +212,7 @@ fun TometoMascotButton(
     ) {
         Canvas(
             modifier = Modifier
-                .fillMaxSize(0.92f)
+                .fillMaxSize()
         ) {
             val scaleFactor = size.minDimension / 120f
             val offsetX = (size.width - 120f * scaleFactor) / 2f

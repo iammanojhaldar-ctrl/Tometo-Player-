@@ -1,6 +1,11 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.example.ui.components.hasConnection
+import com.example.sources.MusicLinks
+import com.example.sources.localQueue
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -101,11 +106,21 @@ import com.example.ui.viewmodel.AppDestination
 import com.example.ui.viewmodel.TometoPlayerViewModel
 
 class MainActivity : ComponentActivity() {
+    private var share by mutableStateOf<Intent?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") share = intent
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // Configure Firebase App Check with launch intent BEFORE UI or ViewModels
-        configureAppCheck(this, intent)
+        configureAppCheck(this, intent.takeUnless { it.action == Intent.ACTION_SEND })
+        if (savedInstanceState == null && intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            share = intent
+        }
 
         enableEdgeToEdge()
         setContent {
@@ -127,7 +142,9 @@ class MainActivity : ComponentActivity() {
                 TometoPlayerApp(
                     viewModel = viewModel,
                     selectedPaletteId = selectedPaletteId,
-                    activePalette = activePalette
+                    activePalette = activePalette,
+                    share = share,
+                    onConsumed = { share = null }
                 )
             }
         }
@@ -138,7 +155,9 @@ class MainActivity : ComponentActivity() {
 private fun TometoPlayerApp(
     viewModel: TometoPlayerViewModel,
     selectedPaletteId: String,
-    activePalette: TometoPalette
+    activePalette: TometoPalette,
+    share: Intent?,
+    onConsumed: () -> Unit
 ) {
     val context = LocalContext.current
     val palette = LocalTometoPalette.current
@@ -160,7 +179,7 @@ private fun TometoPlayerApp(
     var showVoiceDj by rememberSaveable { mutableStateOf(false) }
     var showSettingsHub by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
-    var searchModalTab by remember { mutableStateOf<SearchModalTab?>(null) }
+    var searchModalTab by rememberSaveable { mutableStateOf<SearchModalTab?>(null) }
     var lightboxTrack by remember { mutableStateOf<Track?>(null) }
     var optionsTrack by remember { mutableStateOf<Track?>(null) }
     var trackForPlaylistPicker by remember { mutableStateOf<Track?>(null) }
@@ -171,6 +190,21 @@ private fun TometoPlayerApp(
         BackHandler { isFocusMode = false }
     }
 
+    val recent by viewModel.recentTracks.collectAsStateWithLifecycle()
+    var modalQuery by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(share) {
+        val incoming = share ?: return@LaunchedEffect
+        val text = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.take(4096)?.toString().orEmpty()
+        val parsed = MusicLinks.fromShare(text)
+        if (parsed != null) {
+            modalQuery = parsed.url
+            showSettingsHub = false
+            searchModalTab = SearchModalTab.ONLINE
+        } else {
+            android.widget.Toast.makeText(context, "Share a YouTube or Spotify link", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        onConsumed()
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
         statusBanner?.let { message ->
@@ -185,11 +219,41 @@ private fun TometoPlayerApp(
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
 
+    // First scan is opt-in. With permission, refresh on resume and after MediaStore changes.
+    LifecycleResumeEffect(audioPermission) {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val resolver = context.contentResolver
+        val refresh = Runnable {
+            if (ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED) {
+                viewModel.scanDeviceMusic(silent = true)
+            } else {
+                viewModel.clearDeviceAccess()
+            }
+        }
+        val observer = object : android.database.ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                handler.removeCallbacks(refresh)
+                handler.postDelayed(refresh, 850L)
+            }
+        }
+        val watching = ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED &&
+            runCatching {
+                resolver.registerContentObserver(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer)
+            }.isSuccess
+        refresh.run()
+        onPauseOrDispose {
+            handler.removeCallbacks(refresh)
+            if (watching) resolver.unregisterContentObserver(observer)
+        }
+    }
+
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
             viewModel.scanDeviceMusic()
+        } else {
+            android.widget.Toast.makeText(context, "Scanning is off. Use Import to choose files.", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -253,7 +317,9 @@ private fun TometoPlayerApp(
                     positionMs = playbackState.positionMs,
                     isDarkTheme = activePalette.isDark,
                     onSelectDestination = { destination = it },
-                    onOpenSearch = { searchModalTab = SearchModalTab.LIBRARY },
+                    onOpenSearch = {
+                        searchModalTab = if (hasConnection(context)) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
+                    },
                     onToggleTheme = { viewModel.toggleDayNightTheme(activePalette.isDark) },
                     onOpenSettings = { showSettingsHub = true },
                     onTomatoPick = {
@@ -284,7 +350,7 @@ private fun TometoPlayerApp(
             when (destination) {
                 AppDestination.PLAYER -> {
                     HomeScreen(
-                        allTracks = allTracks,
+                        allTracks = playbackState.queue.ifEmpty { localQueue(allTracks) },
                         playbackState = playbackState,
                         isFocusMode = isFocusMode,
                         bottomInsetPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
@@ -367,7 +433,7 @@ private fun TometoPlayerApp(
             isScanningDevice = isScanningDevice,
             onSelectPalette = viewModel::selectPalette,
             onOpenVoiceDj = { showVoiceDj = true },
-            onOpenSearchOnline = { searchModalTab = SearchModalTab.ONLINE },
+            onOpenSearchOnline = { showSettingsHub = false; searchModalTab = SearchModalTab.ONLINE },
             onOpenNowPlayingTools = { showNowPlayingTools = true },
             onScanDeviceMusic = triggerScanDevice,
             onImportAudioFiles = triggerImportFiles,
@@ -378,11 +444,11 @@ private fun TometoPlayerApp(
     searchModalTab?.let { tab ->
         TometoSearchSheet(
             activeTab = tab,
-            query = searchQuery,
+            query = modalQuery,
             tracks = allTracks,
             playbackState = playbackState,
             onSelectTab = { searchModalTab = it },
-            onQueryChange = viewModel::updateSearchQuery,
+            onQueryChange = { modalQuery = it },
             onPlayTrack = { track, queue ->
                 viewModel.playTrack(track, queue)
                 destination = AppDestination.PLAYER
@@ -391,8 +457,9 @@ private fun TometoPlayerApp(
             onAddToQueue = viewModel::addToQueueNext,
             onAddToPlaylist = { trackForPlaylistPicker = it },
             onOpenVoiceDj = { showVoiceDj = true },
-            onOpenMultiAiHub = { showSettingsHub = true },
-            onDismiss = { searchModalTab = null }
+            recent = recent,
+            onExternalPlayback = viewModel::pauseForHandoff,
+            onDismiss = { searchModalTab = null; modalQuery = "" }
         )
     }
 

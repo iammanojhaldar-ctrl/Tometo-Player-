@@ -62,6 +62,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.data.PlaybackUiState
 import com.example.data.Track
+import com.example.sources.localQueue
+import com.example.sources.matchesMusic
 import com.example.data.formatDuration
 import com.example.ui.theme.LocalTometoPalette
 
@@ -88,23 +90,16 @@ fun TometoSearchSheet(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onOpenVoiceDj: () -> Unit,
-    onOpenMultiAiHub: () -> Unit,
+    recent: List<Track>,
+    onExternalPlayback: () -> Unit,
     onDismiss: () -> Unit
 ) {
     BackHandler(onBack = onDismiss)
     val palette = LocalTometoPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val matchingTracks = if (query.isBlank()) {
-        tracks
-    } else {
-        val q = query.trim()
-        tracks.filter {
-            it.title.contains(q, ignoreCase = true) ||
-                it.artist.contains(q, ignoreCase = true) ||
-                it.album.contains(q, ignoreCase = true) ||
-                it.genre.contains(q, ignoreCase = true)
-        }
+    val matchingTracks = androidx.compose.runtime.remember(tracks, query) {
+        localQueue(tracks).filter { it.matchesMusic(query) }
     }
 
     ModalBottomSheet(
@@ -249,69 +244,29 @@ fun TometoSearchSheet(
                     }
                 }
 
-                SearchModalTab.ONLINE,
+                SearchModalTab.ONLINE -> OnlineBrowser(
+                    query, tracks, recent, playbackState, onQueryChange,
+                    onPlay = { track, queue -> onPlayTrack(track, queue); onDismiss() },
+                    onFavorite = onToggleFavorite, onQueue = onAddToQueue,
+                    onPlaylist = { onDismiss(); onAddToPlaylist(it) },
+                    onLocal = { onSelectTab(SearchModalTab.LIBRARY) },
+                    onLeavePlayer = onExternalPlayback
+                )
+
                 SearchModalTab.AI_SEARCH -> {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = palette.blackSurface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, palette.textMuted.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(Icons.Rounded.Search, contentDescription = null, tint = palette.textMuted)
-                            Text(
-                                text = if (activeTab == SearchModalTab.ONLINE) "Song or artist" else "Describe a mood",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = palette.textMuted
-                            )
-                        }
-                    }
-
+                    Text("Ask Gemini Live Voice DJ for a song from your library or the online selections.",
+                        style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
                     Button(
-                        onClick = {
-                            onDismiss()
-                            if (activeTab == SearchModalTab.AI_SEARCH) {
-                                onOpenVoiceDj()
-                            } else {
-                                onOpenMultiAiHub()
-                            }
-                        },
+                        onClick = { onDismiss(); onOpenVoiceDj() },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.accent5,
-                            contentColor = palette.onAccent
+                            containerColor = palette.accent5, contentColor = palette.onAccent
                         ),
-                        shape = RoundedCornerShape(35.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("search_modal_ai_action_button")
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("search_modal_ai_action_button")
                     ) {
-                        Icon(Icons.Rounded.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.GraphicEq, null)
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (activeTab == SearchModalTab.AI_SEARCH) {
-                                "Launch Gemini Voice DJ"
-                            } else {
-                                "Multi-AI Hub"
-                            },
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Launch Gemini Voice DJ", fontWeight = FontWeight.Bold)
                     }
-
-                    Text(
-                        text = if (activeTab == SearchModalTab.AI_SEARCH) {
-                            "Speak to Gemini Live Voice DJ to play tracks, shuffle, skip, or change themes."
-                        } else {
-                            "Interface preview only · Use Multi-AI Hub to manage discovery providers."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textMuted
-                    )
                 }
             }
         }

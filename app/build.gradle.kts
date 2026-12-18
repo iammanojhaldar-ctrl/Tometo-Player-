@@ -18,6 +18,7 @@ android {
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
+    manifestPlaceholders["launcherName"] = "@string/app_name"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -50,6 +51,12 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      // A test install can coexist with the original AI Studio app and its private library.
+      if (providers.gradleProperty("tometoPreview").orNull == "true") {
+        applicationIdSuffix = ".preview"
+        versionNameSuffix = "-preview"
+        manifestPlaceholders["launcherName"] = "Tometo Preview"
+      }
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")

@@ -17,6 +17,10 @@ import com.example.data.PlaybackUiState
 import com.example.data.PlaylistWithTracks
 import com.example.data.PreferencesRepository
 import com.example.data.Track
+import com.example.sources.listeningOrder
+import com.example.sources.localQueue
+import com.example.sources.voiceMatch
+import kotlinx.coroutines.Job
 import com.example.player.MusicPlayerController
 import com.example.ui.theme.TometoPalettes
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,8 +47,12 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val repository = MusicRepository(application, database.musicDao())
     private val preferences = PreferencesRepository(application)
 
+    private val _statusBanner = MutableStateFlow<String?>(null)
+    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
     private val playerController = MusicPlayerController(
         context = application,
+        onPlaybackFailure = { message -> _statusBanner.value = message },
         onTrackChanged = { track ->
             viewModelScope.launch {
                 repository.recordPlay(track.id)
@@ -79,9 +87,6 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val _selectedGenre = MutableStateFlow<String?>(null)
     val selectedGenre: StateFlow<String?> = _selectedGenre.asStateFlow()
 
-    private val _statusBanner = MutableStateFlow<String?>(null)
-    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
-
     private val _isScanningDevice = MutableStateFlow(false)
     val isScanningDevice: StateFlow<Boolean> = _isScanningDevice.asStateFlow()
 
@@ -93,9 +98,11 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     ) { tracks, query, filter, genre ->
         tracks.filter { track ->
             val matchesFilter = when (filter) {
-                LibraryFilter.ALL -> true
+                LibraryFilter.ALL -> track.sourceType != AudioSourceType.ONLINE
                 LibraryFilter.BUNDLED -> track.sourceType == AudioSourceType.BUNDLED
-                LibraryFilter.DEVICE -> track.sourceType != AudioSourceType.BUNDLED
+                LibraryFilter.DEVICE -> track.sourceType == AudioSourceType.IMPORTED_DOCUMENT ||
+                    track.sourceType == AudioSourceType.DEVICE_MEDIA_STORE
+                LibraryFilter.ONLINE -> track.sourceType == AudioSourceType.ONLINE
                 LibraryFilter.FAVORITES -> track.isFavorite
             }
             val matchesGenre = genre == null || track.genre.equals(genre, ignoreCase = true)
@@ -112,11 +119,14 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val voiceBridge = object : VoiceDjActionBridge {
         override fun getLibrarySummary(): JsonObject {
             val state = playbackState.value
-            val tracks = allTracks.value
+            val tracks = allTracks.value.filter {
+                it.sourceType == AudioSourceType.BUNDLED || it.sourceType == AudioSourceType.ONLINE
+            }
+            val visible = tracks.firstOrNull { it.id == state.currentTrack?.id }
             return buildJsonObject {
                 put("isPlaying", state.isPlaying)
-                put("currentTrack", state.currentTrack?.title ?: "None")
-                put("currentArtist", state.currentTrack?.artist ?: "None")
+                put("currentTrack", visible?.title ?: "Private or idle")
+                put("currentArtist", visible?.artist ?: "None")
                 put("availableTracks", buildJsonArray {
                     tracks.take(15).forEach { track ->
                         add(buildJsonObject {
@@ -131,15 +141,11 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
 
         override fun playTrackByQuery(query: String): JsonObject {
             val tracks = allTracks.value
-            val match = tracks.firstOrNull {
-                it.title.contains(query, ignoreCase = true) ||
-                    it.artist.contains(query, ignoreCase = true) ||
-                    it.genre.contains(query, ignoreCase = true)
-            } ?: tracks.firstOrNull()
-
+            val match = voiceMatch(tracks.filter { it.sourceType != AudioSourceType.IMPORTED_DOCUMENT }, query)
             return if (match != null) {
                 viewModelScope.launch {
-                    playerController.playTrack(match, tracks)
+                    val queue = tracks.filter { it.sourceType == match.sourceType }
+                    playerController.playTrack(match, queue)
                 }
                 buildJsonObject {
                     put("status", "playing")
@@ -147,7 +153,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
                     put("artist", match.artist)
                 }
             } else {
-                buildJsonObject { put("status", "empty_library") }
+                buildJsonObject { put("status", if (tracks.isEmpty()) "empty_library" else "no_match") }
             }
         }
 
@@ -227,13 +233,21 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         playerController.playTrack(track, customQueue)
     }
 
+    fun pauseForHandoff() {
+        wasPlayingBeforeVoice = false
+        playerController.pause()
+    }
+
     fun pickTomatoSurprise() {
-        val tracks = allTracks.value
-        if (tracks.isEmpty()) return
-        val currentId = playbackState.value.currentTrack?.id
-        val candidates = tracks.filter { it.id != currentId }.ifEmpty { tracks }
-        val chosen = candidates.random()
-        playerController.playTrack(chosen, tracks)
+        val current = playbackState.value.currentTrack
+        val pool = if (current?.sourceType == AudioSourceType.ONLINE) {
+            allTracks.value.filter { it.sourceType == AudioSourceType.ONLINE }
+        } else {
+            localQueue(allTracks.value).filterNot { it.sourceType == AudioSourceType.IMPORTED_DOCUMENT }
+        }
+        val ranked = listeningOrder(pool, recentTracks.value, current?.id)
+        val chosen = ranked.firstOrNull() ?: return
+        playerController.playTrack(chosen, ranked)
         _statusBanner.value = "Tomato's pick: ${chosen.title} — ${chosen.artist}"
     }
 
@@ -348,15 +362,25 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         selectPalette(nextId)
     }
 
-    fun scanDeviceMusic() {
-        viewModelScope.launch {
+    private var scan: Job? = null
+    fun clearDeviceAccess() {
+        scan?.cancel()
+        repository.clearDeviceTracks()
+    }
+
+    fun scanDeviceMusic(silent: Boolean = false) {
+        scan?.cancel()
+        scan = viewModelScope.launch {
             _isScanningDevice.value = true
-            val count = repository.scanDeviceAudio()
-            _isScanningDevice.value = false
-            _statusBanner.value = if (count > 0) {
-                "Found $count audio tracks on device"
-            } else {
-                "No local audio files found in MediaStore"
+            try {
+                val count = repository.scanDeviceAudio()
+                if (!silent) _statusBanner.value = when {
+                    count < 0 -> "Could not read device music. Check audio permission."
+                    count > 0 -> "Found $count songs on this device"
+                    else -> "No songs found. You can still import files manually."
+                }
+            } finally {
+                _isScanningDevice.value = false
             }
         }
     }

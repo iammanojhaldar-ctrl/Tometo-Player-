@@ -16,6 +16,9 @@ import com.example.data.EqPreset
 import com.example.data.PlaybackUiState
 import com.example.data.RepeatMode
 import com.example.data.Track
+import com.example.sources.localQueue
+import com.example.data.AudioSourceType
+import androidx.media3.common.PlaybackException
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +37,7 @@ private const val TAG = "MusicPlayerController"
 
 class MusicPlayerController(
     private val context: Context,
+    private val onPlaybackFailure: (String) -> Unit,
     private val onTrackChanged: (Track) -> Unit
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -50,9 +54,32 @@ class MusicPlayerController(
     private var lastOrderedTracks: List<Track> = emptyList()
     private var lastNonZeroVolume: Float = 0.68f
 
+    private var lastPlayedId: String? = null
+
+    private fun rememberAudibleTrack() {
+        val controller = mediaController ?: return
+        if (!controller.isPlaying) return
+        val id = controller.currentMediaItem?.mediaId ?: return
+        if (id == lastPlayedId) return
+        trackCatalogById[id]?.let {
+            lastPlayedId = id
+            onTrackChanged(it)
+        }
+    }
+
     private val playerListener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            val track = _state.value.currentTrack
+            val online = track?.sourceType == AudioSourceType.ONLINE
+            onPlaybackFailure(if (online) "Stream unavailable. Retry or open Library → My Files."
+                else "Could not play this file. Check file access.")
+            stopPositionPolling()
+            syncFromPlayer()
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             syncFromPlayer()
+            if (isPlaying) rememberAudibleTrack()
             if (isPlaying) startPositionPolling() else stopPositionPolling()
         }
 
@@ -65,8 +92,8 @@ class MusicPlayerController(
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             syncFromPlayer()
-            val id = mediaItem?.mediaId ?: return
-            trackCatalogById[id]?.let(onTrackChanged)
+            lastPlayedId = null
+            rememberAudibleTrack()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -110,11 +137,11 @@ class MusicPlayerController(
     }
 
     fun updateCatalog(tracks: List<Track>) {
-        lastOrderedTracks = tracks
+        lastOrderedTracks = localQueue(tracks)
         trackCatalogById = tracks.associateBy { it.id }
         val controller = mediaController
-        if (controller != null && controller.mediaItemCount == 0 && tracks.isNotEmpty()) {
-            prepareInitialQueue(tracks)
+        if (controller != null && controller.mediaItemCount == 0 && lastOrderedTracks.isNotEmpty()) {
+            prepareInitialQueue(lastOrderedTracks)
         } else {
             syncFromPlayer()
         }
@@ -138,7 +165,6 @@ class MusicPlayerController(
         controller.prepare()
         controller.play()
         syncFromPlayer()
-        onTrackChanged(track)
     }
 
     fun togglePlayPause() {
@@ -151,6 +177,7 @@ class MusicPlayerController(
         if (controller.isPlaying) {
             controller.pause()
         } else {
+            if (controller.playbackState == Player.STATE_IDLE) controller.prepare()
             if (controller.playbackState == Player.STATE_ENDED) {
                 controller.seekTo(0L)
             }
