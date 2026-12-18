@@ -36,6 +36,27 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import java.util.concurrent.TimeUnit
 
+internal class GeminiFailure(val status:Int, val reason:String="") : java.io.IOException("AI HTTP $status")
+
+internal fun chatFailure(error:Exception):String {
+    val hint="গান খুঁজতে ‘Search’ লিখে গানের নাম দাও।"
+    val message=when(error) {
+        is GeminiFailure -> when {
+            error.reason=="API_KEY_INVALID" || error.status==401 -> "Gemini Key গ্রহণ করেনি। Home → Settings → Gemini API key থেকে নতুন Key সেভ করো।"
+            error.status==403 -> "Gemini অনুমতি দেয়নি (403)। AI Studio-তে এই Key-এর প্রজেক্ট ও API অনুমতি দেখো।"
+            error.status==429 -> "Gemini-র অনুরোধের সীমা বা কোটা শেষ (429)। একটু পরে চেষ্টা করো বা AI Studio-তে Usage দেখো।"
+            error.status==404 -> "Gemini-তে উপযুক্ত চ্যাট মডেল পাওয়া যায়নি। AI Studio-তে মডেলের অনুমতি দেখো।"
+            error.status in 500..599 -> "Gemini এখন সাড়া দিচ্ছে না (${error.status})। পরে চেষ্টা করো।"
+            error.status==0 -> "Gemini থেকে ব্যবহারযোগ্য উত্তর আসেনি। প্রশ্নটা ছোট করে আবার লিখো।"
+            else -> "Gemini অনুরোধ গ্রহণ করেনি (HTTP ${error.status})।"
+        }
+        is java.io.InterruptedIOException -> "Gemini-র উত্তর আসতে বেশি সময় লাগছে। একটু পরে চেষ্টা করো।"
+        is java.io.IOException -> "Gemini-তে সংযোগ হয়নি। ডেটা বা Wi-Fi পরীক্ষা করো।"
+        else -> "অনুরোধটি শেষ করতে পারিনি। আবার চেষ্টা করো।"
+    }
+    return "$message\n$hint"
+}
+
 internal object GeminiApi {
     const val HOST = "https://generativelanguage.googleapis.com"
     val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
@@ -62,7 +83,13 @@ internal object GeminiApi {
     }
 
     fun json(request: Request): JSONObject = http.newCall(request).execute().use {
-        check(it.isSuccessful) {"Gemini request failed (HTTP ${it.code})"}
+        if (!it.isSuccessful) {
+            val reason=runCatching {
+                JSONObject(it.peekBody(8192).string()).getJSONObject("error")
+                    .getJSONArray("details").getJSONObject(0).optString("reason")
+            }.getOrDefault("")
+            throw GeminiFailure(it.code,reason)
+        }
         JSONObject(requireNotNull(it.body).string())
     }
 
@@ -73,16 +100,20 @@ internal object GeminiApi {
     }
 
     @Volatile private var lastModel:String?=null
+
+    fun textModels(names:List<String>) = names.distinct().filter { model ->
+        model.matches(Regex("models/gemini-[a-zA-Z0-9._-]+")) &&
+            ("flash" in model || "pro" in model) &&
+            listOf("image","tts","audio","live","robot","embedding","research","computer-use","vision","video","deep-think")
+                .none { it in model }
+    }.sortedBy { model ->
+        (if("flash" in model) 0 else 10) + (if("preview" in model || "exp" in model) 4 else 0) +
+            (if("lite" in model) 0 else 1)
+    }
+
     fun suggest(key:String,prompt:String,state:String,context:String):String {
-        val names=lastModel?.let { listOf(it) } ?: models(key,"generateContent")
-        val model=listOf("models/gemini-2.5-flash-lite","models/gemini-2.5-flash","models/gemini-3-flash-preview")
-            .firstOrNull { it in names } ?: names.firstOrNull {
-                "flash" in it && listOf("image","tts","audio","live","robot","embedding").none { excluded -> excluded in it }
-            } ?: error("No compatible text model")
-        require(model.matches(Regex("models/[a-zA-Z0-9._-]+")))
-        lastModel=model
         val instructions = """
-            You are Tometo. Respond only about this app and music. $GUIDE
+            You are Tometo. Understand Bengali, Banglish, Hindi and English. Respond only about this app and music. For greetings or an incomplete song request use HELP and ask for a title. For a bare song title use SEARCH. $GUIDE
             For questions, troubleshooting or how-to, output HELP then a short explanation with numbered steps in the user's language. Use these observed facts: $state. A missing permission is only relevant to the feature that needs it. Do not execute actions for questions.
             For an explicit instruction return only ACTION and one command from: $COMMANDS.
             To play a song return PLAY and the requested title plus artist, without punctuation between them. If asked to search only return SEARCH and the search query. For a mood request choose a real song. For unrelated topics return SKIP. Never include URLs. Use prior turns only as context.
@@ -91,11 +122,38 @@ internal object GeminiApi {
         val request=JSONObject().put("systemInstruction",part(instructions))
             .put("contents",JSONArray().put(part("Prior conversation: "+context.takeLast(900)+"\nCurrent request: "+prompt.take(500))))
             .put("generationConfig",JSONObject().put("maxOutputTokens",1024))
-        val response=json(Request.Builder().url("$HOST/v1beta/$model:generateContent").header("x-goog-api-key",key)
-            .post(request.toString().toRequestBody("application/json".toMediaType())).build())
-        val parts=response.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
-        return (0 until parts.length()).map { parts.getJSONObject(it) }.first { !it.optBoolean("thought") && it.has("text") }
-            .getString("text").trim().take(1500).also { require(it.isNotBlank()) }
+        val body=request.toString().toRequestBody("application/json".toMediaType())
+        val cached=lastModel
+        val tried=mutableSetOf<String>()
+        var failure=GeminiFailure(404)
+        for (pass in 0..1) {
+            val candidates=if(pass==0) listOfNotNull(cached) else textModels(models(key,"generateContent"))
+            for (model in candidates) {
+                if(!tried.add(model)) continue
+                if(tried.size>3) throw failure
+                try {
+                    val response=json(Request.Builder().url("$HOST/v1beta/$model:generateContent")
+                        .header("x-goog-api-key",key).post(body).build())
+                    val text=replyText(response)
+                    lastModel=model
+                    return text
+                } catch(e:GeminiFailure) {
+                    if(e.status !in listOf(404,503)) throw e
+                    if(lastModel==model) lastModel=null
+                    failure=e
+                }
+            }
+        }
+        throw failure
+    }
+
+    fun replyText(response:JSONObject):String {
+        val parts=response.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+            ?.optJSONArray("parts") ?: throw GeminiFailure(0)
+        val text=(0 until parts.length()).mapNotNull { parts.optJSONObject(it) }
+            .filterNot {it.optBoolean("thought")}.joinToString("") { it.optString("text","") }.trim()
+        if(text.isEmpty()) throw GeminiFailure(0)
+        return text.take(1500)
     }
 }
 
@@ -163,7 +221,15 @@ fun GeminiKeyEditor(hub:MusicAI) {
 internal fun simpleCommand(text:String):String? = when(text.trim().lowercase()) {
     "help","diagnose","সমস্যা","সাহায্য","কি সমস্যা","সমস্যা কোথায়" -> "help"
     "settings","সেটিংস","open settings" -> "settings"
-    "my files","ফোনের গান" -> "files"
+    "my files","ফোনের গান","library","open library","লাইব্রেরি" -> "files"
+    "home","হোম" -> "home"
+    "gan chalao","gaan chalao","play a song","play music","একটা গান চালাও" -> "ask_title"
+    "like","লাইক করো" -> "like"
+    "unlike","লাইক সরাও" -> "unlike"
+    "queue","up next" -> "queue"
+    "porer gaan","next song" -> "next"
+    "ager gaan","previous song" -> "previous"
+    "gaan thamao","gaan bondho koro" -> "pause"
     "scan","scan music" -> "scan"
     "mute","মিউট" -> "mute"
     "unmute" -> "unmute"
@@ -176,6 +242,27 @@ internal fun simpleCommand(text:String):String? = when(text.trim().lowercase()) 
     "dark mode","ডার্ক মোড" -> "night_cyan_dark"
     "light mode","লাইট মোড" -> "mint_forest_light"
     else -> null
+}
+
+internal const val ASK_TITLE="কোন গানটি খুঁজব? গানের নাম বা শিল্পীর নাম লেখো।"
+internal const val HELLO="হাই! আমি টমেটো 🍅 কোন গান শুনতে চাও?"
+internal fun localChat(q:String,previous:String?,find:(String)->Unit):String? {
+    val clean=q.trim().trimEnd('!','?','।','.',',')
+    val normalized=clean.lowercase()
+    if(normalized in setOf("hi","hii","hello","hey","হাই","হ্যালো","নমস্কার","hello tometo","hi tometo","tometo")) return HELLO
+    if(normalized in setOf("কেমন আছো","কেমন আছ","kemon acho","how are you")) return "ভালো আছি! আজ কী শুনবে?"
+    if(normalized in setOf("cancel","থাক","বাদ দাও","থাকুক")) return "ঠিক আছে।"
+    if(normalized in setOf("thanks","thank you","ধন্যবাদ")) return "স্বাগতম! 💙"
+    if(normalized in setOf("search","find a song","search song","find music","search music","গান খোঁজো","গান খুঁজে দাও","গান খোজো","গান খুঁজো","gaan khojo","gan khojo","gaan khuje dao","gan khuje dao","gaan khujhe dao","গান","song","gaan","gan")) return ASK_TITLE
+    if(normalized in setOf("ki korte paro","what can you do","তুমি কী করতে পারো","কি করতে পারো")) return "গান খুঁজতে, চালাতে, প্লেয়ার নিয়ন্ত্রণ করতে আর অ্যাপের সমস্যা বুঝতে সাহায্য করি। কী করতে চাও?"
+    val prefix=Regex("^(?:search(?: for)?|find|খুঁজে দাও|খোঁজো|খোজো|khojo|সার্চ করো) +(.+)$",RegexOption.IGNORE_CASE)
+    val suffix=Regex("^(.+?) +(?:gaan|gan|song|গান|গানটি|গানটা|khojo|খুঁজে দাও|খোঁজো|search koro)(?: +(?:khojo|খুঁজে দাও|খোঁজো|search koro))?$",RegexOption.IGNORE_CASE)
+    val title=(prefix.matchEntire(clean) ?: suffix.matchEntire(clean))?.groupValues?.get(1)
+        ?: if(previous==ASK_TITLE && !q.endsWith("?") && clean.length<=180) clean else return null
+    if(title.isBlank()) return ASK_TITLE
+    if(com.example.sources.MusicLinks.looksLikeLink(title)) return "ভিডিও লিংকটি Search ট্যাবে পেস্ট করো।"
+    find(title)
+    return "YouTube-এ ‘$title’ খুঁজছি।"
 }
 
 @Composable
@@ -196,36 +283,49 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
         input=""
         val key=hub.key
         val prior=messages.takeLast(3).joinToString("\n"){ it.first+" → "+it.second }
+        val previous=messages.lastOrNull()?.second
+        if(messages.size>=18) messages.removeAt(0)
+        val pending=q to "…"
+        messages.add(pending)
         val lookup=scope.launch(start=CoroutineStart.LAZY) {
             val answer=try {
                 val command=simpleCommand(q)
                 val title=directPlay(q)
+                val local=if(command==null && title==null) localChat(q,previous,find) else null
                 when {
+                    local!=null -> local
+                    command=="ask_title" -> ASK_TITLE
                     command!=null -> action(command)
                     title!=null -> play(title)
                     key.isBlank() -> "Home → Settings → Gemini API key-তে নিজের Key দাও। সরাসরি গান চালাতে লেখো Play আর গানের নাম।"
                     else -> {
                         val status=action("help")
-                        val response=withContext(Dispatchers.IO){GeminiApi.suggest(key,q,status,prior)}
-                            .trim().removePrefix("**").removeSuffix("**")
-                        val detail=response.substringAfter(' ',"").trim()
-                        when(response.substringBefore(' ').uppercase()) {
+                        val response=withTimeoutOrNull(26000) {
+                            withContext(Dispatchers.IO){GeminiApi.suggest(key,q,status,prior)}
+                        }?.trim() ?: throw java.net.SocketTimeoutException()
+                        val cleaned=response.trim().replace("**","").replaceFirst(Regex("[: ]*\\s+")," ")
+                        val detail=cleaned.substringAfter(' ',"").trim()
+                        when(cleaned.substringBefore(' ').uppercase()) {
                             "ACTION" -> action(detail.lineSequence().first())
                             "PLAY" -> play(detail)
                             "SEARCH" -> {find(detail);"খুঁজছি…"}
                             "HELP" -> detail
                             "SKIP" -> "আমি গান খুঁজতে, প্লেয়ার চালাতে ও অ্যাপের সমস্যা বুঝতে সাহায্য করি।"
-                            else -> response
+                            else -> cleaned
                         }
                     }
                 }
             } catch(e:CancellationException){throw e}
-            catch(_:Exception){explanation("ai")+"\n"+action("help").substringBefore('\n')}
-            if(messages.size>=18) messages.removeAt(0)
-            messages.add(q to answer.substringBefore("\nonline="))
+            catch(e:Exception){chatFailure(e)}
+            if(messages.lastOrNull() === pending)
+                messages[messages.lastIndex]=q to answer.substringBefore("\nonline=").ifBlank {ASK_TITLE}
         }
         job=lookup
-        lookup.invokeOnCompletion {job=null}
+        lookup.invokeOnCompletion {
+            if(messages.lastOrNull() === pending)
+                messages[messages.lastIndex]=q to "অনুরোধটি বাতিল হয়েছে।"
+            job=null
+        }
         lookup.start()
     }
     Column(Modifier.fillMaxSize().testTag("pet_chat"),
@@ -233,7 +333,7 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(history),
             verticalArrangement=Arrangement.spacedBy(6.dp)) {
             messages.forEachIndexed { i,(question,reply) ->
-                Text(question,Modifier.align(Alignment.End).background(palette.accent5.copy(.14f),RoundedCornerShape(16.dp)).padding(10.dp))
+                Text(question,Modifier.align(Alignment.End).widthIn(max=290.dp).background(palette.accent5.copy(.14f),RoundedCornerShape(16.dp)).padding(10.dp),color=palette.text15)
                 Text(reply,Modifier.then(if(i==messages.lastIndex) Modifier.testTag("chat_reply") else Modifier)
                     .liquid(palette,16.dp).padding(11.dp),color=palette.text15)
             }
@@ -247,7 +347,7 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
                 Icon(Icons.Rounded.Mic,"Voice",tint=palette.accent5)
             }
             if(job==null) IconButton({send(input)},Modifier.testTag("chat_send"),enabled=input.isNotBlank()) {
-                Icon(Icons.Rounded.Send,"Send")
+                Icon(Icons.Rounded.Send,"Send",tint=if(input.isBlank()) palette.textMuted else palette.accent5)
             } else IconButton({job?.cancel()}) {Icon(Icons.Rounded.Close,"Cancel")}
         }
     }

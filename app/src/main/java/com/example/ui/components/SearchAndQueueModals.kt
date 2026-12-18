@@ -67,27 +67,19 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.data.PlaybackUiState
 import com.example.data.Track
-import com.example.sources.localQueue
-import com.example.sources.matchesMusic
 import com.example.data.formatDuration
 import com.example.ui.theme.LocalTometoPalette
-
-enum class SearchModalTab(val label: String) {
-    LIBRARY("Library"),
-    ONLINE("Online"),
-    AI_SEARCH("Tometo")
-}
 
 @Composable
 fun SearchScreen(
     playRequest:suspend (String)->String, startSearch:Boolean, handleAction:(String)->String, findSong:(String)->Unit,
     hub: MusicAI,
 
-    activeTab: SearchModalTab,
+    ai: Boolean,
     query: String,
     tracks: List<Track>,
     playbackState: PlaybackUiState,
-    onSelectTab: (SearchModalTab) -> Unit,
+    onLocal: () -> Unit,
     onQueryChange: (String) -> Unit,
     onPlayTrack: (Track, List<Track>) -> Unit,
     onToggleFavorite: (Track) -> Unit,
@@ -95,52 +87,31 @@ fun SearchScreen(
     onAddToPlaylist: (Track) -> Unit,
     onOpenVoiceDj: () -> Unit,
     recent: List<Track>,
-    onExternalPlayback: () -> Unit,
-    onDismiss: () -> Unit
+    onExternalPlayback: () -> Unit
 ) {
-    BackHandler(onBack=onDismiss)
     val p=LocalTometoPalette.current
-    val ai=activeTab==SearchModalTab.AI_SEARCH
-    val library=activeTab==SearchModalTab.LIBRARY
-    val local=remember(tracks){localQueue(tracks)}
-    val results=local.filter {it.matchesMusic(query)}
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
             Text(if(ai)"🍅 Tometo AI" else "Search",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,
                 fontSize=if(ai) 19.sp else 24.sp,color=p.text15)
             if(ai) com.example.recognition.Identify(findSong,true)
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(p.hoverWash).padding(4.dp)) {
-            SearchModalTab.entries.forEach { tab ->
-                val active=activeTab==tab
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(24.dp))
-                    .background(if(active)p.accent5 else Color.Transparent)
-                    .clickable {onSelectTab(tab)}.heightIn(min=44.dp).testTag("search_tab_"+tab.name.lowercase()),
-                    contentAlignment=Alignment.Center) {
-                    Text(tab.label,color=if(active)p.onAccent else p.text15)
-                }
-            }
-        }
         if(ai) {
             TometoChat(hub,handleAction,playRequest,findSong,onOpenVoiceDj)
         } else {
             OutlinedTextField(query,onQueryChange,singleLine=true,shape=RoundedCornerShape(24.dp),
-                modifier=Modifier.fillMaxWidth().testTag(if(library)"library_query" else "online_query"),
-                placeholder={Text("Song or artist")},leadingIcon={Icon(Icons.Rounded.Search,null)},
+                modifier=Modifier.fillMaxWidth().testTag("online_query"),
+                keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={
+                    if(query.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(query)) findSong(query)
+                }),
+                placeholder={Text("Search YouTube")},leadingIcon={Icon(Icons.Rounded.Search,null)},
                 trailingIcon={Row {
                     if(query.isNotEmpty()) IconButton({onQueryChange("")}) {Icon(Icons.Rounded.Close,"Clear")}
                     com.example.recognition.Identify(findSong)
                 }})
-            if(library) {
-                LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    if(results.isEmpty()) item {Text(if(local.isEmpty()) "Scan or import music in My Files." else "No matches",color=p.textMuted)}
-                    items(results,key={it.id}) { song ->
-                        TrackRowItem(song,false,false,{onPlayTrack(song,results)},{onToggleFavorite(song)},
-                            {onAddToQueue(song)},{onAddToPlaylist(song)})
-                    }
-                }
-            } else OnlineBrowser(query,tracks,recent,playbackState,onPlayTrack,onToggleFavorite,
-                onAddToQueue,onAddToPlaylist,{onSelectTab(SearchModalTab.LIBRARY)},startSearch,onExternalPlayback)
+            OnlineBrowser(query,tracks,recent,playbackState,onPlayTrack,onToggleFavorite,
+                onAddToQueue,onAddToPlaylist,onLocal,startSearch,onExternalPlayback)
         }
     }
 }

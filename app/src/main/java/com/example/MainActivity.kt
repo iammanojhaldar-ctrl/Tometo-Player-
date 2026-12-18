@@ -9,15 +9,11 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.draw.drawWithContent
 import com.example.ui.components.*
 import com.example.ui.screens.Discover
-import com.example.ui.screens.MyFiles
 import com.example.ui.screens.onlineState
-import com.example.ui.screens.homePool
-import com.example.sources.listeningOrder
 import android.content.Intent
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.ui.components.hasConnection
 import com.example.sources.MusicLinks
-import com.example.sources.localQueue
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -97,7 +93,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.Track
 import com.example.ui.components.CoverArtLightboxDialog
-import com.example.ui.components.SearchModalTab
 import com.example.ui.components.SettingsHubSheet
 import com.example.ui.components.TometoBrandLogo
 import com.example.ui.components.TometoMascotButton
@@ -190,7 +185,7 @@ private fun TometoPlayerApp(
     var openHub by rememberSaveable { mutableStateOf(false) }
     var showSettingsHub by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
-    var searchTab by rememberSaveable { mutableStateOf<SearchModalTab?>(null) }
+
     var lightboxTrack by remember { mutableStateOf<Track?>(null) }
     var optionsTrack by remember { mutableStateOf<Track?>(null) }
     var trackForPlaylistPicker by remember { mutableStateOf<Track?>(null) }
@@ -216,7 +211,7 @@ private fun TometoPlayerApp(
     fun go(next:AppDestination) {
         if (next == AppDestination.HOME && destination == next) homeList.requestScrollToItem(0)
         if(next==AppDestination.PLAYER && destination!=next) beforePlayer=destination
-        searchTab=null;autoQuery=null
+        autoQuery=null
         destination=next
     }
     BackHandler(enabled=destination!=AppDestination.HOME) {
@@ -232,8 +227,8 @@ private fun TometoPlayerApp(
                 showVoiceDj=false
                 showSettingsHub=false
                 modalQuery=song
+                go(AppDestination.SEARCH)
                 autoQuery=song
-                searchTab=if(online) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
             }
         }
     }
@@ -244,7 +239,7 @@ private fun TometoPlayerApp(
         if (parsed != null) {
             modalQuery = parsed.url
             showSettingsHub = false
-            searchTab = SearchModalTab.ONLINE
+            go(AppDestination.SEARCH)
         } else {
             android.widget.Toast.makeText(context, "Share a YouTube or Spotify link", android.widget.Toast.LENGTH_SHORT).show()
         }
@@ -341,16 +336,16 @@ private fun TometoPlayerApp(
                 "roam_on","roam_off" -> {roam=cmd=="roam_on";profile.edit().putBoolean("roam",roam).apply()}
                 else -> {
                     viewModel.stopVoiceDj()
-                    showVoiceDj=false;searchTab=null;showSettingsHub=false;showNowPlayingTools=false
+                    showVoiceDj=false;showSettingsHub=false;showNowPlayingTools=false
                     when(cmd) {
                         "home" -> go(AppDestination.HOME)
-                        "files" -> go(AppDestination.FILES)
+                        "files" -> go(AppDestination.LIBRARY)
                         "library" -> go(AppDestination.LIBRARY)
                         "queue" -> showQueueSheet=true
                         "tools" -> showNowPlayingTools=true
                         "settings","key_settings" -> { openHub=cmd=="key_settings";showSettingsHub=true }
-                        "scan" -> {go(AppDestination.FILES);triggerScanDevice()}
-                        "import" -> {go(AppDestination.FILES);triggerImportFiles()}
+                        "scan" -> {go(AppDestination.LIBRARY);triggerScanDevice()}
+                        "import" -> {go(AppDestination.LIBRARY);triggerImportFiles()}
                         "backup","restore" -> {openHub=false;showSettingsHub=true}
                         "phone_settings" -> context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+context.packageName)))
                     }
@@ -358,10 +353,11 @@ private fun TometoPlayerApp(
             }
         }
     }
+    val ownHeader = destination == AppDestination.TOMETO || destination == AppDestination.SEARCH
     val backdrop = rememberGraphicsLayer()
     val search: (String) -> Unit = { q ->
         modalQuery=q
-        searchTab=if(online) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
+        go(AppDestination.SEARCH)
     }
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -391,11 +387,11 @@ private fun TometoPlayerApp(
                 }
             },
             // Reserve header space only for screens that share the app bar.
-            topBar = { Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(if(searchTab==null)66.dp else 0.dp)) },
+            topBar = { Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(if(!ownHeader)66.dp else 0.dp)) },
             bottomBar = {
-                if(destination!=AppDestination.PLAYER || searchTab!=null) FloatingDock(if(searchTab==null) destination else null,backdrop,
+                if(destination!=AppDestination.PLAYER) FloatingDock(destination,backdrop,
                     playbackState,
-                    ::go,{search("")},viewModel::togglePlayPause,viewModel::skipNext,viewModel::toggleFavorite)
+                    ::go,viewModel::togglePlayPause,viewModel::skipNext,viewModel::toggleFavorite)
             }
         ) { innerPadding ->
             val top=innerPadding.calculateTopPadding()
@@ -410,16 +406,17 @@ private fun TometoPlayerApp(
                     drawLayer(backdrop)
                 }) {
                     TometoOceanBackdrop()
-                    if(searchTab!=null) Box(Modifier.fillMaxSize().padding(top=top,bottom=bottom).consumeWindowInsets(innerPadding)) {
-                        searchTab?.let { tab ->
+                    when (destination) {
+                AppDestination.SEARCH, AppDestination.TOMETO -> Box(
+                    Modifier.fillMaxSize().padding(top=top,bottom=bottom).consumeWindowInsets(innerPadding)) {
                             SearchScreen(
                                 hub=hub,
                                 startSearch=autoQuery==modalQuery, handleAction=viewModel::typedAction,playRequest=viewModel::playRequest, findSong=viewModel::searchSong,
-                                activeTab = tab,
+                                ai = destination==AppDestination.TOMETO,
                                 query = modalQuery,
                                 tracks = allTracks,
                                 playbackState = playbackState,
-                                onSelectTab = { autoQuery=null;searchTab = it },
+                                onLocal = { go(AppDestination.LIBRARY) },
                                 onQueryChange = { autoQuery=null; modalQuery = it },
                                 onPlayTrack = { track, queue ->
                                     viewModel.playTrack(track, queue)
@@ -431,18 +428,12 @@ private fun TometoPlayerApp(
                                 onOpenVoiceDj = { showVoiceDj = true },
                                 recent = recent,
                                 onExternalPlayback = viewModel::pauseForHandoff,
-                                onDismiss = { autoQuery=null; searchTab = null; modalQuery = "" }
                             )
-                        }
-
-                    } else when (destination) {
+                }
                 AppDestination.HOME -> Discover(allTracks,recent,if(privateMode) emptyList() else counts,playbackState,
                     online,{ search("") },
                     homeList,bottom,viewModel::playTrack,
-                    { go(AppDestination.FILES) },Modifier.padding(top=top))
-                AppDestination.FILES -> MyFiles(allTracks,playbackState,isScanningDevice,bottom,
-                    triggerScanDevice,triggerImportFiles,viewModel::playTrack,viewModel::toggleFavorite,
-                    viewModel::addToQueueNext,{trackForPlaylistPicker=it},Modifier.padding(top=top))
+                    { go(AppDestination.LIBRARY) },Modifier.padding(top=top))
                 AppDestination.PLAYER -> {
                     NowPlayingScreen(
                         playbackState = playbackState,
@@ -455,14 +446,13 @@ private fun TometoPlayerApp(
                         onToggleShuffle = viewModel::toggleShuffle,
                         onCycleRepeat = viewModel::cycleRepeatMode,
                         onToggleFavorite = viewModel::toggleFavorite,
-                        onOpenAiSearch = { searchTab = SearchModalTab.AI_SEARCH },
+                        onOpenAiSearch = { go(AppDestination.TOMETO) },
                         onOpenQueue = { showQueueSheet = true },
                         modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
                     )
                 }
 
-                AppDestination.LIBRARY,
-                AppDestination.PLAYLISTS -> {
+                AppDestination.LIBRARY -> {
                     LibraryScreen(
                         historyIds = if(privateMode) emptyList() else historyIds,
                         privateMode = privateMode,
@@ -484,18 +474,22 @@ private fun TometoPlayerApp(
                         onCreatePlaylist = { name -> viewModel.createPlaylist(name) },
                         onDeletePlaylist = viewModel::deletePlaylist,
                         onRemoveTrackFromPlaylist = viewModel::removeTrackFromPlaylist,
-                        onScanDeviceMusic = triggerScanDevice,
+                        onScanDeviceMusic = {
+                            viewModel.updateSearchQuery("")
+                            viewModel.selectFilter(com.example.data.LibraryFilter.DEVICE)
+                            triggerScanDevice()
+                        },
                         onImportAudioFiles = triggerImportFiles,
                         modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
                     )
                 }
                     }
                 }
-                if(searchTab==null) {
+                if(!ownHeader) {
                     AppHeader(destination,{go(AppDestination.HOME)},{go(beforePlayer)},
                         {openHub=false;showSettingsHub=true},viewModel::searchSong,playbackState.currentTrack,{optionsTrack=it})
                     if(showPet && onCover && !showNowPlayingTools) {
-                        PetLayer(playbackState,true,roam,top,bottom,resetPet,false) { searchTab=SearchModalTab.AI_SEARCH }
+                        PetLayer(playbackState,true,roam,top,bottom,resetPet,false) { go(AppDestination.TOMETO) }
                     }
                 }
             }
@@ -515,7 +509,7 @@ private fun TometoPlayerApp(
 
     if (showSettingsHub) {
         SettingsHubSheet(
-            hub=hub,openHub=openHub,useSearch={showSettingsHub=false;searchTab=SearchModalTab.AI_SEARCH},
+            hub=hub,openHub=openHub,useSearch={showSettingsHub=false;go(AppDestination.TOMETO)},
             selectedPaletteId = selectedPaletteId,
             activePalette = activePalette,
             isScanningDevice = isScanningDevice,
@@ -526,7 +520,7 @@ private fun TometoPlayerApp(
             roaming=roam,onRoaming={roam=it;profile.edit().putBoolean("roam",it).apply()},
             showPet=showPet,onPet={showPet=it;profile.edit().putBoolean("pet",it).apply()},
             onOpenVoiceDj = { showVoiceDj = true },
-            onOpenSearchOnline = { showSettingsHub = false; searchTab = SearchModalTab.ONLINE },
+            onOpenSearchOnline = { showSettingsHub = false; go(AppDestination.SEARCH) },
             onOpenNowPlayingTools = { showNowPlayingTools = true },
             onScanDeviceMusic = triggerScanDevice,
             onImportAudioFiles = triggerImportFiles,
@@ -567,7 +561,7 @@ private fun TometoPlayerApp(
             keyboard = {
                 viewModel.stopVoiceDj()
                 showVoiceDj=false
-                searchTab=SearchModalTab.AI_SEARCH
+                go(AppDestination.TOMETO)
             },
             sessionState = voiceSessionState,
             eventLogs = voiceEventLogs,

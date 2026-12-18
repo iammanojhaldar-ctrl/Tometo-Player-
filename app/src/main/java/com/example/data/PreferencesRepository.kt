@@ -21,7 +21,6 @@ class PreferencesRepository(private val context: Context) {
         val PALETTE_ID = stringPreferencesKey("selected_palette_id")
         val EQ_PRESET = stringPreferencesKey("selected_eq_preset")
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
-        val SEEDED_INITIAL_FAVORITE = booleanPreferencesKey("seeded_initial_favorite")
         val PLAYER_VOLUME = floatPreferencesKey("player_volume")
     }
 
@@ -40,16 +39,6 @@ class PreferencesRepository(private val context: Context) {
 
     val playerVolume: Flow<Float> = context.tometoDataStore.data.map { prefs ->
         prefs[Keys.PLAYER_VOLUME] ?: 0.68f
-    }
-
-    suspend fun hasSeededInitialFavorite(): Boolean {
-        return context.tometoDataStore.data.first()[Keys.SEEDED_INITIAL_FAVORITE] ?: false
-    }
-
-    suspend fun markInitialFavoriteSeeded() {
-        context.tometoDataStore.edit { prefs ->
-            prefs[Keys.SEEDED_INITIAL_FAVORITE] = true
-        }
     }
 
     suspend fun setPaletteId(id: String) {

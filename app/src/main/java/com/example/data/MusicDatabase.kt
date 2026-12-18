@@ -67,6 +67,18 @@ data class ImportedTrackEntity(
 
 @Dao
 interface MusicDao {
+    @Query("DELETE FROM favorite_tracks WHERE trackId GLOB 'web_*' OR trackId GLOB 'bundled_*'")
+    suspend fun purgeDemoLikes()
+
+    @Query("DELETE FROM playlist_tracks WHERE trackId GLOB 'web_*' OR trackId GLOB 'bundled_*'")
+    suspend fun purgeDemoEntries()
+
+    @Query("DELETE FROM play_history WHERE trackId GLOB 'web_*' OR trackId GLOB 'bundled_*'")
+    suspend fun purgeDemoHistory()
+
+    @Query("DELETE FROM imported_tracks WHERE trackId GLOB 'web_*' OR trackId GLOB 'bundled_*'")
+    suspend fun purgeDemoImports()
+
     @Query("SELECT trackId FROM favorite_tracks")
     fun observeFavoriteIds(): Flow<List<String>>
 

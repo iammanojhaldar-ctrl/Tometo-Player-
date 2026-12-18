@@ -45,7 +45,7 @@ internal fun liveSetup(model:String):String {
     }
     val functions=JSONArray()
         .put(tool("getNowPlayingAndLibrary","Read current publicly visible track and available music"))
-        .put(tool("playTrack","Play by exact song and artist, including online music. Use Bengali or Hindi for a generic language mix.","query"))
+        .put(tool("playTrack","Play by exact song and artist, including online music.","query"))
         .put(tool("assistant","For controls and help. Use help to inspect live diagnostics. Commands: "+COMMANDS,"command"))
         .put(tool("controlPlayback","pause, resume, next, previous, shuffle_on or shuffle_off","action"))
         .put(tool("setSleepTimer","Set minutes until music stops; 0 cancels","minutes","INTEGER"))
@@ -131,7 +131,11 @@ class VoiceDjManager(private val scope:CoroutineScope,private val bridge:VoiceDj
         var writeJob:Job?=null
         try {
             withTimeout(20000) {
-                while(!incoming.receive().has("setupComplete")) {}
+                while(true) {
+                    val message=incoming.receive()
+                    if(message.has("setupComplete")) break
+                    if(message.has("error")) error("HTTP "+message.optJSONObject("error")?.optInt("code"))
+                }
             }
             val inputMin=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
             val outputMin=AudioTrack.getMinBufferSize(24000,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT)

@@ -41,10 +41,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 enum class AppDestination {
-    HOME, FILES,
+    HOME, SEARCH, TOMETO,
     PLAYER,
-    LIBRARY,
-    PLAYLISTS
+    LIBRARY
 }
 
 class TometoPlayerViewModel(application: Application) : AndroidViewModel(application) {
@@ -108,7 +107,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _selectedFilter = MutableStateFlow(LibraryFilter.ALL)
+    private val _selectedFilter = MutableStateFlow(LibraryFilter.DEVICE)
     val selectedFilter: StateFlow<LibraryFilter> = _selectedFilter.asStateFlow()
 
     private val _selectedGenre = MutableStateFlow<String?>(null)
@@ -125,9 +124,8 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     ) { tracks, query, filter, genre ->
         tracks.filter { track ->
             val matchesFilter = when (filter) {
-                LibraryFilter.ALL -> track.sourceType != AudioSourceType.ONLINE
-                LibraryFilter.DEVICE -> track.sourceType == AudioSourceType.IMPORTED_DOCUMENT ||
-                    track.sourceType == AudioSourceType.DEVICE_MEDIA_STORE
+                LibraryFilter.DEVICE -> track.sourceType == AudioSourceType.DEVICE_MEDIA_STORE
+                LibraryFilter.IMPORTED -> track.sourceType == AudioSourceType.IMPORTED_DOCUMENT
                 LibraryFilter.ONLINE -> track.sourceType == AudioSourceType.ONLINE
                 LibraryFilter.FAVORITES -> track.isFavorite
             }
@@ -214,10 +212,11 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         val invalid="মানটি ঠিক নেই। আরেকবার বলো।"
         when(cmd) {
             "help","diagnose" -> return diagnostic()
-            "home","files","library","queue","tools","settings","key_settings","scan","import","backup","restore","phone_settings","reset_pet","pet_on","pet_off","roam_on","roam_off" -> uiRequest.value=cmd
+            "queue" -> if(state.queue.isEmpty()) return missing else uiRequest.value=cmd
+            "home","files","library","tools","settings","key_settings","scan","import","backup","restore","phone_settings","reset_pet","pet_on","pet_off","roam_on","roam_off" -> uiRequest.value=cmd
             "pause","resume","next","previous","shuffle_on","shuffle_off" -> {
                 if(cmd=="pause") activeLookup?.cancel()
-                if(song==null) return missing
+                controlError(cmd,state)?.let { return it }
                 voiceBridge.controlPlayback(cmd)
             }
             "night_cyan_dark","mint_forest_light","system_auto" -> selectPalette(cmd)
@@ -226,10 +225,15 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
             "repeat" -> cycleRepeatMode()
             "volume_up","volume_down" -> setVolume((state.volume + if(cmd=="volume_up") .1f else -.1f).coerceIn(0f,1f))
             "volume" -> setVolume((value.toIntOrNull()?.takeIf{it in 0..100} ?: return invalid)/100f)
-            "seek" -> seekTo((value.toLongOrNull()?.takeIf{it in 0..86400} ?: return invalid)*1000)
+            "seek" -> {
+                if(song==null) return missing
+                val ms=(value.toLongOrNull()?.takeIf{it in 0..86400} ?: return invalid)*1000
+                if(state.durationMs>0 && ms>state.durationMs) return invalid
+                seekTo(ms)
+            }
             "sleep" -> setSleepTimer((value.toIntOrNull()?.takeIf{it in 0..1440} ?: return invalid).takeIf{it>0})
             "speed" -> setPlaybackSpeed(value.toFloatOrNull()?.takeIf{it in .5f..2f} ?: return invalid)
-            "eq" -> selectEqPreset(EqPreset.entries.firstOrNull{it.name.equals(value,true)} ?: return invalid)
+            "eq" -> if(!state.eqSupported) return "এই ডিভাইসে Equalizer পাওয়া যাচ্ছে না।" else selectEqPreset(EqPreset.entries.firstOrNull{it.name.equals(value,true)} ?: return invalid)
             "like","unlike" -> {if(song==null)return missing;if(song.isFavorite!=(cmd=="like"))toggleFavorite(song)}
             "queue_next" -> addToQueueNext(voiceMatch(allTracks.value,value) ?: return explanation("empty"))
             "playlist" -> if(value.isNotEmpty()) createPlaylist(value) else return invalid
@@ -260,7 +264,10 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         override fun assist(command:String):JsonObject = buildJsonObject { put("result",typedAction(command)) }
 
         override fun controlPlayback(action: String): JsonObject {
-            wasPlayingBeforeVoice = false
+            controlError(action,playbackState.value)?.let { error ->
+                return buildJsonObject {put("status","not_executed");put("detail",error)}
+            }
+            if (!action.startsWith("shuffle_")) wasPlayingBeforeVoice = false
             viewModelScope.launch {
                 when (action) {
                     "pause" -> playerController.pause()
@@ -272,7 +279,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
                 }
             }
             return buildJsonObject {
-                put("status", "executed")
+                put("status", "requested")
                 put("action", action)
             }
         }
@@ -306,9 +313,17 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     init {
         playerController.connect()
         viewModelScope.launch {
-            if (!preferences.hasSeededInitialFavorite()) {
-                repository.ensureDefaultFavoriteSeeded()
-                preferences.markInitialFavoriteSeeded()
+            voiceSessionState.collect { state ->
+                if (state is VoiceSessionState.Error && wasPlayingBeforeVoice) {
+                    wasPlayingBeforeVoice=false
+                    playerController.resume()
+                }
+            }
+        }
+        viewModelScope.launch {
+            if (!profile.getBoolean("legacy_removed_v2",false)) {
+                repository.removeLegacyCatalog(database)
+                profile.edit().remove("language").putBoolean("legacy_removed_v2",true).apply()
             }
         }
         viewModelScope.launch {
@@ -336,7 +351,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     fun playTrack(track: Track, customQueue: List<Track> = filteredTracks.value.ifEmpty { allTracks.value }) {
         activeLookup?.cancel()
         issue.value=""
-        if (track.id.startsWith("yt_") && !playbackState.value.isControllerReady) {
+        if (!playbackState.value.isControllerReady) {
             _statusBanner.value = "Player is starting. Please try again."
             return
         }
@@ -381,6 +396,10 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     fun toggleMute() = playerController.toggleMute()
 
     fun addToQueueNext(track: Track) {
+        if(!playbackState.value.isControllerReady) {
+            _statusBanner.value=explanation("controller")
+            return
+        }
         playerController.addToQueueNext(track)
         _statusBanner.value = "Queued \"${track.title}\" next"
     }
@@ -502,6 +521,10 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         if (uris.isEmpty()) return
         viewModelScope.launch {
             val count = repository.importAudioDocuments(uris)
+            if (count > 0) {
+                updateSearchQuery("")
+                selectFilter(LibraryFilter.IMPORTED)
+            }
             _statusBanner.value = "Imported $count audio file(s)"
         }
     }

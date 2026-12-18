@@ -6,6 +6,7 @@ import com.example.player.PlaybackService
 import org.junit.rules.ExternalResource
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -26,6 +27,7 @@ class SearchEntryTest {
     @get:Rule(order = 0) val service = object : ExternalResource() {
         override fun before() {
             val app = RuntimeEnvironment.getApplication()
+            shadowOf(app.getSystemService(android.net.ConnectivityManager::class.java)).setActiveNetworkInfo(null)
             shadowOf(app).declareComponentUnbindable(ComponentName(app, PlaybackService::class.java))
         }
     }
@@ -35,10 +37,11 @@ class SearchEntryTest {
     @Config(qualifiers = "w320dp-h640dp-mdpi")
     fun smallScreenNavigationAndSettings() {
         screen.onNodeWithTag("discover").assertIsDisplayed()
-        screen.onNodeWithTag("nav_files_button").performClick()
-        screen.onNodeWithTag("files_scan").assertIsDisplayed()
-        screen.onNodeWithTag("files_import").assertIsDisplayed()
+        screen.onNodeWithTag("nav_files_button").assertDoesNotExist()
         screen.onNodeWithTag("nav_library_button").performClick()
+        screen.onNodeWithTag("library_scan_button").assertIsDisplayed()
+        screen.onNodeWithTag("library_import_button").assertIsDisplayed()
+        screen.onNodeWithTag("library_filter_imported").performClick()
         screen.onNodeWithTag("library_screen").assertIsDisplayed()
         screen.onNodeWithTag("library_tab_history").performClick()
         screen.onNodeWithTag("library_tab_tracks").performClick()
@@ -57,7 +60,7 @@ class SearchEntryTest {
 
     @Test fun onlineSearchHasNoLanguagePickerOrPresetTracks() {
         screen.onNodeWithTag("nav_search_button").performClick()
-        screen.onNodeWithTag("search_tab_online").performClick()
+        screen.onNodeWithTag("search_tab_online").assertDoesNotExist()
         screen.onNodeWithTag("online_query").assertIsDisplayed()
         screen.onNodeWithTag("language_Bengali").assertDoesNotExist()
         screen.onNodeWithTag("language_All").assertDoesNotExist()
@@ -66,7 +69,7 @@ class SearchEntryTest {
 
     @Test fun keyboardAndRecognitionAreReachable() {
         screen.onNodeWithTag("nav_search_button").performClick()
-        screen.onNodeWithTag("search_tab_ai_search").performClick()
+        screen.onNodeWithTag("nav_tometo_button").performClick()
         screen.onNodeWithTag("diagnose").assertDoesNotExist()
         screen.onNodeWithTag("chat_play").assertDoesNotExist()
         screen.onNodeWithTag("search_modal_ai_action_button").assertDoesNotExist()
@@ -74,6 +77,23 @@ class SearchEntryTest {
         screen.onNodeWithTag("chat_send").performClick()
         screen.onNodeWithTag("chat_reply").assertIsDisplayed()
         screen.onNodeWithTag("identify_music").assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test fun chatSearchFromScreenshotWithoutKey() {
+        screen.onNodeWithTag("nav_tometo_button").performClick()
+        fun send(text:String) {
+            screen.onNodeWithTag("tometo_chat").performTextReplacement(text)
+            screen.onNodeWithTag("chat_send").performClick()
+        }
+        send("hi")
+        screen.onNodeWithTag("chat_reply").assertTextContains("হাই",substring=true)
+        send("Gaan khojo")
+        screen.onNodeWithTag("chat_reply").assertTextContains("কোন গান",substring=true)
+        send("mon mane na gaan")
+        screen.onNodeWithTag("online_query").assertTextContains("mon mane na")
+        if(com.example.sources.youtubeProvider!=null)
+            screen.onNodeWithTag("yt_status").assertTextContains("Offline",substring=true)
+        screen.onNodeWithTag("search_tab_ai_search").assertDoesNotExist()
     }
 
     @Test fun receivingYouTubeLinkShowsOnlyCompatibleDestinations() {

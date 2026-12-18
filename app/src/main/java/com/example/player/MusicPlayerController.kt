@@ -77,7 +77,7 @@ class MusicPlayerController(
             if (video != null) youtubeProvider?.invalidate(video)
             onPlaybackFailure(when {
                 video != null -> com.example.sources.SOURCE_DOWN
-                online -> "Stream unavailable. Retry or open Library → My Files."
+                online -> "Stream unavailable. Retry or open Library → Phone."
                 else -> "Could not play this file. Check file access."
             })
             stopPositionPolling()

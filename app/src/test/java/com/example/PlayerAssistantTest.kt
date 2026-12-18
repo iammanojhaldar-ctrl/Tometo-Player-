@@ -8,6 +8,15 @@ import org.junit.Assert.*
 import java.io.IOException
 
 class PlayerAssistantTest {
+    @Test fun controlsRejectMissingPlayersAndUnknownActions() {
+        val ready=PlaybackUiState(isControllerReady=true)
+        assertNotNull(controlError("resume",ready))
+        assertNotNull(controlError("next",PlaybackUiState()))
+        val loaded=ready.copy(currentTrack=testSongs.first())
+        assertNotNull(controlError("unknown",loaded))
+        assertNull(controlError("pause",loaded))
+    }
+
     @Test fun commandsAndLanguageMatching() {
         assertEquals("Test 0",directPlay("Play Test 0"))
         assertEquals("বাংলা গান",directPlay("বাংলা গান চালাও"))

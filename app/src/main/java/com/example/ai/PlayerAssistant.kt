@@ -6,7 +6,7 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 
 internal const val COMMANDS = "pause, resume, next, previous, shuffle_on, shuffle_off, repeat, mute, unmute, volume_up, volume_down, volume 0..100, speed 0.5..2, seek seconds, sleep minutes, eq FLAT/TOMATO_BASS/WARM_VINYL/VOCAL_CLARITY/LATE_NIGHT, night_cyan_dark, mint_forest_light, system_auto, like, unlike, queue, queue_next, playlist NAME, add_playlist NAME, home, files, library, settings, tools, scan, import, pet_on, pet_off, roam_on, roam_off, reset_pet, private_on, private_off, key_settings, phone_settings, backup, restore, help"
-internal const val GUIDE = "Tometo Music on Android. Tap tomato for chat. Voice needs microphone and Google AI Studio key. Settings > Gemini API key. My Files > Scan music needs Music and audio permission. Import uses the system picker. Search > Online > Search YouTube. Identify fingerprints eight seconds via Shazam. YouTube uses the experimental NewPipe adapter, independent of Metrolist. A failed stream may still appear in search. Try another song or YouTube Music. Never ask for keys or claim access to Android or third party apps. Only diagnose Tometo. Never invent an error or claim a change without a tool result."
+internal const val GUIDE = "Tometo Music on Android. Tap tomato for chat. Voice needs microphone and Google AI Studio key. Settings > Gemini API key. Library > Scan music needs Music and audio permission. Import uses the system picker. Search > type the song name to search YouTube. Library > Phone, Imported, YouTube or Favorites. Library > History shows recent songs. Tometo is its own navigation tab. Identify fingerprints eight seconds via Shazam. YouTube uses the experimental NewPipe adapter, independent of Metrolist. A failed stream may still appear in search. Try another song or YouTube Music. Never ask for keys or claim access to Android or third party apps. Only diagnose Tometo. Never invent an error or claim a change without a tool result."
 
 internal fun directPlay(text:String):String? {
     val q=text.trim()
@@ -47,16 +47,22 @@ internal fun resolveSong(provider:YouTubeProvider?,query:String):Track {
 }
 
 internal fun explanation(stage:String):String = when(stage) {
-    "offline" -> "ইন্টারনেট নেই। ১. ডেটা বা Wi-Fi চালু করো। ২. আবার চেষ্টা করো। অফলাইনে My Files থেকে গান চালাতে পারো।"
+    "offline" -> "ইন্টারনেট নেই। ১. ডেটা বা Wi-Fi চালু করো। ২. আবার চেষ্টা করো। অফলাইনে Library থেকে গান চালাতে পারো।"
     "controller" -> "প্লেয়ার এখনও প্রস্তুত হয়নি। ১. একটু অপেক্ষা করো। ২. না হলে অ্যাপ আবার খোলো।"
-    "disabled" -> "এই বিল্ডে YouTube বন্ধ আছে। ১. ফোনের গান চালাও। ২. অথবা My Files খোলো।"
-    "search" -> "YouTube সার্চে সংযোগ ব্যর্থ। ১. অন্য নেটওয়ার্কে চেষ্টা করো। ২. Search → Online থেকে আবার খোঁজো।"
+    "disabled" -> "এই বিল্ডে YouTube বন্ধ আছে। ১. ফোনের গান চালাও। ২. অথবা Library খোলো।"
+    "search" -> "YouTube সার্চে সংযোগ ব্যর্থ। ১. অন্য নেটওয়ার্কে চেষ্টা করো। ২. Search থেকে আবার খোঁজো।"
     "empty" -> "মিল পাইনি। ১. গান ও শিল্পীর নাম একসঙ্গে লেখো। ২. Search দিয়ে ফলগুলো দেখো।"
     "resolve" -> "সার্চের ফল থেকে বাজানোর উপযোগী অডিও পাইনি। ১. Search চাপো। ২. অন্য রেকর্ডিং বাছো অথবা YouTube Music খোলো।"
-    "stream" -> "গান পাওয়া গেছে, কিন্তু অডিও চলেনি। ১. অন্য রেকর্ডিং চেষ্টা করো। ২. Home → Play mix পরীক্ষা করো। ৩. শুধু YouTube ব্যর্থ হলে YouTube Music খোলো।"
-    "file" -> "ফাইল খোলা যায়নি। ১. My Files → Scan music। ২. অনুমতি দাও বা Import দিয়ে ফাইল বাছো।"
+    "stream" -> "গান পাওয়া গেছে, কিন্তু অডিও চলেনি। ১. অন্য রেকর্ডিং চেষ্টা করো। ২. Library → Phone থেকে একটি গান চালিয়ে দেখো। ৩. শুধু YouTube ব্যর্থ হলে YouTube Music খোলো।"
+    "file" -> "ফাইল খোলা যায়নি। ১. Library → Scan music। ২. অনুমতি দাও বা Import দিয়ে ফাইল বাছো।"
     "mic" -> "মাইকের অনুমতি নেই। ১. ফোনের App info → Permissions → Microphone খোলো। ২. Allow while using the app বেছে নাও।"
     "key" -> "১. Settings → Gemini API key খোলো। ২. নিজের Google AI Studio key বসিয়ে Save key চাপো।"
-    "ai" -> "Tometo উত্তর পায়নি। ১. ইন্টারনেট পরীক্ষা করো। ২. Settings → Gemini API key যাচাই করো। ৩. AI Studio-তে মডেলের অনুমতি ও কোটা দেখো।"
     else -> "এখন নির্দিষ্ট ত্রুটি ধরা পড়েনি। কী করতে গিয়ে সমস্যা হচ্ছে লিখে বলো।"
+}
+
+internal fun controlError(cmd:String, state:PlaybackUiState):String? = when {
+    cmd !in setOf("pause","resume","next","previous","shuffle_on","shuffle_off") -> "Unsupported control"
+    !state.isControllerReady -> explanation("controller")
+    state.currentTrack==null -> "আগে একটি গান বেছে নাও।"
+    else -> null
 }

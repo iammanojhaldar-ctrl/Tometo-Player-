@@ -41,7 +41,7 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
             val source=when(track?.sourceType) {
                 AudioSourceType.ONLINE -> "YouTube"
                 AudioSourceType.IMPORTED_DOCUMENT -> "Imports"
-                else -> "My Files"
+                else -> "Library"
             }
             Text("Playing from $source",Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Center,color=p.text15)
             if(track!=null) IconButton({options(track)}) {Icon(Icons.Rounded.MoreVert,"More options",tint=p.text15)}
@@ -50,7 +50,6 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
                 TometoBrandLogo(tint=p.accent5,modifier=Modifier.size(31.dp))
                 Spacer(Modifier.width(7.dp))
                 Text(when(destination) {
-                    AppDestination.FILES -> "My Files"
                     AppDestination.LIBRARY -> "Library"
                     else -> "Tometo Music"
                 },fontSize=if(LocalConfiguration.current.screenWidthDp<372) 17.sp else 20.sp,
@@ -82,8 +81,8 @@ private fun BoxScope.RefractedLayer(backdrop: GraphicsLayer) {
 }
 
 @Composable
-fun FloatingDock(destination: AppDestination?, backdrop: GraphicsLayer, state:PlaybackUiState,
-                 onNavigate:(AppDestination)->Unit, onSearch:()->Unit,
+fun FloatingDock(destination: AppDestination, backdrop: GraphicsLayer, state:PlaybackUiState,
+                 onNavigate:(AppDestination)->Unit,
                  onToggle:()->Unit,onNext:()->Unit,onLike:(Track)->Unit) {
     val p=LocalTometoPalette.current
     val track=state.currentTrack.takeIf {destination==AppDestination.HOME}
@@ -129,15 +128,15 @@ fun FloatingDock(destination: AppDestination?, backdrop: GraphicsLayer, state:Pl
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                     listOf(Triple("Home",Icons.Rounded.Home,AppDestination.HOME),
-                        Triple("Search",Icons.Rounded.Search,null),
+                        Triple("Search",Icons.Rounded.Search,AppDestination.SEARCH),
                         Triple("Library",Icons.Rounded.LibraryMusic,AppDestination.LIBRARY),
-                        Triple("My Files",Icons.Rounded.Folder,AppDestination.FILES)).forEach { (name,icon,route) ->
+                        Triple("Tometo",Icons.Rounded.ChatBubbleOutline,AppDestination.TOMETO)).forEach { (name,icon,route) ->
                         val active=route==destination
                         val ink=if(active) p.accent5 else p.textSecondary
                         Column(Modifier.weight(1f).heightIn(min=54.dp).clip(RoundedCornerShape(24.dp))
                             .background(if(active)p.accent5.copy(if(p.isDark).11f else .10f) else Color.Transparent)
-                            .semantics { selected=active }.clickable(role=Role.Tab) { if(route==null) onSearch() else onNavigate(route) }
-                            .testTag("nav_"+(route?.name?.lowercase()?:"search")+"_button").padding(vertical=5.dp),
+                            .semantics { selected=active }.clickable(role=Role.Tab) { onNavigate(route) }
+                            .testTag("nav_"+route.name.lowercase()+"_button").padding(vertical=5.dp),
                             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                             Icon(icon,null,modifier=Modifier.size(23.dp),tint=ink)
                             Text(name,fontSize=11.sp,lineHeight=15.sp,fontWeight=FontWeight.SemiBold,color=ink,

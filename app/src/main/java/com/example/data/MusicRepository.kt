@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.example.R
+import androidx.room.withTransaction
 import com.example.sources.YouTubeAudio
 import com.example.sources.youtubeProvider
 import kotlinx.coroutines.Dispatchers
@@ -87,8 +88,12 @@ class MusicRepository(
         history.mapNotNull { entry -> trackMap[entry.trackId] }
     }
 
-    suspend fun ensureDefaultFavoriteSeeded() {
-        dao.addFavorite(FavoriteTrackEntity(trackId = "bundled_afterglow"))
+    // Old releases used web_ and bundled_ only for the discontinued demo catalog.
+    suspend fun removeLegacyCatalog(db: MusicDatabase) = db.withTransaction {
+        dao.purgeDemoLikes()
+        dao.purgeDemoEntries()
+        dao.purgeDemoHistory()
+        dao.purgeDemoImports()
     }
 
     fun clearDeviceTracks() { deviceTracksFlow.value = emptyList() }

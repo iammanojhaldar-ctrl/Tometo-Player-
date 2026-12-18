@@ -4,13 +4,13 @@
 
 For the Android preview, read [the adapter guide](online-sources/README.md). The GitHub branch `feature/tometo-music-sources` is the working branch. Keep the same preview application ID and private signing key for updates. Increment versionCode and versionName before shipping an update. Never commit the signing key or API credentials.
 
-Tap the tomato to open keyboard chat. Send “Play” followed by a song title to request playback. Ask for help to check connectivity, playback and permissions. Send uses local commands first, then Gemini for music requests. Use Search → Online for a manual lookup. Voice uses the same key. Playback requests with no local or saved match may send the query to YouTube and try up to three candidates in the preview. Only confirmed playback counts as success. Diagnostic context and recent chat can be sent to Gemini for assistance. For Identify, the microphone captures up to eight seconds after permission. Tometo sends a derived signature to Shazam. The unofficial interface may be unavailable. This is a preview, and a match or a playable recording is not guaranteed. The adapted Metrolist generator and regression test are GPL-3.0, with upstream attribution and license in app/src/main/assets/third_party/Metrolist.txt. Check license compatibility and provide corresponding source when distributing.
+Tap Tometo or the tomato to open keyboard chat. Greetings and song search can run without Gemini. Try “Gaan khojo” and then enter the title. Send “Play” followed by a song title to request playback. Ask for help to check connectivity, playback and permissions. Send uses local commands first, then Gemini for music requests. Use Search for a manual lookup. Voice uses the same key. Playback requests with no local or saved match may send the query to YouTube and try up to three candidates in the preview. Only confirmed playback counts as success. Diagnostic context and recent chat can be sent to Gemini for assistance. For Identify, the microphone captures up to eight seconds after permission. Tometo sends a derived signature to Shazam. The unofficial interface may be unavailable. This is a preview, and a match or a playable recording is not guaranteed. The adapted Metrolist generator and regression test are GPL-3.0, with upstream attribution and license in app/src/main/assets/third_party/Metrolist.txt. Check license compatibility and provide corresponding source when distributing.
 
-## Layout and controls in 1.9
+## Layout and controls in 2.0
 
 - Library → History lists each available song once, most recent first. It is independent of the 20-item recent mix. YouTube listens are recorded by the playback service once audio starts, including while the app screen is closed. Private listening hides the list and skips new plays. Replaying YouTube needs an internet connection. Only metadata and the stable track ID are saved.
 
-- Search is a full-screen tab. Library searches local files. Online shows saved YouTube items and YouTube search results. Tometo offers keyboard commands and a voice shortcut after key setup. Tap Identify Music in the home header, either search field or the AI header. Android may ask for microphone permission.
+- Search is a full-screen tab. After a short typing pause, Search sends the entered title to YouTube. Library brings together phone music, imported files, YouTube items, favorites, mixes and history. Tometo has a dedicated bottom tab. Tometo offers keyboard commands and a voice shortcut after key setup. Tap Identify Music in the home header, either search field or the AI header. Android may ask for microphone permission.
 - The main player opens from the Home mini-player. Tap or drag the waveform to seek. Use the top menu for cover art, queue, playlists and audio tools. EQ is shown when supported. Theme choices are in Settings.
 - The player has no separate lyrics service. External search appears for usable input. Provider availability, app installation, Android permissions and connectivity govern live actions.
 
@@ -18,11 +18,11 @@ Tap the tomato to open keyboard chat. Send “Play” followed by a song title t
 
 The optional preview build is installed as **Tometo Music** with its own Android application ID and storage. It leaves the AI Studio installation in place. The debug APK is for private testing.
 
-1. Tap Search → Online. Type a title or artist to search YouTube. No language is appended to the query. No preset recordings are included.
+1. Tap Search. Type a title or artist to search YouTube. No language is appended to the query. No preset recordings are included.
 2. Type a song or paste a supported link. Spotify and YouTube Music open their own apps or fall back to their websites. Playback is managed by the chosen service. Sharing from either app to Tometo also works for supported links. Original tracking parameters are removed.
 3. To use [NewPipe](https://github.com/TeamNewPipe/NewPipe) as an optional external player, install the official app separately. Expand Search in another app and choose NewPipe when Android offers a compatible handler. NewPipe receives a plain-text Android share, then offers its own actions, including Background where supported. Its availability, settings and applicable service terms still apply.
-4. In My Files, grant access with Scan music. Subsequent scans run on resume or after media changes while the app is active. The filter checks MediaStore flags, folders and file names. It cannot recognize every mislabelled recording. Use Import Audio Files to pick excluded audio manually.
-5. Tap the Daily Mix tomato for chat and voice controls. Drag it to move it. Online selections and local music have separate default queues. If a stream fails, retry or switch to My Files. Use Search to pick a specific version.
+4. In Library → Phone, grant access with Scan music. Subsequent scans run on resume or after media changes while the app is active. The filter checks MediaStore flags, folders and file names. It cannot recognize every mislabelled recording. Use Import Audio Files to pick excluded audio manually.
+5. Tap the Daily Mix tomato for chat and voice controls. Drag it to move it. Online selections and local music have separate default queues. If a stream fails, retry or switch to Library → Phone. Use Search to pick a specific version.
 
 ## Liquid Glass preview 1.6
 
@@ -37,7 +37,7 @@ The optional preview build is installed as **Tometo Music** with its own Android
 
 The debug variant includes [NewPipeExtractor v0.27.1](https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1) as a direct dependency. Release builds omit the extractor and keep the external app buttons.
 
-1. Open **Search → Online** and type a name. Tap **Search YouTube** to submit the search, then tap one result. Alternatively, paste or share a single YouTube video URL and tap **Play YouTube audio**. Merely typing a name or sharing a link makes no request to this provider.
+1. Open **Search** and type a name. Wait for the automatic search or tap **Search YouTube**, then tap one result. Alternatively, paste or share a single YouTube video URL and tap **Play YouTube audio**. Pasted links require a tap to play. Search is independent of Gemini.
 2. Tometo requests public metadata and selects an original progressive audio stream when available. Media3 plays it in the existing service. No separate app or account key is required for the experiment. Playlists and live streams are outside its scope. Login requirements, region restrictions or upstream changes can prevent playback.
 3. The library stores only track metadata and a stable ID. The app holds a small number of temporary audio URLs in process memory for reuse for up to ten minutes. On playback error, tap Play to retry with a fresh URL. Alternatively use YouTube Music or the external NewPipe app. There is no offline audio download feature.
 

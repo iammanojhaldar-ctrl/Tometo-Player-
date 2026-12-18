@@ -55,6 +55,17 @@ class AudioPlaybackTest {
         assertThrows(IOException::class.java) { AudioResolver(null).resolveDataSpec(seek) }
     }
 
+    @Test fun typingTriggersUnmodifiedYouTubeSearchWithoutPlaying() {
+        val chosen=AtomicReference<Track>()
+        screen.setContent {
+            YouTubePanel("mon mane na",null,source,tracks=emptyList(),favorite={},queue={},playlist={},onPlay=chosen::set)
+        }
+        screen.mainClock.advanceTimeBy(1000)
+        screen.waitUntil(5000) { searched.get()!=null }
+        assertEquals("mon mane na",searched.get())
+        assertNull(chosen.get())
+    }
+
     @Test fun tappingAResultStartsOnlyTheChosenTrack() {
         val chosen = AtomicReference<Track>()
         screen.setContent { YouTubePanel("বাংলা গান", null, source, tracks=emptyList(), favorite={}, queue={}, playlist={}, onPlay=chosen::set) }

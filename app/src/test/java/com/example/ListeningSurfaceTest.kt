@@ -57,14 +57,14 @@ class ListeningSurfaceTest {
                     }
                     AppHeader(AppDestination.HOME,{}, {}, {},{},state.currentTrack,{})
                     Box(Modifier.align(Alignment.BottomCenter)) {
-                        FloatingDock(AppDestination.HOME,layer,state,{},{},{},{},{})
+                        FloatingDock(AppDestination.HOME,layer,state,{},{},{},{})
                     }
                     PetLayer(state,true,false,66.dp,150.dp,0){}
                 }
             }
         }
         screen.onNodeWithTag("tomato_mascot_button").assertIsDisplayed()
-        screen.onNodeWithTag("nav_files_button").assertIsDisplayed()
+        screen.onNodeWithTag("nav_tometo_button").assertIsDisplayed()
         capture("dark")
         screen.onNodeWithTag("top_bar_theme_toggle").assertDoesNotExist()
         screen.runOnIdle {isDark=false}

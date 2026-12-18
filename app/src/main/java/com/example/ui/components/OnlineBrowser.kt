@@ -103,7 +103,7 @@ internal fun OnlineBrowser(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("online_scroll"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if(showPlayer && provider!=null) key(query) {
             YouTubePanel(query,video,provider,startSearch,
-                tracks,onFavorite,onQueue,onPlaylist) {onPlay(it,listOf(it))}
+                tracks,onFavorite,onQueue,onPlaylist,connected={hasConnection(context)}) {onPlay(it,listOf(it))}
         }
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(invalid) Text("Enter a song name or a supported music link.",color=palette.textSecondary)
@@ -167,6 +167,7 @@ internal fun YouTubePanel(
     provider: YouTubeProvider,
     startSearch:Boolean=false,
     tracks:List<Track>,favorite:(Track)->Unit,queue:(Track)->Unit,playlist:(Track)->Unit,
+    connected:()->Boolean={true},
     onPlay: (Track) -> Unit
 ) {
     val palette = LocalTometoPalette.current
@@ -177,9 +178,13 @@ internal fun YouTubePanel(
     var message by remember { mutableStateOf("") }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
-    fun request(id: String?) {
+    fun request(id: String?, automatic:Boolean=false) {
         if (busy) return
-        keyboard?.hide()
+        if (!connected()) {
+            message = "Offline · Check your connection or play phone music in Library."
+            return
+        }
+        if(!automatic) keyboard?.hide()
         busy = true
         message = if (id == null) "Searching ${provider.label}…" else "Opening audio…"
         scope.launch {
@@ -195,8 +200,9 @@ internal fun YouTubePanel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                message = if (id == null) com.example.sources.SOURCE_DOWN.replace("YouTube",provider.label)
-                    else "এই গানটি এখন চালানো যাচ্ছে না। অন্য গান বা My Files চেষ্টা করো।"
+                message = if (!connected()) "Offline · Check your connection or play phone music in Library."
+                    else if (id == null) "Could not reach YouTube. Retry or play a song in Library."
+                    else "এই গানটি এখন চালানো যাচ্ছে না। অন্য গান বা Library চেষ্টা করো।"
             } finally {
                 busy = false
             }
@@ -204,7 +210,12 @@ internal fun YouTubePanel(
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LaunchedEffect(startSearch) { if(startSearch && video==null && results.isEmpty() && message.isEmpty()) request(null) }
+        LaunchedEffect(query,startSearch) {
+            if(video==null && query.isNotBlank()) {
+                if(!startSearch) kotlinx.coroutines.delay(750)
+                if(results.isEmpty() && message.isEmpty() && !busy) request(null,automatic=true)
+            }
+        }
 
         SourceButton(
             if (video == null) "Search ${provider.label}" else "Play ${provider.label} audio",

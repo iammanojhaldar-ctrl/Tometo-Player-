@@ -24,9 +24,9 @@ enum class EqPreset(val label: String, val bandOffsetsDb: List<Int>) {
 }
 
 enum class LibraryFilter(val label: String) {
-    ALL("All"),
-    DEVICE("My Files"),
-    ONLINE("Online"),
+    DEVICE("Phone"),
+    IMPORTED("Imported"),
+    ONLINE("YouTube"),
     FAVORITES("Favorites")
 }
 
