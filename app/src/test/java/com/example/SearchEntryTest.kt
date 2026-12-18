@@ -35,10 +35,17 @@ class SearchEntryTest {
                 .putExtra(Intent.EXTRA_TEXT, "https://youtu.be/abcD1234_-5?si=private"))
         }
         screen.onNodeWithTag("online_query").assertIsDisplayed()
+        if (com.example.sources.youtubeProvider != null) {
+            screen.onNodeWithTag("yt_play").assertIsDisplayed().assertIsEnabled()
+        }
         screen.onNodeWithTag("open_youtube").assertIsEnabled()
         screen.onNodeWithTag("open_newpipe").assertIsEnabled()
         screen.onNodeWithTag("open_spotify").assertDoesNotExist()
         screen.onNodeWithTag("online_query").performTextReplacement("বাংলা গান")
+        if (com.example.sources.youtubeProvider != null) {
+            screen.onNodeWithTag("yt_search").assertIsEnabled()
+            screen.onNodeWithTag("yt_play").assertDoesNotExist()
+        }
         screen.onNodeWithTag("open_spotify").assertIsEnabled()
     }
 }

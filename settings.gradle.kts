@@ -19,6 +19,12 @@ dependencyResolutionManagement {
   repositories {
     google()
     mavenCentral()
+    maven("https://jitpack.io") {
+      content {
+        includeModule("com.github.TeamNewPipe", "NewPipeExtractor")
+        includeModule("com.github.TeamNewPipe", "nanojson")
+      }
+    }
   }
 }
 

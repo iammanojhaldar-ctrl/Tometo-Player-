@@ -10,6 +10,8 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.example.R
 import com.example.sources.OpenCatalog
+import com.example.sources.YouTubeAudio
+import com.example.sources.youtubeProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -95,7 +97,13 @@ class MusicRepository(
         dao.observeFavoriteIds()
     ) { deviceTracks, importedEntities, favoriteIds ->
         val favoriteSet = favoriteIds.toSet()
-        val importedTracks = importedEntities.map { entity ->
+        val importedTracks = importedEntities.mapNotNull { entity ->
+            if (entity.trackId.startsWith("yt_")) {
+                if (youtubeProvider == null) return@mapNotNull null
+                val id = YouTubeAudio.idForMedia(entity.uriString) ?: return@mapNotNull null
+                if (entity.trackId != "yt_$id") return@mapNotNull null
+                return@mapNotNull YouTubeAudio.track(id, entity.title, entity.artist, entity.durationMs)
+            }
             Track(
                 id = entity.trackId,
                 title = entity.title,
@@ -306,6 +314,14 @@ class MusicRepository(
         } else {
             dao.addFavorite(FavoriteTrackEntity(trackId = trackId))
         }
+    }
+
+    suspend fun rememberYouTube(track: Track) {
+        val id = YouTubeAudio.idForMedia(track.uriString) ?: return
+        if (track.id != "yt_$id") return
+        dao.insertImportedTrack(ImportedTrackEntity(
+            track.id, track.title, track.artist, track.album, track.durationMs, track.uriString
+        ))
     }
 
     suspend fun recordPlay(trackId: String) {

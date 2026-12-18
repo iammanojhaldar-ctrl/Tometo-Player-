@@ -32,6 +32,15 @@ import com.example.sources.ExternalPlayers
 import com.example.sources.MusicLinks
 import com.example.sources.MusicLinks.Service
 import com.example.sources.OpenCatalog
+import com.example.sources.YouTubeAudio
+import com.example.sources.YouTubeProvider
+import com.example.sources.youtubeProvider
+import com.example.data.formatDuration
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.sources.listeningOrder
 import com.example.sources.matchesMusic
 import com.example.ui.theme.LocalTometoPalette
@@ -68,7 +77,7 @@ internal fun OnlineBrowser(
     var filter by rememberSaveable(query) { mutableStateOf("") }
     val online = remember(tracks, query, recent, filter, playback.currentTrack?.id) {
         val ranked = listeningOrder(tracks, recent, playback.currentTrack?.id)
-        ranked.filter { it.sourceType == AudioSourceType.ONLINE &&
+        ranked.filter { it.id in OpenCatalog.byId &&
             (filter.isBlank() || it.genre == filter) && it.matchesMusic(query) }
     }
 
@@ -104,6 +113,9 @@ internal fun OnlineBrowser(
             focusedBorderColor = palette.accent5, unfocusedBorderColor = palette.glassStroke
         )
     )
+    val provider = youtubeProvider
+    val video = remember(query) { YouTubeAudio.idForLink(query) }
+    val showPlayer = canOpen && (video != null || parsed == null)
     LazyColumn(
         modifier = Modifier.fillMaxWidth().heightIn(max = 470.dp).testTag("online_scroll"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -116,6 +128,12 @@ internal fun OnlineBrowser(
                     .border(1.dp, palette.glassStroke, shape).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (showPlayer && provider != null) {
+                    key(query) {
+                        YouTubePanel(query, video, provider, onPlay = { onPlay(it, listOf(it)) })
+                    }
+                    HorizontalDivider(color = palette.glassStroke)
+                }
                 Text(if (parsed != null) "Open link in" else "Search in another app",
                     fontWeight = FontWeight.Bold, color = palette.text15)
                 if (invalid) {
@@ -142,7 +160,8 @@ internal fun OnlineBrowser(
                     val info = when {
                         !canOpen -> "Enter a name or paste a link. Only the app you choose receives it."
                         parsed?.service == Service.SPOTIFY -> "Spotify handles playback under your account."
-                        else -> "NewPipe is a separate app. Select Background there for audio. YouTube Music may require Premium."
+                        video == null && parsed?.service == Service.YOUTUBE -> "For in-app audio, share one video from the playlist."
+                        else -> "These apps handle playback separately. YouTube Music may require Premium."
                     }
                     Text(message.ifEmpty { info }, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                     if (missing) TextButton(onClick = {
@@ -231,5 +250,79 @@ private fun SourceButton(label: String, enabled: Boolean, modifier: Modifier, ta
             disabledContainerColor = p.hoverWash, disabledContentColor = p.textMuted
         )) {
         Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** A new query or dismissal leaves this composition and cancels any pending autoplay. */
+@Composable
+internal fun YouTubePanel(
+    query: String,
+    video: String?,
+    provider: YouTubeProvider,
+    onPlay: (Track) -> Unit
+) {
+    val palette = LocalTometoPalette.current
+    val scope = rememberCoroutineScope()
+    val latestPlay by rememberUpdatedState(onPlay)
+    var busy by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf(emptyList<Track>()) }
+    var message by remember { mutableStateOf("") }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    fun request(id: String?) {
+        if (busy) return
+        keyboard?.hide()
+        busy = true
+        message = if (id == null) "Searching YouTube…" else "Opening audio…"
+        scope.launch {
+            try {
+                if (id == null) {
+                    results = withContext(Dispatchers.IO) { provider.search(query) }
+                    message = if (results.isEmpty()) "No playable results. Try another name or a video link." else ""
+                } else {
+                    val selected = withContext(Dispatchers.IO) { provider.resolve(id) }
+                    message = ""
+                    latestPlay(selected.track)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                message = if (id == null) "Search unavailable. Try a video link or YouTube Music."
+                    else "Audio unavailable for this video. Retry or open YouTube Music below."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Play in Tometo", color = palette.text15, fontWeight = FontWeight.Bold)
+        SourceButton(
+            if (video == null) "Search YouTube" else "Play YouTube audio",
+            !busy, Modifier.fillMaxWidth(), if (video == null) "yt_search" else "yt_play"
+        ) { request(video) }
+        if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = palette.accent5)
+        Text(message.ifBlank { "Experimental · NewPipeExtractor · Only play content you have permission to stream." },
+            style = MaterialTheme.typography.bodySmall, color = palette.textSecondary,
+            modifier = Modifier.testTag("yt_status"))
+        results.forEach { track ->
+            val id = YouTubeAudio.idForMedia(track.uriString) ?: return@forEach
+            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .background(palette.hoverWash)
+                .clickable(enabled = !busy, onClickLabel = "Play audio") { request(id) }
+                .testTag("yt_result_$id").padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.PlayArrow, null, tint = palette.accent5)
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.text15,
+                        style = MaterialTheme.typography.titleSmall)
+                    Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(formatDuration(track.durationMs), style = MaterialTheme.typography.labelSmall,
+                    color = palette.textMuted)
+            }
+        }
     }
 }

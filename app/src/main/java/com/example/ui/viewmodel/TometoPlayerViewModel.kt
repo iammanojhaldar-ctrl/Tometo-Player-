@@ -55,6 +55,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         onPlaybackFailure = { message -> _statusBanner.value = message },
         onTrackChanged = { track ->
             viewModelScope.launch {
+                repository.rememberYouTube(track)
                 repository.recordPlay(track.id)
             }
         }
@@ -120,7 +121,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         override fun getLibrarySummary(): JsonObject {
             val state = playbackState.value
             val tracks = allTracks.value.filter {
-                it.sourceType == AudioSourceType.BUNDLED || it.sourceType == AudioSourceType.ONLINE
+                it.sourceType == AudioSourceType.BUNDLED || it.id in com.example.sources.OpenCatalog.byId
             }
             val visible = tracks.firstOrNull { it.id == state.currentTrack?.id }
             return buildJsonObject {
@@ -230,6 +231,10 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun playTrack(track: Track, customQueue: List<Track> = filteredTracks.value.ifEmpty { allTracks.value }) {
+        if (track.id.startsWith("yt_") && !playbackState.value.isControllerReady) {
+            _statusBanner.value = "Player is starting. Please try again."
+            return
+        }
         playerController.playTrack(track, customQueue)
     }
 
@@ -300,6 +305,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
 
     fun toggleFavorite(track: Track) {
         viewModelScope.launch {
+            repository.rememberYouTube(track)
             repository.toggleFavorite(track.id, track.isFavorite)
         }
     }

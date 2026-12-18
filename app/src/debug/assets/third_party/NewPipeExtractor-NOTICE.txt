@@ -1,0 +1,6 @@
+NewPipeExtractor v0.27.1
+Copyright Team NewPipe and contributors
+GNU General Public License, version 3 or later
+License in NewPipeExtractor-GPL-3.0.txt
+Unmodified library source at https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1
+Player protocol reference at https://github.com/TeamNewPipe/NewPipe

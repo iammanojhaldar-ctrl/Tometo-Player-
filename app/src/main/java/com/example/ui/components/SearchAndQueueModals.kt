@@ -250,7 +250,11 @@ fun TometoSearchSheet(
                     onFavorite = onToggleFavorite, onQueue = onAddToQueue,
                     onPlaylist = { onDismiss(); onAddToPlaylist(it) },
                     onLocal = { onSelectTab(SearchModalTab.LIBRARY) },
-                    onLeavePlayer = onExternalPlayback
+                    onLeavePlayer = {
+                        // Leaving this sheet cancels any pending in-app audio lookup.
+                        onExternalPlayback()
+                        onDismiss()
+                    }
                 )
 
                 SearchModalTab.AI_SEARCH -> {

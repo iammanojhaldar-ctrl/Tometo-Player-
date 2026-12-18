@@ -17,6 +17,8 @@ import com.example.data.PlaybackUiState
 import com.example.data.RepeatMode
 import com.example.data.Track
 import com.example.sources.localQueue
+import com.example.sources.YouTubeAudio
+import com.example.sources.youtubeProvider
 import com.example.data.AudioSourceType
 import androidx.media3.common.PlaybackException
 import com.google.common.util.concurrent.ListenableFuture
@@ -61,7 +63,7 @@ class MusicPlayerController(
         if (!controller.isPlaying) return
         val id = controller.currentMediaItem?.mediaId ?: return
         if (id == lastPlayedId) return
-        trackCatalogById[id]?.let {
+        (trackCatalogById[id] ?: _state.value.currentTrack?.takeIf { it.id == id })?.let {
             lastPlayedId = id
             onTrackChanged(it)
         }
@@ -71,8 +73,13 @@ class MusicPlayerController(
         override fun onPlayerError(error: PlaybackException) {
             val track = _state.value.currentTrack
             val online = track?.sourceType == AudioSourceType.ONLINE
-            onPlaybackFailure(if (online) "Stream unavailable. Retry or open Library → My Files."
-                else "Could not play this file. Check file access.")
+            val video = track?.uriString?.let(YouTubeAudio::idForMedia)
+            if (video != null) youtubeProvider?.invalidate(video)
+            onPlaybackFailure(when {
+                video != null -> "YouTube audio failed. Tap Play to retry or use YouTube Music."
+                online -> "Stream unavailable. Retry or open Library → My Files."
+                else -> "Could not play this file. Check file access."
+            })
             stopPositionPolling()
             syncFromPlayer()
         }
@@ -157,6 +164,9 @@ class MusicPlayerController(
 
     fun playTrack(track: Track, queue: List<Track>) {
         val controller = mediaController ?: return
+        if (YouTubeAudio.idForMedia(track.uriString) != null) {
+            trackCatalogById = trackCatalogById + (track.id to track)
+        }
         val resolvedQueue = if (queue.any { it.id == track.id }) queue else listOf(track) + queue
         val startIndex = resolvedQueue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         val mediaItems = resolvedQueue.map { it.toMediaItem() }
@@ -361,7 +371,14 @@ class MusicPlayerController(
         val count = controller.mediaItemCount
         val queue = (0 until count).mapNotNull { idx ->
             val item = controller.getMediaItemAt(idx)
-            trackCatalogById[item.mediaId] ?: Track(
+            val video = item.mediaId.removePrefix("yt_").takeIf {
+                item.mediaId.startsWith("yt_") && it.matches(Regex("[a-zA-Z0-9_-]{11}"))
+            }
+            trackCatalogById[item.mediaId] ?: video?.let {
+                YouTubeAudio.track(it, item.mediaMetadata.title?.toString().orEmpty(),
+                    item.mediaMetadata.artist?.toString().orEmpty(),
+                    if (idx == controller.currentMediaItemIndex) controller.duration else 0L)
+            } ?: Track(
                 id = item.mediaId,
                 title = item.mediaMetadata.title?.toString() ?: "Unknown Track",
                 artist = item.mediaMetadata.artist?.toString() ?: "Unknown Artist",

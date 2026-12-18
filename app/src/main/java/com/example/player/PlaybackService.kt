@@ -2,6 +2,10 @@ package com.example.player
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.example.sources.youtubeProvider
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -24,7 +28,10 @@ class PlaybackService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
+        // Media3 calls the resolver on its loader thread. Never put an expiring URL in a MediaItem.
+        val sources = ResolvingDataSource.Factory(DefaultDataSource.Factory(this), AudioResolver(youtubeProvider))
         val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
             .setAudioAttributes(audioAttributes, true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setHandleAudioBecomingNoisy(true)

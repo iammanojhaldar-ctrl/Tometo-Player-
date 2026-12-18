@@ -6,15 +6,27 @@ The optional preview build is installed as **Tometo Preview** with its own Andro
 
 1. Tap Search → Online. Try বাংলা, Hindi or Telugu. Pick an entry under **Play here** to stream it in Tometo. Open Source and the license links for credits. The eight launch recordings are a small selection from GeetGanga and Wikimedia Commons. No files are bundled from those sites.
 2. Type a song or paste a supported link. Spotify and YouTube Music open their own apps or fall back to their websites. Playback is managed by the chosen service. Sharing from either app to Tometo also works for supported links. Original tracking parameters are removed.
-3. To use [NewPipe](https://github.com/TeamNewPipe/NewPipe) as an optional external player, install the official app separately. Choose Open in NewPipe. NewPipe receives a plain-text Android share, then offers its own actions, including Background where supported. Its availability, settings and applicable service terms still apply. Tometo never extracts or downloads audio from YouTube.
+3. To use [NewPipe](https://github.com/TeamNewPipe/NewPipe) as an optional external player, install the official app separately. Choose Open in NewPipe. NewPipe receives a plain-text Android share, then offers its own actions, including Background where supported. Its availability, settings and applicable service terms still apply.
 4. In Library, grant access with Scan Device Audio, then tap My Files. Subsequent scans run on resume or after media changes while the app is active. The filter checks MediaStore flags, folders and file names. It cannot recognize every mislabelled recording. Use Import Audio Files to pick excluded audio manually.
 5. Tap the tomato to play a related track. Online selections and local music have separate default queues. If a stream fails, retry or switch to My Files. Automatic guessing on a failed voice query is disabled.
+
+## Experimental in-app YouTube audio
+
+The debug variant includes [NewPipeExtractor v0.27.1](https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1) as a direct dependency. Release builds omit the extractor and keep the external app buttons.
+
+1. Open **Search → Online** and type a name. Tap **Search YouTube** to submit the search, then tap one result. Alternatively, paste or share a single YouTube video URL and tap **Play YouTube audio**. Merely typing a name or sharing a link makes no request to this provider.
+2. Tometo requests public metadata and selects an original progressive audio stream when available. Media3 plays it in the existing service. No separate app or account key is required for the experiment. Playlists and live streams are outside its scope. Login requirements, region restrictions or upstream changes can prevent playback.
+3. The library stores only track metadata and a stable ID. The app holds a small number of temporary audio URLs in process memory for reuse for up to ten minutes. On playback error, tap Play to retry with a fresh URL. Alternatively use YouTube Music or the external NewPipe app. There is no offline audio download feature.
+
+This is an unofficial client. Review the [YouTube terms](https://www.youtube.com/static?template=terms) and [API policies](https://developers.google.com/youtube/terms/developer-policies) before use. The official API restricts separate audio and background playback. Use only where authorized. Access to a public link does not grant permission to redistribute content.
+
+Team NewPipe distributes NewPipeExtractor under GPL-3.0-or-later. Its license is included in the debug assets under third_party. The audio transport follows the [NewPipe progressive player protocol](https://github.com/TeamNewPipe/NewPipe/blob/dev/app/src/main/java/org/schabi/newpipe/player/datasource/YoutubeHttpDataSource.java). The debug APK is for private evaluation. Before sharing a combined build, check all dependency licenses and distribution rights, and meet applicable GPL and corresponding-source obligations. This change does not relicense the existing app.
 
 ## What runs locally
 
 Favorites and recent listening influence artist, album and genre or language matching. The Kotlin implementation adapts the angular distance calculation from [Spotify Annoy](https://github.com/spotify/annoy/blob/379f744667aba6b40ba3db8a07678df173a88f74/src/annoylib.h) under Apache 2.0. A copy of the license and changes is in app/src/main/assets/third_party/annoy.txt. This is a small exact ranking pass. It does not run the Annoy tree index or Spotify's production recommender.
 
-External destinations receive the chosen name or URL on tap. A selected in-app track connects to its source server. The existing voice feature uses Firebase. Device and imported listings are excluded from its automatic summary. No Spotify credentials, third-party APKs or NewPipe source are bundled. Account-based streaming is subject to the provider's subscription and availability. Recheck catalog permissions and hosting before wider distribution.
+External destinations receive the chosen name or URL on tap. A selected in-app track connects to its source server. The existing voice feature uses Firebase. Device, imported and YouTube listings are excluded from its automatic summary. No Spotify credentials or third-party APKs are bundled. Account-based streaming is subject to the provider's subscription and availability. Recheck catalog permissions and hosting before wider distribution.
 
 ## Building a separate test APK
 
