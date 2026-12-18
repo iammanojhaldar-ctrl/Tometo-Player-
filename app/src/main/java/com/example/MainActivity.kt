@@ -94,7 +94,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.ai.configureAppCheck
 import com.example.data.Track
 import com.example.ui.components.CoverArtLightboxDialog
 import com.example.ui.components.SearchModalTab
@@ -128,8 +127,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Configure Firebase App Check with launch intent BEFORE UI or ViewModels
-        configureAppCheck(this, intent.takeUnless { it.action == Intent.ACTION_SEND })
         if (savedInstanceState == null && intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             share = intent
         }
@@ -189,7 +186,7 @@ private fun TometoPlayerApp(
     var isFocusMode by rememberSaveable { mutableStateOf(false) }
     var showNowPlayingTools by rememberSaveable { mutableStateOf(false) }
     var showVoiceDj by rememberSaveable { mutableStateOf(false) }
-    val hub = remember { MusicAI() }
+    val hub = viewModel.musicAI
     var openHub by rememberSaveable { mutableStateOf(false) }
     var showSettingsHub by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
@@ -550,9 +547,12 @@ private fun TometoPlayerApp(
     }
 
     if (showVoiceDj) {
+        LifecycleResumeEffect(Unit) { onPauseOrDispose { viewModel.stopVoiceDj() } }
         VoiceDjSheet(
             sessionState = voiceSessionState,
             eventLogs = voiceEventLogs,
+            hasKey = hub.key.isNotBlank(),
+            configureKey = { showVoiceDj=false; openHub=true; showSettingsHub=true },
             onStartVoiceSession = viewModel::startVoiceDj,
             onStopVoiceSession = viewModel::stopVoiceDj,
             onDismiss = {

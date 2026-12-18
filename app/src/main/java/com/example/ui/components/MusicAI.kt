@@ -1,124 +1,145 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.*
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.*
-import androidx.compose.ui.draw.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.platform.*
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.*
-import com.example.data.*
-import com.example.ui.theme.*
-import com.example.ui.viewmodel.AppDestination
-
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalTometoPalette
 import kotlinx.coroutines.*
-import java.net.URI
-import javax.net.ssl.HttpsURLConnection
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import java.util.concurrent.TimeUnit
 
-internal val services = linkedMapOf(
-    "Gemini" to "https://generativelanguage.googleapis.com/v1beta/openai",
-    "ChatGPT" to "https://api.openai.com/v1",
-    "DeepSeek" to "https://api.deepseek.com",
-    "Grok" to "https://api.x.ai/v1"
-)
+internal object GeminiApi {
+    const val HOST = "https://generativelanguage.googleapis.com"
+    val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+        .callTimeout(30,TimeUnit.SECONDS).build()
 
-// Deliberately ephemeral. No keys in Bundle, DataStore, history, analytics or backup.
-class MusicAI {
-    internal class Provider(val name:String,val base:String,val model:String,val key:String)
-    internal val profiles = mutableStateMapOf<String,Provider>()
-    internal var active by mutableStateOf("")
-    internal fun forget(slot:String) {
-        profiles.remove(slot)
-        if(active==slot) active=profiles.keys.firstOrNull().orEmpty()
-    }
-    internal fun endpoint(base:String):URI {
-        val parsed=URI(base.trim().trimEnd('/'))
-        require(parsed.scheme=="https" && !parsed.host.isNullOrBlank() && parsed.rawUserInfo==null &&
-            parsed.rawQuery==null && parsed.fragment==null && parsed.normalize()==parsed)
-        return URI(parsed.toString().removeSuffix("/chat/completions") + "/chat/completions")
-    }
-    internal fun suggest(provider:Provider,prompt:String):String {
-        val conn = endpoint(provider.base).toURL().openConnection() as HttpsURLConnection
-        try {
-            conn.connectTimeout=10000
-            conn.readTimeout=20000
-            conn.instanceFollowRedirects=false
-            conn.useCaches=false
-            conn.requestMethod="POST"
-            conn.doOutput=true
-            conn.setRequestProperty("Authorization","Bearer "+provider.key)
-            conn.setRequestProperty("Content-Type","application/json")
-            val task="Choose one existing song for this request. Reply with just title and artist, one line, no links. Request: "
-            val body=JSONObject().put("model",provider.model).put("messages", JSONArray()
-                .put(JSONObject().put("role","user").put("content",task+prompt.take(500))))
-            conn.outputStream.use { it.write(body.toString().toByteArray()) }
-            check(conn.responseCode in 200..299)
-            val data=conn.inputStream.bufferedReader().use { reader ->
-                val buf=CharArray(4096)
-                val result=StringBuilder()
-                while(true) {
-                    val n=reader.read(buf)
-                    if(n<0) break
-                    require(result.length+n<=131072)
-                    result.append(buf,0,n)
-                }
-                result.toString()
+    fun models(key: String, method: String): List<String> {
+        val names = mutableListOf<String>()
+        var page = ""
+        repeat(8) {
+            val url = "$HOST/v1beta/models".let { HttpUrl.Builder().scheme("https")
+                .host("generativelanguage.googleapis.com").addPathSegments("v1beta/models")
+                .addQueryParameter("pageSize","100").apply { if(page.isNotBlank()) addQueryParameter("pageToken",page) }.build() }
+            val root = json(Request.Builder().url(url).header("x-goog-api-key",key).build())
+            val models = root.optJSONArray("models") ?: JSONArray()
+            for(i in 0 until models.length()) {
+                val model=models.getJSONObject(i)
+                val methods=model.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                if((0 until methods.length()).any { methods.optString(it).equals(method,true) }) names.add(model.getString("name"))
             }
-            return JSONObject(data).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-                .getString("content").trim().lineSequence().first().take(160)
-                .also { require(it.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(it)) }
-        } finally {conn.disconnect()}
+            page=root.optString("nextPageToken")
+            if(page.isBlank()) return names
+        }
+        return names
+    }
+
+    fun json(request: Request): JSONObject = http.newCall(request).execute().use {
+        check(it.isSuccessful) {"Gemini request failed (HTTP ${it.code})"}
+        JSONObject(requireNotNull(it.body).string())
+    }
+
+    fun selectLive(names: List<String>): String? {
+        return listOf("models/gemini-4-live", "models/gemini-live-1", "models/gemini-3.1-flash-live-preview",
+            "models/gemini-2.5-flash-native-audio-preview-12-2025").firstOrNull { it in names }
+            ?: names.firstOrNull { ("live" in it || "native-audio" in it) && "duplex" !in it && "transcribe" !in it }
+    }
+
+    fun suggest(key:String,prompt:String):String {
+        val names=models(key,"generateContent")
+        val model=listOf("models/gemini-2.5-flash-lite","models/gemini-2.5-flash","models/gemini-3-flash-preview")
+            .firstOrNull { it in names } ?: names.firstOrNull {
+                "flash" in it && listOf("image","tts","audio","live","robot","embedding").none { excluded -> excluded in it }
+            } ?: error("No compatible text model")
+        require(model.matches(Regex("models/[a-zA-Z0-9._-]+")))
+        val request=JSONObject().put("contents",JSONArray().put(JSONObject().put("parts",JSONArray().put(
+            JSONObject().put("text","Choose one existing song. Reply with only its title and artist, no link. "+prompt.take(500))))))
+            .put("generationConfig",JSONObject().put("maxOutputTokens",256))
+        val response=json(Request.Builder().url("$HOST/v1beta/$model:generateContent").header("x-goog-api-key",key)
+            .post(request.toString().toRequestBody("application/json".toMediaType())).build())
+        val parts=response.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+        return (0 until parts.length()).map { parts.getJSONObject(it) }.first { !it.optBoolean("thought") && it.has("text") }
+            .getString("text").trim().take(200).also { require(it.isNotBlank()) }
+    }
+}
+
+/** Secret is encrypted using a device-bound Android Keystore key; no plaintext fallback. */
+class MusicAI(context:Context) {
+    private val prefs=context.getSharedPreferences("gemini_secret",Context.MODE_PRIVATE)
+    private val alias="tometo.gemini.aes"
+    private fun keystore()=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    private fun secret():SecretKey {
+        val ks=keystore()
+        (ks.getKey(alias,null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply {
+            init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        }.generateKey()
+    }
+    private fun restore():String = runCatching {
+        val bytes=Base64.decode(prefs.getString("cipher",""),Base64.NO_WRAP)
+        require(bytes.size>12)
+        val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE,secret(),GCMParameterSpec(128,bytes.copyOfRange(0,12)))
+        String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8)
+    }.getOrDefault("")
+    var key by mutableStateOf(restore())
+        private set
+    var persistent by mutableStateOf(key.isNotBlank())
+        private set
+
+    fun save(value:String) {
+        key=value.trim()
+        persistent=runCatching {
+            val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE,secret())
+            check(cipher.iv.size==12)
+            val bytes=cipher.iv+cipher.doFinal(key.toByteArray())
+            prefs.edit().putString("cipher",Base64.encodeToString(bytes,Base64.NO_WRAP)).commit()
+        }.getOrDefault(false)
+        if(!persistent) prefs.edit().remove("cipher").apply()
+    }
+
+    fun forget() {
+        key=""
+        persistent=false
+        prefs.edit().clear().apply()
+        runCatching { keystore().deleteEntry(alias) }
     }
 }
 
 @Composable
-fun ProviderEditor(hub:MusicAI,slot:String,onDone:()->Unit) {
+fun GeminiKeyEditor(hub:MusicAI) {
     val p=LocalTometoPalette.current
-    val profile=hub.profiles[slot]
-    val custom=slot=="Custom"
-    var name by remember(slot) {mutableStateOf(profile?.name ?: if(custom) "" else slot)}
-    var base by remember(slot) {mutableStateOf(services[slot] ?: profile?.base.orEmpty())}
-    var key by remember(slot) {mutableStateOf(profile?.key.orEmpty())}
-    var model by remember(slot) {mutableStateOf(profile?.model.orEmpty())}
-    val valid=runCatching { hub.endpoint(base) }.isSuccess
-    Text("Use your own API access. Keys stay in memory for this session. The provider may charge for requests.",
-        style=MaterialTheme.typography.bodyMedium,color=p.textSecondary)
-    @Composable fun field(label:String,value:String,secret:Boolean=false,locked:Boolean=false,change:(String)->Unit) {
-        OutlinedTextField(value,change,label={Text(label)},singleLine=true,readOnly=locked,
-            shape=RoundedCornerShape(17.dp),modifier=Modifier.fillMaxWidth().testTag("hub_"+label),
-            keyboardOptions=KeyboardOptions(keyboardType=if(secret) KeyboardType.Password else KeyboardType.Text),
-            visualTransformation=if(secret) PasswordVisualTransformation() else VisualTransformation.None)
-    }
-    field("Provider Name",name,locked=!custom) {name=it.take(48)}
-    field("Base URL",base,locked=!custom){
-        if (custom && it != base) key = ""
-        base=it.take(350)
-    }
-    if(!valid && base.isNotBlank()) Text("Enter a valid HTTPS API base URL.",color=p.text15)
-    field("API Key",key,secret=true){key=it.trim().take(4096)}
-    field("Model Name",model){model=it.trim().take(128)}
-    Button(onClick={
-        hub.profiles[slot]=MusicAI.Provider(name.trim(),base.trim(),model,key)
-        hub.active=slot
-        onDone()
-    },enabled=valid && name.isNotBlank() && key.isNotBlank() && model.isNotBlank(),
-        modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("save_provider")) {Text("Use for this session")}
-    if(profile!=null) TextButton(onClick={hub.forget(slot);onDone()}){Text("Forget credentials")}
+    var input by remember { mutableStateOf("") }
+    Text(if(hub.key.isBlank()) "Connect Google AI Studio" else if(hub.persistent) "API key saved securely on this phone" else "API key active for this session",
+        color=p.text15,style=MaterialTheme.typography.titleMedium)
+    Text("One Gemini key for voice and AI music search. Requests go directly to Google. Charges or limits may apply.",color=p.textSecondary)
+    OutlinedTextField(input,{input=it.trim().take(512)},label={Text(if(hub.key.isBlank()) "Gemini API key" else "Replace Gemini API key")},
+        modifier=Modifier.fillMaxWidth().testTag("gemini_key"),singleLine=true,visualTransformation=PasswordVisualTransformation(),
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
+    Button(onClick={hub.save(input);input=""},enabled=input.isNotBlank(),
+        modifier=Modifier.fillMaxWidth().testTag("save_provider")) {Text("Save key")}
+    if(hub.key.isNotBlank()) TextButton(onClick={hub.forget();input=""}) {Text("Remove key")}
 }
 
 @Composable
@@ -128,34 +149,24 @@ fun MusicPrompt(hub:MusicAI,configure:()->Unit,result:(String)->Unit) {
     var prompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
-    val provider=hub.profiles[hub.active]
-    if(provider==null) {
-        Text("Find a song by mood or a line you remember.",style=MaterialTheme.typography.titleMedium,color=p.text15)
-        TextButton(onClick=configure) { Text("Set up Multi-AI Hub") }
+    if(hub.key.isBlank()) {
+        Text("Find a song with Gemini.",color=p.text15)
+        TextButton(onClick=configure) {Text("Add Gemini API key")}
         return
-    }
-    LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        items(hub.profiles.keys.toList()) { key ->
-            FilterChip(hub.active==key,{if(!busy)hub.active=key},label={Text(hub.profiles[key]?.name.orEmpty())})
-        }
     }
     OutlinedTextField(prompt,{prompt=it.take(500)},placeholder={Text("A slow Bengali song for a rainy evening")},
         maxLines=3,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth())
-    Text("Send this request to "+hub.endpoint(provider.base).host+". Your music library stays on this phone.",
-        color=p.textSecondary,style=MaterialTheme.typography.bodySmall)
-    if(error) Text("Couldn’t find a song. Check your connection, model and key.",color=p.text15)
+    Text("Only your request is sent to Google.",color=p.textSecondary,style=MaterialTheme.typography.bodySmall)
+    if(error) Text("Could not find a song. Check your Gemini key, quota and network.",color=p.text15)
     Button(onClick={
-        busy=true
-        error=false
+        busy=true;error=false
         scope.launch {
             try {
-                val suggestion=withContext(Dispatchers.IO) {hub.suggest(provider,prompt)}
-                result(suggestion)
-            } catch(cancelled:CancellationException) { throw cancelled }
+                val key=hub.key
+                result(withContext(Dispatchers.IO) {GeminiApi.suggest(key,prompt)})
+            } catch(cancelled:CancellationException) {throw cancelled}
             catch(_:Exception) {error=true}
             finally {busy=false}
         }
-    },enabled=!busy && prompt.isNotBlank(),modifier=Modifier.fillMaxWidth()) {
-        Text(if(busy)"Searching…" else "Ask "+provider.name)
-    }
+    },enabled=!busy && prompt.isNotBlank(),modifier=Modifier.fillMaxWidth()) {Text(if(busy)"Searching…" else "Ask Gemini")}
 }

@@ -1,54 +1,28 @@
 package com.example.ai
 
-import android.util.Log
-import com.google.firebase.Firebase
-import com.google.firebase.ai.LiveGenerativeModel
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.FunctionCallPart
-import com.google.firebase.ai.type.FunctionDeclaration
-import com.google.firebase.ai.type.FunctionResponsePart
-import com.google.firebase.ai.type.LiveSession
-import com.google.firebase.ai.type.PublicPreviewAPI
-import com.google.firebase.ai.type.ResponseModality
-import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.SpeechConfig
-import com.google.firebase.ai.type.Tool
-import com.google.firebase.ai.type.Voice
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.liveGenerationConfig
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import android.annotation.SuppressLint
+import android.media.*
+import android.media.audiofx.AcousticEchoCanceler
+import android.util.Base64
+import com.example.ui.components.GeminiApi
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
-
-private const val TAG = "VoiceDjManager"
-private const val LIVE_MODEL_NAME = "gemini-4-live"
+import okhttp3.*
+import okio.ByteString
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 sealed interface VoiceSessionState {
     data object Idle : VoiceSessionState
     data object Connecting : VoiceSessionState
-    data class Active(
-        val isMuted: Boolean = false,
-        val lastAction: String = "Listening..."
-    ) : VoiceSessionState
+    data class Active(val isMuted: Boolean = false, val lastAction: String = "Listening...") : VoiceSessionState
     data class Error(val message: String) : VoiceSessionState
 }
 
-data class VoiceEventLog(
-    val id: Long = System.currentTimeMillis(),
-    val title: String,
-    val detail: String
-)
+data class VoiceEventLog(val id: Long = System.currentTimeMillis(), val title: String, val detail: String)
 
 interface VoiceDjActionBridge {
     fun getLibrarySummary(): JsonObject
@@ -58,184 +32,184 @@ interface VoiceDjActionBridge {
     fun setThemePalette(paletteId: String): JsonObject
 }
 
-@OptIn(PublicPreviewAPI::class)
-class VoiceDjManager(
-    private val scope: CoroutineScope,
-    private val bridge: VoiceDjActionBridge
-) {
-    private val _sessionState = MutableStateFlow<VoiceSessionState>(VoiceSessionState.Idle)
-    val sessionState: StateFlow<VoiceSessionState> = _sessionState.asStateFlow()
-
-    private val _eventLogs = MutableStateFlow<List<VoiceEventLog>>(emptyList())
-    val eventLogs: StateFlow<List<VoiceEventLog>> = _eventLogs.asStateFlow()
-
-    private var activeSession: LiveSession? = null
-    private var sessionJob: Job? = null
-
-    private val djTools: Tool by lazy {
-        Tool.functionDeclarations(
-            listOf(
-                FunctionDeclaration(
-                    name = "getNowPlayingAndLibrary",
-                    description = "Returns the currently playing song, playback status, and list of available tracks in Tometo Music.",
-                    parameters = emptyMap()
-                ),
-                FunctionDeclaration(
-                    name = "playTrack",
-                    description = "Plays a song from the user's Tometo Music library matching a title, artist, or genre query.",
-                    parameters = mapOf(
-                        "query" to Schema.string("Song title, artist, or genre to play")
-                    )
-                ),
-                FunctionDeclaration(
-                    name = "controlPlayback",
-                    description = "Controls music playback: pause, resume, next, previous, shuffle_on, or shuffle_off.",
-                    parameters = mapOf(
-                        "action" to Schema.enumeration(
-                            values = listOf("pause", "resume", "next", "previous", "shuffle_on", "shuffle_off"),
-                            description = "Playback control command"
-                        )
-                    )
-                ),
-                FunctionDeclaration(
-                    name = "setSleepTimer",
-                    description = "Sets a music sleep timer in minutes, or 0 to cancel it.",
-                    parameters = mapOf(
-                        "minutes" to Schema.integer("Minutes until playback stops (0 to cancel)")
-                    )
-                ),
-                FunctionDeclaration(
-                    name = "switchColorTheme",
-                    description = "Switches the 5-colour UI theme in Tometo Music.",
-                    parameters = mapOf(
-                        "paletteId" to Schema.enumeration(
-                            values = listOf(
-                                "system_auto",
-                                "night_cyan_dark",
-                                "mint_forest_light"
-                            ),
-                            description = "Target 5-colour palette identifier"
-                        )
-                    )
-                )
-            )
-        )
-    }
-
-    private val liveModel: LiveGenerativeModel by lazy {
-        Firebase.ai.liveModel(
-            modelName = LIVE_MODEL_NAME,
-            generationConfig = liveGenerationConfig {
-                responseModality = ResponseModality.AUDIO
-                speechConfig = SpeechConfig(voice = Voice("CHARON"))
-            },
-            systemInstruction = content {
-                text(
-                    """
-                    You are Tometo Voice DJ, a friendly, upbeat, real-time music companion inside the Tometo Music Android app.
-                    You can speak naturally in English or Bengali (match the user's language).
-                    Keep spoken replies concise, warm, and conversational (1-3 sentences).
-                    When the user asks to play a song, skip, pause, resume, check what is playing, set a sleep timer, or change the app's 5-colour theme, call the matching tool first and confirm the result naturally.
-                    """.trimIndent()
-                )
-            },
-            tools = listOf(djTools)
-        )
-    }
-
-    fun startSession() {
-        if (_sessionState.value is VoiceSessionState.Connecting || _sessionState.value is VoiceSessionState.Active) {
-            return
+internal fun liveSetup(model:String):String {
+    require(model.matches(Regex("models/[a-zA-Z0-9._-]+")))
+    fun tool(name:String,description:String,arg:String?=null,type:String="STRING"):JSONObject {
+        val schema=JSONObject().put("type","OBJECT").put("properties",JSONObject())
+        if(arg!=null) {
+            schema.getJSONObject("properties").put(arg,JSONObject().put("type",type))
+            schema.put("required",JSONArray().put(arg))
         }
-        sessionJob?.cancel()
-        _sessionState.value = VoiceSessionState.Connecting
-        _eventLogs.value = emptyList()
+        return JSONObject().put("name",name).put("description",description).put("parameters",schema)
+    }
+    val functions=JSONArray()
+        .put(tool("getNowPlayingAndLibrary","Read current publicly visible track and available music"))
+        .put(tool("playTrack","Play a matching song from the library","query"))
+        .put(tool("controlPlayback","pause, resume, next, previous, shuffle_on or shuffle_off","action"))
+        .put(tool("setSleepTimer","Set minutes until music stops; 0 cancels","minutes","INTEGER"))
+        .put(tool("switchColorTheme","Choose night_cyan_dark, mint_forest_light or system_auto","paletteId"))
+    return JSONObject().put("setup",JSONObject()
+        .put("model",model)
+        .put("generationConfig",JSONObject().put("responseModalities",JSONArray().put("AUDIO")))
+        .put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",
+            "You are Tometo, a cute friendly music companion. Speak the user's language, including Bengali or Hindi. Keep replies brief. For music controls call the appropriate tool. Never claim a song started when the tool returned no_match. Do not invent a source."))))
+        .put("tools",JSONArray().put(JSONObject().put("functionDeclarations",functions))))
+        .toString()
+}
 
-        sessionJob = scope.launch(Dispatchers.IO) {
-            try {
-                val session = liveModel.connect()
-                activeSession = session
-                _sessionState.value = VoiceSessionState.Active(lastAction = "Live with Gemini Voice DJ")
-                appendLog("Connected", "Gemini Live audio session active")
-                session.startAudioConversation(
-                    functionCallHandler = ::handleFunctionCall
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Gemini Live session failed", e)
-                val msg = e.localizedMessage ?: "Unable to start Gemini Live voice session."
-                _sessionState.value = VoiceSessionState.Error(msg)
-                appendLog("Connection Error", msg)
+internal fun liveAudio(bytes:ByteArray,n:Int):String = JSONObject().put("realtimeInput",JSONObject().put("audio",
+    JSONObject().put("mimeType","audio/pcm;rate=16000").put("data",Base64.encodeToString(bytes,0,n,Base64.NO_WRAP)))).toString()
+
+class VoiceDjManager(private val scope:CoroutineScope,private val bridge:VoiceDjActionBridge) {
+    private val _sessionState = MutableStateFlow<VoiceSessionState>(VoiceSessionState.Idle)
+    val sessionState = _sessionState.asStateFlow()
+    private val _eventLogs = MutableStateFlow<List<VoiceEventLog>>(emptyList())
+    val eventLogs = _eventLogs.asStateFlow()
+    private var job:Job?=null
+    private val client=GeminiApi.http.newBuilder().callTimeout(0,TimeUnit.SECONDS)
+        .readTimeout(0,TimeUnit.SECONDS).pingInterval(25,TimeUnit.SECONDS).build()
+
+    private fun fail(message:String) {
+        _sessionState.value=VoiceSessionState.Error(message)
+        _eventLogs.value=listOf(VoiceEventLog(title="Gemini",detail=message))
+    }
+
+    fun startSession(key:String) {
+        if(job?.isActive==true) return
+        if(key.isBlank()) {fail("Add a Google AI Studio key in Settings.");return}
+        _sessionState.value=VoiceSessionState.Connecting
+        _eventLogs.value=emptyList()
+        job=scope.launch {
+            try { connect(key) }
+            catch(e:TimeoutCancellationException) {fail("Gemini did not finish connecting. Try again.")}
+            catch(e:CancellationException) {throw e}
+            catch(e:Exception) {
+                val message=e.message.orEmpty()
+                fail(when {
+                    message.contains("HTTP 401") || message.contains("HTTP 403") -> "Google rejected this API key or Live access."
+                    message.contains("HTTP 429") -> "Gemini quota reached. Try again later."
+                    message=="No Live model" -> "No Gemini Live model is available for this key."
+                    else -> "Gemini Live could not connect. Check your key, microphone, quota and internet."
+                })
             }
         }
     }
 
     fun stopSession() {
-        sessionJob?.cancel()
-        sessionJob = null
-        val sessionToClose = activeSession
-        activeSession = null
-        scope.launch(Dispatchers.IO) {
-            runCatching { sessionToClose?.stopAudioConversation() }
-            runCatching { sessionToClose?.close() }
-        }
-        _sessionState.value = VoiceSessionState.Idle
+        job?.cancel()
+        job=null
+        _sessionState.value=VoiceSessionState.Idle
     }
 
-    private fun handleFunctionCall(callPart: FunctionCallPart): FunctionResponsePart {
-        Log.d(TAG, "Live tool call: ${callPart.name} args=${callPart.args}")
-        val responseJson: JsonObject = when (callPart.name) {
-            "getNowPlayingAndLibrary" -> {
-                updateActiveLabel("Checking library...")
-                appendLog("Checked Library", "Read current track and queue")
-                bridge.getLibrarySummary()
-            }
-            "playTrack" -> {
-                val query = callPart.args["query"]?.jsonPrimitive?.content.orEmpty()
-                updateActiveLabel("Playing \"$query\"")
-                appendLog("Play Request", query)
-                bridge.playTrackByQuery(query)
-            }
-            "controlPlayback" -> {
-                val action = callPart.args["action"]?.jsonPrimitive?.content.orEmpty()
-                updateActiveLabel("Command: $action")
-                appendLog("Playback Control", action)
-                bridge.controlPlayback(action)
-            }
-            "setSleepTimer" -> {
-                val minutes = callPart.args["minutes"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
-                updateActiveLabel(if (minutes > 0) "Sleep timer: ${minutes}m" else "Sleep timer cleared")
-                appendLog("Sleep Timer", if (minutes > 0) "$minutes minutes" else "Cleared")
-                bridge.setSleepTimer(minutes)
-            }
-            "switchColorTheme" -> {
-                val paletteId = callPart.args["paletteId"]?.jsonPrimitive?.content.orEmpty()
-                updateActiveLabel("Switching theme")
-                appendLog("Colour Studio", paletteId)
-                bridge.setThemePalette(paletteId)
-            }
-            else -> buildJsonObject {
-                put("error", JsonPrimitive("Unknown tool: ${callPart.name}"))
-            }
+    @SuppressLint("MissingPermission")
+    private suspend fun connect(key:String)=coroutineScope {
+        val model=withContext(Dispatchers.IO) {
+            GeminiApi.selectLive(GeminiApi.models(key,"bidiGenerateContent")) ?: error("No Live model")
         }
-
-        return FunctionResponsePart(
-            name = callPart.name,
-            response = responseJson,
-            id = callPart.id
-        )
-    }
-
-    private fun updateActiveLabel(label: String) {
-        _sessionState.update { state ->
-            if (state is VoiceSessionState.Active) state.copy(lastAction = label) else state
-        }
-    }
-
-    private fun appendLog(title: String, detail: String) {
-        _eventLogs.update { current ->
-            (listOf(VoiceEventLog(title = title, detail = detail)) + current).take(8)
+        val incoming=Channel<JSONObject>(64)
+        val audio=Channel<ByteArray>(64)
+        val request=Request.Builder().url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
+            .header("x-goog-api-key",key).build()
+        val socket=client.newWebSocket(request,object:WebSocketListener(){
+            override fun onOpen(ws:WebSocket,response:Response) {ws.send(liveSetup(model))}
+            override fun onMessage(ws:WebSocket, text:String) {
+                runCatching { JSONObject(text) }.onSuccess { if(!incoming.trySend(it).isSuccess) ws.cancel() }
+            }
+            override fun onMessage(ws:WebSocket,bytes:ByteString) {onMessage(ws,bytes.utf8())}
+            override fun onFailure(ws:WebSocket,t:Throwable,response:Response?) {
+                incoming.close(IllegalStateException("HTTP ${response?.code ?: 0}"))
+            }
+            override fun onClosing(ws:WebSocket,code:Int,reason:String) {ws.close(1000,null);incoming.close(IllegalStateException("Live session ended"))}
+            override fun onClosed(ws:WebSocket,code:Int,reason:String) {incoming.close(IllegalStateException("Live session ended"))}
+        })
+        var mic:AudioRecord?=null
+        var speaker:AudioTrack?=null
+        var echo:AcousticEchoCanceler?=null
+        var readJob:Job?=null
+        var writeJob:Job?=null
+        try {
+            withTimeout(20000) {
+                while(!incoming.receive().has("setupComplete")) {}
+            }
+            val inputMin=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
+            val outputMin=AudioTrack.getMinBufferSize(24000,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT)
+            check(inputMin>0 && outputMin>0)
+            val record=AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,16000,AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,maxOf(inputMin*2,6400)).also {mic=it}
+            val play=AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(24000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(maxOf(outputMin*2,9600)).setTransferMode(AudioTrack.MODE_STREAM).build().also {speaker=it}
+            check(record.state==AudioRecord.STATE_INITIALIZED && play.state==AudioTrack.STATE_INITIALIZED)
+            if(AcousticEchoCanceler.isAvailable()) echo=runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.apply {enabled=true} }.getOrNull()
+            play.play()
+            record.startRecording()
+            _sessionState.value=VoiceSessionState.Active(lastAction="Listening with Gemini")
+            readJob=launch(Dispatchers.IO) {
+                val bytes=ByteArray(1280)
+                while(isActive) {
+                    val n=record.read(bytes,0,bytes.size)
+                    check(n>0 && socket.queueSize()<256_000 && socket.send(liveAudio(bytes,n)))
+                }
+            }
+            writeJob=launch(Dispatchers.IO) {
+                for(bytes in audio) {
+                    var offset=0
+                    while(offset<bytes.size && isActive) {
+                        val count=play.write(bytes,offset,bytes.size-offset)
+                        check(count>0)
+                        offset+=count
+                    }
+                }
+            }
+            for(msg in incoming) {
+                if(msg.has("goAway")) error("Live session ended")
+                val server=msg.optJSONObject("serverContent")
+                if(server!=null) {
+                    if(server.optBoolean("interrupted")) {
+                        while(audio.tryReceive().isSuccess) {}
+                        play.pause();play.flush();play.play()
+                    }
+                    val parts=server.optJSONObject("modelTurn")?.optJSONArray("parts") ?: JSONArray()
+                    for(i in 0 until parts.length()) {
+                        val data=parts.getJSONObject(i).optJSONObject("inlineData") ?: continue
+                        if(data.optString("mimeType").startsWith("audio/pcm")) {
+                            check(audio.trySend(Base64.decode(data.getString("data"),Base64.DEFAULT)).isSuccess)
+                            _sessionState.value=VoiceSessionState.Active(lastAction="Tometo is speaking")
+                        }
+                    }
+                    if(server.optBoolean("turnComplete")) _sessionState.value=VoiceSessionState.Active(lastAction="Listening…")
+                }
+                val calls=msg.optJSONObject("toolCall")?.optJSONArray("functionCalls") ?: continue
+                val responses=JSONArray()
+                for(i in 0 until calls.length()) {
+                    val call=calls.getJSONObject(i)
+                    val name=call.optString("name")
+                    val args=call.optJSONObject("args") ?: JSONObject()
+                    val result=when(name) {
+                        "getNowPlayingAndLibrary" -> bridge.getLibrarySummary()
+                        "playTrack" -> bridge.playTrackByQuery(args.optString("query").take(200))
+                        "controlPlayback" -> bridge.controlPlayback(args.optString("action"))
+                        "setSleepTimer" -> bridge.setSleepTimer(args.optInt("minutes").coerceIn(0,1440))
+                        "switchColorTheme" -> bridge.setThemePalette(args.optString("paletteId"))
+                        else -> JsonObject(emptyMap())
+                    }
+                    responses.put(JSONObject().put("id",call.optString("id")).put("name",name).put("response",JSONObject(result.toString())))
+                }
+                check(socket.send(JSONObject().put("toolResponse",JSONObject().put("functionResponses",responses)).toString()))
+            }
+        } finally {
+            socket.cancel()
+            incoming.cancel();audio.cancel()
+            readJob?.cancel();writeJob?.cancel()
+            runCatching { mic?.stop() }
+            runCatching { speaker?.pause();speaker?.flush();speaker?.stop() }
+            withContext(NonCancellable) {
+                readJob?.join();writeJob?.join()
+                echo?.release()
+                mic?.release();speaker?.release()
+            }
         }
     }
 }

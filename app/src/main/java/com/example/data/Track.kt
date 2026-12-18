@@ -25,7 +25,6 @@ enum class EqPreset(val label: String, val bandOffsetsDb: List<Int>) {
 
 enum class LibraryFilter(val label: String) {
     ALL("All"),
-    BUNDLED("Originals"),
     DEVICE("My Files"),
     ONLINE("Online"),
     FAVORITES("Favorites")
@@ -41,7 +40,7 @@ data class Track(
     val uriString: String,
     val artworkUriString: String? = null,
     @DrawableRes val fallbackCoverRes: Int? = null,
-    val sourceType: AudioSourceType = AudioSourceType.BUNDLED,
+    val sourceType: AudioSourceType = AudioSourceType.DEVICE_MEDIA_STORE,
     val isFavorite: Boolean = false,
     val waveform: List<Int> = emptyList()
 )

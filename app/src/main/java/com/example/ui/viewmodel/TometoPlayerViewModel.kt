@@ -110,7 +110,6 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         tracks.filter { track ->
             val matchesFilter = when (filter) {
                 LibraryFilter.ALL -> track.sourceType != AudioSourceType.ONLINE
-                LibraryFilter.BUNDLED -> track.sourceType == AudioSourceType.BUNDLED
                 LibraryFilter.DEVICE -> track.sourceType == AudioSourceType.IMPORTED_DOCUMENT ||
                     track.sourceType == AudioSourceType.DEVICE_MEDIA_STORE
                 LibraryFilter.ONLINE -> track.sourceType == AudioSourceType.ONLINE
@@ -131,7 +130,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         override fun getLibrarySummary(): JsonObject {
             val state = playbackState.value
             val tracks = if(privateMode.value) emptyList() else allTracks.value.filter {
-                it.sourceType == AudioSourceType.BUNDLED || it.id in com.example.sources.OpenCatalog.byId
+                it.id in com.example.sources.OpenCatalog.byId
             }
             val visible = tracks.firstOrNull { it.id == state.currentTrack?.id }
             return buildJsonObject {
@@ -154,6 +153,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
             val tracks = allTracks.value
             val match = voiceMatch(tracks.filter { it.sourceType != AudioSourceType.IMPORTED_DOCUMENT }, query)
             return if (match != null) {
+                wasPlayingBeforeVoice = false
                 viewModelScope.launch {
                     val queue = tracks.filter { it.sourceType == match.sourceType }
                     playerController.playTrack(match, queue)
@@ -169,6 +169,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
 
         override fun controlPlayback(action: String): JsonObject {
+            wasPlayingBeforeVoice = false
             viewModelScope.launch {
                 when (action) {
                     "pause" -> playerController.pause()
@@ -204,6 +205,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    val musicAI = com.example.ui.components.MusicAI(application)
     private val voiceDjManager = VoiceDjManager(viewModelScope, voiceBridge)
     val voiceSessionState: StateFlow<VoiceSessionState> = voiceDjManager.sessionState
     val voiceEventLogs: StateFlow<List<VoiceEventLog>> = voiceDjManager.eventLogs
@@ -410,11 +412,12 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun startVoiceDj() {
-        wasPlayingBeforeVoice = playbackState.value.isPlaying
+        if (musicAI.key.isBlank()) return
+        wasPlayingBeforeVoice = wasPlayingBeforeVoice || playbackState.value.isPlaying
         if (wasPlayingBeforeVoice) {
             playerController.pause()
         }
-        voiceDjManager.startSession()
+        voiceDjManager.startSession(musicAI.key)
     }
 
     fun stopVoiceDj() {

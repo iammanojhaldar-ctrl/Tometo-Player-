@@ -21,25 +21,13 @@ class DiscoveryTest {
             assertTrue(chosen.isNotEmpty() && chosen.all { it.genre==lang })
         }
         assertEquals(listOf(device),homePool(tracks,false,"Bengali"))
-        assertEquals(listOf(sample),homePool(web+listOf(sample,voice),false,"All"))
+        assertTrue(homePool(web+listOf(sample,voice),false,"All").isEmpty())
     }
 
     @Test fun mixOrderIsStableWithoutHistoryChanges() {
         assertEquals(dailyQueue(web,42,emptyList()),dailyQueue(web,42,emptyList()))
         assertNotEquals(dailyQueue(web,42,emptyList()),dailyQueue(web,43,emptyList()))
         assertEquals(web.toSet(),dailyQueue(web,42,listOf(web.first())).toSet())
-    }
-
-    @Test fun aiKeysAreSessionOnlyAndUrlsAreValidated() {
-        val hub=com.example.ui.components.MusicAI()
-        assertEquals("https://host.example/v1/chat/completions",hub.endpoint("https://host.example/v1/").toString())
-        for (uri in listOf("http://plain.example", "https://me@host.example", "https://host.example?key=foo")) {
-            assertTrue(runCatching { hub.endpoint(uri) }.isFailure)
-        }
-        hub.profiles["Custom"]=com.example.ui.components.MusicAI.Provider("Test","https://example.com","test","dummy")
-        hub.active="Custom"
-        hub.forget("Custom")
-        assertTrue(hub.active.isEmpty() && hub.profiles.isEmpty())
     }
 
     @Test fun danceCyclesAtOneMinute() {

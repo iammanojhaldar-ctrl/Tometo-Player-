@@ -46,8 +46,7 @@ class SearchEntryTest {
         screen.onNodeWithTag("pet_reset").performClick()
         screen.onNodeWithTag("top_bar_settings_button").performClick()
         screen.onNodeWithTag("settings_multi_ai_hub_button").performScrollTo().performClick()
-        screen.onNodeWithTag("config_Custom").performScrollTo().performClick()
-        screen.onNodeWithTag("hub_Base URL").performScrollTo().assertIsDisplayed()
+        screen.onNodeWithTag("gemini_key").performScrollTo().assertIsDisplayed()
         screen.onNodeWithTag("save_provider").performScrollTo().assertIsDisplayed()
     }
 

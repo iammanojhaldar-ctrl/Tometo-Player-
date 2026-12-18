@@ -25,72 +25,6 @@ class MusicRepository(
 ) {
     private val deviceTracksFlow = MutableStateFlow<List<Track>>(emptyList())
 
-    private val bundledTracks: List<Track> = listOf(
-        Track(
-            id = "bundled_afterglow",
-            title = "Afterglow",
-            artist = "Aren Vale",
-            album = "Tidal Glass",
-            genre = "Ambient Pop",
-            durationMs = 36_000L,
-            uriString = rawResourceUri(R.raw.track_midnight_tomato),
-            fallbackCoverRes = R.drawable.img_cover_afterglow,
-            sourceType = AudioSourceType.BUNDLED,
-            waveform = listOf(18,24,40,27,24,51,14,14,11,97,35,43,54,78,100,31,45,51,63,84,63,9,34,53,32,44,49,68,91,80,34,54,48,63,75,10,18,33,75,38,51,68,98,100,44,62,34,23,39,18,14,29,35,19,46,52,73,93,36,35,61,61,71,78,11,27,38,30,44,52,68,77,91,39,55,57,71,73,9,16,34,91,18,21,41,54,66,23,14,9,6,6)
-        ),
-        Track(
-            id = "bundled_slow_burn",
-            title = "Slow Burn",
-            artist = "Mira Sol",
-            album = "Late Frequencies",
-            genre = "Neo-Soul",
-            durationMs = 38_000L,
-            uriString = rawResourceUri(R.raw.track_velvet_groove),
-            fallbackCoverRes = R.drawable.img_cover_slow_burn,
-            sourceType = AudioSourceType.BUNDLED,
-            waveform = listOf(13,46,24,32,21,26,41,29,50,86,59,51,45,56,98,54,52,86,100,59,55,57,54,93,46,55,87,100,56,51,49,55,91,40,55,84,100,52,53,52,52,87,39,57,87,72,44,23,32,21,27,43,34,54,71,41,48,47,50,80,45,55,88,79,51,49,58,55,75,40,57,85,77,51,49,49,51,70,46,53,84,70,41,21,31,21,26,7,16,23,6,6)
-        ),
-        Track(
-            id = "bundled_altitude",
-            title = "Altitude",
-            artist = "Northline",
-            album = "Obsidian Skyline",
-            genre = "Synthwave",
-            durationMs = 34_000L,
-            uriString = rawResourceUri(R.raw.track_crimson_horizon),
-            fallbackCoverRes = R.drawable.img_cover_altitude,
-            sourceType = AudioSourceType.BUNDLED,
-            waveform = listOf(20,24,11,33,19,32,19,12,25,10,40,17,81,48,10,61,36,90,38,42,50,13,59,35,100,44,22,60,27,67,35,100,48,17,76,31,74,47,12,56,13,67,35,88,45,13,30,18,43,27,27,27,13,31,18,56,22,18,68,23,74,45,100,48,16,64,38,74,46,30,57,24,79,42,85,43,18,88,30,55,21,32,33,12,33,17,37,11,16,15,6,6)
-        ),
-        Track(
-            id = "bundled_drift",
-            title = "Drift",
-            artist = "Eli Arden",
-            album = "Morning Tide",
-            genre = "Chillstep",
-            durationMs = 40_000L,
-            uriString = rawResourceUri(R.raw.track_ivory_rain),
-            fallbackCoverRes = R.drawable.img_cover_drift,
-            sourceType = AudioSourceType.BUNDLED,
-            waveform = listOf(18,23,11,30,20,11,57,20,10,60,15,12,98,42,21,67,44,22,85,40,24,100,36,22,91,42,22,62,49,22,82,40,21,100,44,23,88,43,20,49,46,20,73,36,24,39,27,14,40,26,12,38,32,10,44,26,14,99,49,27,74,46,23,58,48,20,69,51,27,91,50,28,72,40,24,63,46,19,58,35,15,35,15,10,43,24,6,18,6,6,6,6)
-        ),
-        Track(
-            id = "bundled_bloom",
-            title = "Bloom",
-            artist = "Luna Grey",
-            album = "Mint Horizon",
-            genre = "Electronic",
-            durationMs = 32_000L,
-            uriString = rawResourceUri(R.raw.track_neon_pulse),
-            fallbackCoverRes = R.drawable.img_cover_bloom,
-            sourceType = AudioSourceType.BUNDLED,
-            waveform = listOf(20,46,35,26,37,17,27,9,64,19,72,38,52,35,63,63,72,46,61,85,37,48,51,94,26,59,34,100,39,70,26,100,33,79,56,69,24,75,55,51,28,59,69,52,49,60,34,33,29,47,29,9,25,36,96,28,67,30,77,45,74,26,85,36,88,77,59,28,78,71,40,33,65,88,48,59,51,100,41,70,60,100,18,60,23,15,7,46,7,10,6,6)
-        )
-    )
-
-    private fun rawResourceUri(resId: Int): String =
-        "android.resource://${context.packageName}/$resId"
-
     val allTracks: Flow<List<Track>> = combine(
         deviceTracksFlow,
         dao.observeImportedTracks(),
@@ -116,7 +50,7 @@ class MusicRepository(
                 sourceType = AudioSourceType.IMPORTED_DOCUMENT
             )
         }
-        (bundledTracks + importedTracks + deviceTracks + OpenCatalog.tracks)
+        (importedTracks + deviceTracks + OpenCatalog.tracks)
             .distinctBy { it.id }
             .map { track -> track.copy(isFavorite = track.id in favoriteSet) }
     }

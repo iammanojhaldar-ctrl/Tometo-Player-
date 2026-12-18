@@ -66,12 +66,9 @@ import com.example.ui.theme.TometoPalettes
 
 private enum class SettingsModalPage {
     MAIN,
-    MULTI_AI_HUB,
-    PROVIDER_FORM,
-    CUSTOM_LLM_FORM
+    MULTI_AI_HUB
 }
 
-private val HubProviders = listOf("Gemini", "ChatGPT", "DeepSeek", "Grok")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,14 +96,11 @@ fun SettingsHubSheet(
     onDismiss: () -> Unit
 ) {
     var page by remember { mutableStateOf(if(openHub) SettingsModalPage.MULTI_AI_HUB else SettingsModalPage.MAIN) }
-    var selectedProvider by remember { mutableStateOf("Gemini") }
 
     BackHandler {
         when (page) {
             SettingsModalPage.MAIN -> onDismiss()
             SettingsModalPage.MULTI_AI_HUB -> page = SettingsModalPage.MAIN
-            SettingsModalPage.PROVIDER_FORM,
-            SettingsModalPage.CUSTOM_LLM_FORM -> page = SettingsModalPage.MULTI_AI_HUB
         }
     }
 
@@ -139,8 +133,6 @@ fun SettingsHubSheet(
                         onClick = {
                             page = when (page) {
                                 SettingsModalPage.MULTI_AI_HUB -> SettingsModalPage.MAIN
-                                SettingsModalPage.PROVIDER_FORM,
-                                SettingsModalPage.CUSTOM_LLM_FORM -> SettingsModalPage.MULTI_AI_HUB
                                 SettingsModalPage.MAIN -> SettingsModalPage.MAIN
                             }
                         },
@@ -156,9 +148,7 @@ fun SettingsHubSheet(
                 Text(
                     text = when (page) {
                         SettingsModalPage.MAIN -> "Settings"
-                        SettingsModalPage.MULTI_AI_HUB -> "Multi-AI Hub"
-                        SettingsModalPage.PROVIDER_FORM -> selectedProvider
-                        SettingsModalPage.CUSTOM_LLM_FORM -> "Add Custom LLM"
+                        SettingsModalPage.MULTI_AI_HUB -> "Gemini API key"
                     },
                     style = MaterialTheme.typography.headlineSmall,
                     color = palette.text15,
@@ -316,7 +306,7 @@ fun SettingsHubSheet(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Multi-AI Hub",
+                                    text = "Gemini API key",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = palette.text15
                                 )
@@ -442,35 +432,9 @@ fun SettingsHubSheet(
                 }
 
                 SettingsModalPage.MULTI_AI_HUB -> {
-                    Text("Music search", style=MaterialTheme.typography.titleMedium,color=palette.text15)
-                    (HubProviders + "Custom").forEach { slot ->
-                        val active = hub.active == slot
-                        val profile = hub.profiles[slot]
-                        val name = profile?.name ?: if(slot=="Custom") "Add Custom LLM" else slot
-                        Row(Modifier.fillMaxWidth().liquid(palette,18.dp)
-                            .clickable {
-                                selectedProvider=slot
-                                page=if(slot=="Custom") SettingsModalPage.CUSTOM_LLM_FORM else SettingsModalPage.PROVIDER_FORM
-                            }.testTag("config_"+slot).padding(15.dp),
-                            verticalAlignment=Alignment.CenterVertically) {
-                            Box(Modifier.size(40.dp).clip(CircleShape).background(palette.hoverWash),
-                                contentAlignment=Alignment.Center) {
-                                Text(if(slot=="Custom") "+" else slot.take(1), color=palette.accent5,fontWeight=FontWeight.Bold)
-                            }
-                            Column(Modifier.weight(1f).padding(horizontal=12.dp)) {
-                                Text(name,style=MaterialTheme.typography.titleMedium,color=palette.text15)
-                                Text(if(active) "Selected · "+profile?.model else profile?.model ?: "Configure",
-                                    style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
-                            }
-                            Icon(androidx.compose.material.icons.Icons.Rounded.ChevronRight,null,tint=palette.textSecondary)
-                        }
-                    }
-                    if(hub.active.isNotBlank()) Button(onClick=useSearch,modifier=Modifier.fillMaxWidth()) { Text("Open AI Search") }
-                    TextButton(onClick={onDismiss();onOpenVoiceDj()}) {Text("Gemini Voice DJ")}
-                }
-                SettingsModalPage.PROVIDER_FORM,
-                SettingsModalPage.CUSTOM_LLM_FORM -> {
-                    ProviderEditor(hub,selectedProvider) {page=SettingsModalPage.MULTI_AI_HUB}
+                    GeminiKeyEditor(hub)
+                    if(hub.key.isNotBlank()) Button(onClick=useSearch,modifier=Modifier.fillMaxWidth()) { Text("Open AI Search") }
+                    TextButton(onClick={onDismiss();onOpenVoiceDj()}) {Text("Talk to Tometo")}
                 }
             }
         }

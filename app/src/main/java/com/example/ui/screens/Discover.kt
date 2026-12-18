@@ -61,8 +61,8 @@ internal fun homePool(all: List<Track>, online: Boolean, language: String): List
         val streams = all.filter { it.sourceType == AudioSourceType.ONLINE && (language=="All" || it.genre==language) }
         if (streams.isNotEmpty()) return streams
     }
-    val local = localQueue(all).filterNot { it.sourceType==AudioSourceType.IMPORTED_DOCUMENT }
-    return local.filter { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE }.ifEmpty { local }
+    val local = localQueue(all).filter { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE }
+    return local
 }
 
 internal fun dailyQueue(pool:List<Track>, day:Int, recent:List<Track>) =
@@ -79,7 +79,7 @@ fun Discover(
     val day = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
     val pool = remember(tracks,online,language) { homePool(tracks,online,language) }
     val mix = remember(pool,day,recent) { dailyQueue(pool,day,recent) }
-    val local = remember(tracks) { localQueue(tracks).filterNot { it.sourceType==AudioSourceType.IMPORTED_DOCUMENT } }
+    val local = remember(tracks) { localQueue(tracks).filter { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE } }
     val music = remember(tracks,online,local) {
         (if(online) tracks else local).filterNot { it.sourceType==AudioSourceType.IMPORTED_DOCUMENT }
     }
@@ -109,7 +109,7 @@ fun Discover(
                             style=MaterialTheme.typography.displaySmall, color=p.text15,fontSize=34.sp,
                             lineHeight=37.sp,letterSpacing=(-1.25).sp,maxLines=2)
                         Text(when{
-                            emptyDevice -> "Tometo originals"
+                            emptyDevice -> "Scan your phone for music"
                             !online -> "${pool.size} on this device"
                             language!="All" -> languages[language].orEmpty()+"  ·  "+pool.size+" tracks"
                             else -> "Across seven languages"
@@ -163,7 +163,7 @@ fun Discover(
                 ShelfTitle(title,if(online)"Search" else "My files") {
                     if(online) onSearch(if(language=="All") "" else "$language songs") else onFiles()
                 }
-                SongRail(mix,onPlay)
+                if (mix.isNotEmpty()) SongRail(mix,onPlay) else Text("No songs yet. Scan your device or import music.", color=p.textSecondary, modifier=Modifier.padding(horizontal=18.dp))
             }
             item("choice") {
                 Row(Modifier.fillMaxWidth().padding(horizontal=17.dp).liquid(p,22.dp)
@@ -183,7 +183,7 @@ fun Discover(
                 ShelfTitle("Trending in your library")
                 SongRail(trending.take(12),onPlay)
             }
-            item("moods") {
+            if(songs.isNotEmpty()) item("moods") {
                 ShelfTitle("Mood & moments")
                 LazyRow(contentPadding=PaddingValues(horizontal=17.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     items(listOf("Slow evenings","Morning light","Unwind")) { label ->

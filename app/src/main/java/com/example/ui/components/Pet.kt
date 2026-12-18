@@ -25,8 +25,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.window.Dialog
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
-import java.util.Locale
 import kotlin.math.*
 import kotlinx.coroutines.delay
 
@@ -126,17 +124,7 @@ fun PetLayer(state:PlaybackUiState,large:Boolean,roam:Boolean,top:Dp,bottom:Dp,r
 @Composable
 fun PetChat(pick:Track?,online:Boolean,onChoose:()->Unit,onVoice:()->Unit,onReset:()->Unit,onClose:()->Unit) {
     val p=LocalTometoPalette.current
-    val context=LocalContext.current
-    var engine by remember { mutableStateOf<TextToSpeech?>(null) }
-    var supported by remember { mutableStateOf(false) }
-    DisposableEffect(context) {
-        val speaker=runCatching { TextToSpeech(context.applicationContext) { status ->
-            supported=status==TextToSpeech.SUCCESS
-        } }.getOrNull()
-        engine=speaker
-        onDispose { speaker?.stop();speaker?.shutdown() }
-    }
-    val line=if(online)"একটা গান বেছেছি, শুনবে?" else "নেট নেই। ফোনের গান শুনবে?"
+    val line=if(pick==null) "এখন কোনও গান নেই। ফোনের গান যোগ করো।" else if(online)"একটা গান বেছেছি, শুনবে?" else "নেট নেই। ফোনের গান শুনবে?"
     Dialog(onDismissRequest=onClose) {
         Column(Modifier.fillMaxWidth().liquid(p,28.dp,true).padding(20.dp).testTag("pet_chat"),
             verticalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -144,21 +132,7 @@ fun PetChat(pick:Track?,online:Boolean,onChoose:()->Unit,onVoice:()->Unit,onRese
                 Text("Tometo",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,color=p.text15)
                 IconButton(onClick=onClose){ Icon(Icons.Rounded.Close,"Close",tint=p.text15) }
             }
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(line,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=p.text15)
-                IconButton(onClick={
-                    val voice=engine
-                    val languages=listOf("bn","en")
-                    val local=languages.firstNotNullOfOrNull { lang ->
-                        voice?.voices?.firstOrNull { it.locale.language==lang && !it.isNetworkConnectionRequired }
-                    }
-                    if (voice!=null && local!=null) {
-                        voice.voice=local
-                        voice.speak(if(local.locale.language=="bn") line else "I picked a song for you. Want to listen?",
-                            TextToSpeech.QUEUE_FLUSH,null,"tometo-greeting")
-                    } else android.widget.Toast.makeText(context,"No offline voice installed",android.widget.Toast.LENGTH_SHORT).show()
-                },enabled=supported) { Icon(Icons.Rounded.VolumeUp,"Read aloud",tint=p.accent5) }
-            }
+            Text(line,style=MaterialTheme.typography.titleMedium,color=p.text15)
             if(pick!=null) Row(Modifier.fillMaxWidth().liquid(p,18.dp).clickable(onClick=onChoose)
                 .testTag("pet_play_pick").padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
                 AlbumArtwork(pick,Modifier.size(46.dp),12.dp)
@@ -169,7 +143,7 @@ fun PetChat(pick:Track?,online:Boolean,onChoose:()->Unit,onVoice:()->Unit,onRese
                 }
                 Icon(Icons.Rounded.PlayArrow,"Play pick",tint=p.accent5)
             }
-            Button(onClick=onVoice,modifier=Modifier.fillMaxWidth()) { Text("Talk to Voice DJ") }
+            Button(onClick=onVoice,modifier=Modifier.fillMaxWidth()) { Text("Talk to Tometo") }
             TextButton(onClick=onReset,modifier=Modifier.fillMaxWidth().testTag("pet_reset")) { Text("Reset Tometo’s position") }
         }
     }

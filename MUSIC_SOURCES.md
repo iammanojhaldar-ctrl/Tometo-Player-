@@ -13,9 +13,10 @@ The optional preview build is installed as **Tometo Preview** with its own Andro
 ## Liquid Glass preview 1.2
 
 - Home opens with a daily mix, language choices, listening-based suggestions, mood mixes, and locally tracked artists/history. The licensed launch catalog is limited. It does not represent Spotify's library or live charts. When offline, discovery prioritizes scanned phone music.
+- No music files are packaged in the APK. Songs from the open catalog stream from their original servers.
 - Settings offers Midnight tide (cyan), Mint garden (sage green) and follow-system themes. The floating glass dock uses backdrop blur on supported hardware; older devices use a legible translucent surface.
 - Tometo dances through a 60-second loop while audio plays. Playback position, speed, and broad genre influence its movement. It rests on pause and eventually sleeps. It does not perform live beat detection.
-- Under Settings, Multi-AI Hub accepts Gemini, ChatGPT, DeepSeek, Grok and a custom OpenAI-compatible HTTPS provider. Credentials live in memory for one app session. A request suggests a song name to search in the existing music sources; it does not grant streaming rights or ensure the recording is available.
+- Under Settings, Gemini API key configures both voice and AI search. Keys are encrypted using Android Keystore and never included in backup. Live and text models are selected from the API model list. Gemini quota and model access apply.
 - Guest users can export or import a local JSON backup of their likes, lists and recent history. Track references are matched to music available on the destination phone. Audio and provider credentials are excluded. The optional private listening mode disables new history entries. Cloud accounts and sync are pending.
 
 ## Experimental in-app YouTube audio
@@ -34,7 +35,7 @@ Team NewPipe distributes NewPipeExtractor under GPL-3.0-or-later. Its license is
 
 Favorites and recent listening influence artist, album and genre or language matching. The Kotlin implementation adapts the angular distance calculation from [Spotify Annoy](https://github.com/spotify/annoy/blob/379f744667aba6b40ba3db8a07678df173a88f74/src/annoylib.h) under Apache 2.0. A copy of the license and changes is in app/src/main/assets/third_party/annoy.txt. This is a small exact ranking pass. It does not run the Annoy tree index or Spotify's production recommender.
 
-External destinations receive the chosen name or URL on tap. A selected in-app track connects to its source server. The existing voice feature uses Firebase. Device, imported and YouTube listings are excluded from its automatic summary. No Spotify credentials or third-party APKs are bundled. Account-based streaming is subject to the provider's subscription and availability. Recheck catalog permissions and hosting before wider distribution.
+External destinations receive the chosen name or URL on tap. A selected in-app track connects to its source server. Voice DJ connects directly to the Gemini Live API using the user’s own Google AI Studio key. Device, imported and YouTube listings are excluded from its automatic summary. No Spotify credentials or third-party APKs are bundled. Account-based streaming is subject to the provider's subscription and availability. Recheck catalog permissions and hosting before wider distribution.
 
 ## Building a separate test APK
 

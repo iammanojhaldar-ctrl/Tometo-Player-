@@ -73,6 +73,8 @@ import com.example.ui.theme.LocalTometoPalette
 fun VoiceDjSheet(
     sessionState: VoiceSessionState,
     eventLogs: List<VoiceEventLog>,
+    hasKey: Boolean,
+    configureKey: () -> Unit,
     onStartVoiceSession: () -> Unit,
     onStopVoiceSession: () -> Unit,
     onDismiss: () -> Unit
@@ -146,12 +148,18 @@ fun VoiceDjSheet(
                 }
             }
 
+            if (!hasKey) {
+                Text("Add your Google AI Studio API key to talk to Tometo.",color=palette.text15)
+                Button(onClick=configureKey, modifier=Modifier.fillMaxWidth()) { Text("Add Gemini API key") }
+            }
             // Animated Voice Orb
             VoiceLiveOrb(
                 sessionState = sessionState,
                 onClick = {
                     if (sessionState is VoiceSessionState.Active || sessionState is VoiceSessionState.Connecting) {
                         onStopVoiceSession()
+                    } else if (!hasKey) {
+                        configureKey()
                     } else if (hasMicPermission) {
                         onStartVoiceSession()
                     } else {
@@ -270,7 +278,7 @@ fun VoiceDjSheet(
                         color = palette.text15
                     )
                     Text(
-                        text = "\"Play Afterglow\" · \"Next track please\" · \"Set a 15 minute sleep timer\" · \"Switch theme to Light Mint\"",
+                        text = "\"Play a Bengali song\" · \"Next track please\" · \"Set a 15 minute sleep timer\" · \"Switch theme to Light Mint\"",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )

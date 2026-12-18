@@ -17,8 +17,8 @@ android {
     minSdk = 24
     targetSdk = 36
     val isPreview = providers.gradleProperty("tometoPreview").orNull == "true"
-    versionCode = if (isPreview) 3 else 1
-    versionName = if (isPreview) "1.2" else "1.0"
+    versionCode = if (isPreview) 4 else 1
+    versionName = if (isPreview) "1.3" else "1.0"
     manifestPlaceholders["launcherName"] = "@string/app_name"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -138,7 +138,7 @@ dependencies {
   // implementation(libs.moshi.kotlin)
   // The experimental provider is only compiled into local debug builds.
   debugImplementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
-  debugImplementation("com.squareup.okhttp3:okhttp:4.12.0")
+  implementation("com.squareup.okhttp3:okhttp:4.12.0")
   coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
