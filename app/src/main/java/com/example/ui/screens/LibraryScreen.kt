@@ -1,20 +1,16 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AudioSourceType
 import com.example.data.LibraryFilter
 import com.example.data.PlaybackUiState
 import com.example.data.PlaylistWithTracks
@@ -86,7 +82,8 @@ fun LibraryScreen(
     onScanDeviceMusic: () -> Unit,
     onImportAudioFiles: () -> Unit,
     onFindSongs: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRemoveImportedTrack: (Track) -> Unit = {}
 ) {
     val palette = LocalTometoPalette.current
     var activeTab by rememberSaveable { mutableStateOf(LibraryTab.TRACKS) }
@@ -152,9 +149,18 @@ fun LibraryScreen(
                         contentPadding = PaddingValues(bottom = bottomInsetPadding.calculateBottomPadding() + 18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(played, key = { it.id }) { track ->
-                            TrackRowItem(track, playbackState.currentTrack?.id == track.id, playbackState.isPlaying,
-                                { onPlayTrack(track, played) }, { onToggleFavorite(track) },
-                                { onAddToQueue(track) }, { onAddToPlaylist(track) })
+                            TrackRowItem(
+                                track = track,
+                                isCurrent = playbackState.currentTrack?.id == track.id,
+                                isPlaying = playbackState.isPlaying,
+                                onPlay = { onPlayTrack(track, played) },
+                                onToggleFavorite = { onToggleFavorite(track) },
+                                onAddToQueue = { onAddToQueue(track) },
+                                onAddToPlaylist = { onAddToPlaylist(track) },
+                                onRemoveImported = if (track.sourceType == AudioSourceType.IMPORTED_DOCUMENT) {
+                                    { onRemoveImportedTrack(track) }
+                                } else null
+                            )
                         }
                     }
                 }
@@ -225,7 +231,7 @@ fun LibraryScreen(
                             .testTag("library_search_input")
                     )
 
-                    if(selectedFilter==LibraryFilter.DEVICE) IconButton(
+                    if (selectedFilter == LibraryFilter.DEVICE) IconButton(
                         onClick = onScanDeviceMusic,
                         modifier = Modifier.testTag("library_scan_button")
                     ) {
@@ -236,7 +242,7 @@ fun LibraryScreen(
                         )
                     }
 
-                    if(selectedFilter in listOf(LibraryFilter.DEVICE, LibraryFilter.IMPORTED)) IconButton(
+                    if (selectedFilter in listOf(LibraryFilter.DEVICE, LibraryFilter.IMPORTED)) IconButton(
                         onClick = onImportAudioFiles,
                         modifier = Modifier.testTag("library_import_button")
                     ) {
@@ -278,24 +284,24 @@ fun LibraryScreen(
 
                 if (tracks.isEmpty()) {
                     val searching = searchQuery.isNotBlank()
-                    val title = if(searching) "No matching tracks" else when(selectedFilter) {
+                    val title = if (searching) "No matching tracks" else when (selectedFilter) {
                         LibraryFilter.DEVICE -> "No phone music yet"
                         LibraryFilter.IMPORTED -> "No imported songs"
                         LibraryFilter.ONLINE -> "No saved YouTube songs"
                         LibraryFilter.FAVORITES -> "No favorites yet"
                     }
-                    val detail = if(searching) "Try another title or clear the search." else when(selectedFilter) {
+                    val detail = if (searching) "Try another title or clear the search." else when (selectedFilter) {
                         LibraryFilter.DEVICE -> "Scan your phone to find music."
                         LibraryFilter.IMPORTED -> "Choose audio files from your phone."
                         LibraryFilter.ONLINE -> "Search for songs on YouTube and play or save them."
                         LibraryFilter.FAVORITES -> "Tap a heart on any song to save it here."
                     }
-                    val button = if(searching) "Clear search" else when(selectedFilter) {
+                    val button = if (searching) "Clear search" else when (selectedFilter) {
                         LibraryFilter.DEVICE -> "Scan music"
                         LibraryFilter.IMPORTED -> "Import audio"
                         else -> "Find songs"
                     }
-                    val click = if(searching) { { onSearchQueryChange("") } } else when(selectedFilter) {
+                    val click = if (searching) { { onSearchQueryChange("") } } else when (selectedFilter) {
                         LibraryFilter.DEVICE -> onScanDeviceMusic
                         LibraryFilter.IMPORTED -> onImportAudioFiles
                         else -> onFindSongs
@@ -310,12 +316,12 @@ fun LibraryScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.padding(16.dp)
                         ) {
-                            Text(title, style=MaterialTheme.typography.titleMedium,color=palette.text15)
-                            Text(detail, style=MaterialTheme.typography.bodySmall,color=palette.textMuted)
-                            Button(onClick=click, colors=ButtonDefaults.buttonColors(
-                                containerColor=palette.accent5,contentColor=palette.onAccent),
-                                shape=RoundedCornerShape(24.dp),
-                                modifier=Modifier.height(48.dp).testTag("library_empty_action")) { Text(button) }
+                            Text(title, style = MaterialTheme.typography.titleMedium, color = palette.text15)
+                            Text(detail, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                            Button(onClick = click, colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.accent5, contentColor = palette.onAccent),
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier.height(48.dp).testTag("library_empty_action")) { Text(button) }
                         }
                     }
                 } else {
@@ -334,7 +340,10 @@ fun LibraryScreen(
                                 onPlay = { onPlayTrack(track, tracks) },
                                 onToggleFavorite = { onToggleFavorite(track) },
                                 onAddToQueue = { onAddToQueue(track) },
-                                onAddToPlaylist = { onAddToPlaylist(track) }
+                                onAddToPlaylist = { onAddToPlaylist(track) },
+                                onRemoveImported = if (track.sourceType == AudioSourceType.IMPORTED_DOCUMENT) {
+                                    { onRemoveImportedTrack(track) }
+                                } else null
                             )
                         }
                     }

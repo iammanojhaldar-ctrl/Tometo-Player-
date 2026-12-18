@@ -72,9 +72,11 @@ import com.example.ui.theme.LocalTometoPalette
 
 @Composable
 fun SearchScreen(
-    playRequest:suspend (String)->String, startSearch:Boolean, handleAction:(String)->String, findSong:(String)->Unit,
+    playRequest: suspend (String) -> String,
+    startSearch: Boolean,
+    handleAction: (String) -> String,
+    findSong: (String) -> Unit,
     hub: MusicAI,
-
     ai: Boolean,
     query: String,
     tracks: List<Track>,
@@ -87,31 +89,48 @@ fun SearchScreen(
     onAddToPlaylist: (Track) -> Unit,
     onOpenVoiceDj: () -> Unit,
     recent: List<Track>,
-    onExternalPlayback: () -> Unit
+    onExternalPlayback: () -> Unit,
+    getCachedSearch: (String) -> Pair<List<Track>, String>? = { null },
+    onCacheSearch: (String, List<Track>, String) -> Unit = { _, _, _ -> }
 ) {
-    val p=LocalTometoPalette.current
-    Column(Modifier.fillMaxSize().imePadding().padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text(if(ai)"🍅 Tometo AI" else "Search",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,
-                fontSize=if(ai) 19.sp else 24.sp,color=p.text15)
-            if(ai) com.example.recognition.Identify(findSong,true)
+    val p = LocalTometoPalette.current
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ai) "🍅 Tometo AI" else "Search", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+                fontSize = if (ai) 19.sp else 24.sp, color = p.text15)
+            if (ai) com.example.recognition.Identify(findSong, true)
         }
-        if(ai) {
-            TometoChat(hub,handleAction,playRequest,findSong,onOpenVoiceDj)
+        if (ai) {
+            TometoChat(hub, handleAction, playRequest, findSong, onOpenVoiceDj)
         } else {
-            OutlinedTextField(query,onQueryChange,singleLine=true,shape=RoundedCornerShape(24.dp),
-                modifier=Modifier.fillMaxWidth().testTag("online_query"),
-                keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
-                keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={
-                    if(query.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(query)) findSong(query)
+            OutlinedTextField(query, onQueryChange, singleLine = true, shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().testTag("online_query"),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
+                    if (query.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(query)) findSong(query)
                 }),
-                placeholder={Text("Search YouTube")},leadingIcon={Icon(Icons.Rounded.Search,null)},
-                trailingIcon={Row {
-                    if(query.isNotEmpty()) IconButton({onQueryChange("")}) {Icon(Icons.Rounded.Close,"Clear")}
-                    com.example.recognition.Identify(findSong)
-                }})
-            OnlineBrowser(query,tracks,recent,playbackState,onPlayTrack,onToggleFavorite,
-                onAddToQueue,onAddToPlaylist,onLocal,startSearch,onExternalPlayback)
+                placeholder = { Text("Search YouTube") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = {
+                    Row {
+                        if (query.isNotEmpty()) IconButton({ onQueryChange("") }) { Icon(Icons.Rounded.Close, "Clear") }
+                        com.example.recognition.Identify(findSong)
+                    }
+                })
+            OnlineBrowser(
+                query = query,
+                tracks = tracks,
+                recent = recent,
+                playback = playbackState,
+                onPlay = onPlayTrack,
+                onFavorite = onToggleFavorite,
+                onQueue = onAddToQueue,
+                onPlaylist = onAddToPlaylist,
+                onLocal = onLocal,
+                startSearch = startSearch,
+                onLeavePlayer = onExternalPlayback,
+                getCachedSearch = getCachedSearch,
+                onCacheSearch = onCacheSearch
+            )
         }
     }
 }
@@ -208,15 +227,15 @@ fun TrackOptionsSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if(track.fallbackCoverRes!=null || !track.artworkUriString.isNullOrBlank())
-            OptionMenuRow(
-                icon = Icons.Rounded.Image,
-                label = "Cover art",
-                onClick = {
-                    onDismiss()
-                    onViewCoverArt()
-                }
-            )
+            if (track.fallbackCoverRes != null || !track.artworkUriString.isNullOrBlank())
+                OptionMenuRow(
+                    icon = Icons.Rounded.Image,
+                    label = "Cover art",
+                    onClick = {
+                        onDismiss()
+                        onViewCoverArt()
+                    }
+                )
             OptionMenuRow(
                 icon = Icons.Rounded.QueueMusic,
                 label = "View queue",

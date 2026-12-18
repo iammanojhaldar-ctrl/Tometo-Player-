@@ -12,6 +12,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "favorite_tracks")
@@ -51,7 +54,8 @@ data class PlaylistTrackEntity(
 data class PlayHistoryEntity(
     @PrimaryKey val trackId: String,
     val playedAt: Long = System.currentTimeMillis(),
-    val playCount: Int = 1
+    val playCount: Int = 1,
+    val lastPositionMs: Long = 0L
 )
 
 @Entity(tableName = "imported_tracks")
@@ -109,6 +113,9 @@ interface MusicDao {
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: String)
 
+    @Query("DELETE FROM playlist_tracks WHERE trackId = :trackId")
+    suspend fun removeTrackFromAllPlaylists(trackId: String)
+
     @Query("SELECT * FROM play_history ORDER BY playCount DESC, playedAt DESC LIMIT 20")
     fun observePopularHistory(): Flow<List<PlayHistoryEntity>>
 
@@ -124,11 +131,28 @@ interface MusicDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertHistory(entry: PlayHistoryEntity)
 
+    @Query("UPDATE play_history SET lastPositionMs = :positionMs, playedAt = :playedAt WHERE trackId = :trackId")
+    suspend fun updatePlaybackPosition(trackId: String, positionMs: Long, playedAt: Long)
+
+    @Query("DELETE FROM play_history WHERE trackId = :trackId")
+    suspend fun deleteHistoryEntry(trackId: String)
+
     @Query("SELECT * FROM imported_tracks ORDER BY addedAt DESC")
     fun observeImportedTracks(): Flow<List<ImportedTrackEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertImportedTrack(track: ImportedTrackEntity)
+
+    @Query("SELECT trackId FROM imported_tracks WHERE uriString = :uri LIMIT 1")
+    suspend fun importedIdForUri(uri: String): String?
+
+    @Transaction
+    suspend fun removeImportedCompletely(trackId: String) {
+        deleteImportedTrack(trackId)
+        removeFavorite(trackId)
+        deleteHistoryEntry(trackId)
+        removeTrackFromAllPlaylists(trackId)
+    }
 
     @Query("DELETE FROM imported_tracks WHERE trackId = :trackId")
     suspend fun deleteImportedTrack(trackId: String)
@@ -142,7 +166,7 @@ interface MusicDao {
         PlayHistoryEntity::class,
         ImportedTrackEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class MusicDatabase : RoomDatabase() {
@@ -152,13 +176,22 @@ abstract class MusicDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: MusicDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE play_history ADD COLUMN lastPositionMs INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): MusicDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     MusicDatabase::class.java,
                     "tometo_music.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

@@ -19,6 +19,25 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[36])
 class HistoryTest {
+    @Test fun deviceHistoryAndCheckpointsOnlyAfterPlayback() = runBlocking {
+        val ctx = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(ctx, MusicDatabase::class.java).build()
+        val prefs = ctx.getSharedPreferences("tometo_profile", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("private", false).commit()
+        try {
+            val history = YouTubeHistory(ctx, db)
+            val item = MediaItem.Builder().setMediaId("ms_42").setUri("content://media/external/audio/media/42").build()
+            assertNull(history.started(item, 120000L, false))
+            assertNull(history.checkpoint(item.mediaId, 3000L, 120000L))
+            checkNotNull(history.started(item, 120000L, true)).join()
+            checkNotNull(history.checkpoint(item.mediaId, 30000L, 120000L)).join()
+            assertEquals(30000L, db.musicDao().getHistoryEntry(item.mediaId)?.lastPositionMs)
+            prefs.edit().putBoolean("private", true).commit()
+            assertNull(history.checkpoint(item.mediaId, 50000L, 120000L))
+            assertEquals(30000L, db.musicDao().getHistoryEntry(item.mediaId)?.lastPositionMs)
+        } finally { db.close(); prefs.edit().remove("private").commit() }
+    }
+
     @Test fun audibleYouTubeSurvivesReopenWithoutCountingResumeOrPrivatePlays() {
         val context = RuntimeEnvironment.getApplication()
         val prefs = context.getSharedPreferences("tometo_profile", Context.MODE_PRIVATE)

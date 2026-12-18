@@ -93,6 +93,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.Track
+import com.example.data.LibraryFilter
 import com.example.ui.components.CoverArtLightboxDialog
 import com.example.ui.components.SettingsHubSheet
 import com.example.ui.components.TometoBrandLogo
@@ -430,12 +431,16 @@ private fun TometoPlayerApp(
                                 onOpenVoiceDj = { showVoiceDj = true },
                                 recent = recent,
                                 onExternalPlayback = viewModel::pauseForHandoff,
+                                getCachedSearch = viewModel::getCachedYouTubeSearch,
+                                onCacheSearch = viewModel::cacheYouTubeSearch,
                             )
                 }
                 AppDestination.HOME -> Discover(allTracks,recent,if(privateMode) emptyList() else counts,playbackState,
                     online,{ search("") },
                     homeList,bottom,viewModel::playTrack,
-                    { go(AppDestination.LIBRARY) },Modifier.padding(top=top))
+                    { go(AppDestination.LIBRARY) },Modifier.padding(top=top),
+                    onResume = viewModel::resumeTrack,
+                    onBrowseImports = { viewModel.selectFilter(LibraryFilter.IMPORTED); go(AppDestination.LIBRARY) })
                 AppDestination.PLAYER -> {
                     NowPlayingScreen(
                         playbackState = playbackState,
@@ -483,7 +488,8 @@ private fun TometoPlayerApp(
                         },
                         onImportAudioFiles = triggerImportFiles,
                         onFindSongs = { search("") },
-                        modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
+                        modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
+                        onRemoveImportedTrack = viewModel::removeImportedTrack
                     )
                 }
                     }

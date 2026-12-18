@@ -17,8 +17,8 @@ android {
     minSdk = 24
     targetSdk = 36
     val isPreview = providers.gradleProperty("tometoPreview").orNull == "true"
-    versionCode = if (isPreview) 12 else 1
-    versionName = if (isPreview) "2.1" else "1.0"
+    versionCode = if (isPreview) 13 else 1
+    versionName = if (isPreview) "2.2" else "1.0"
     manifestPlaceholders["launcherName"] = "@string/app_name"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -54,6 +54,7 @@ android {
     debug {
       // A test install can coexist with the original AI Studio app and its private library.
       if (providers.gradleProperty("tometoPreview").orNull == "true") {
+        isDebuggable = false
         applicationIdSuffix = ".preview"
         versionNameSuffix = "-preview"
         manifestPlaceholders["launcherName"] = "Tometo Music"

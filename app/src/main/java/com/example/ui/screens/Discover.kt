@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
@@ -18,7 +17,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.example.data.*
 import com.example.ui.theme.*
-import com.example.ui.viewmodel.AppDestination
 import com.example.ui.components.*
 import com.example.sources.*
 import android.net.*
@@ -41,147 +39,168 @@ fun onlineState(): Boolean {
             }
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = check()
-                override fun onCapabilitiesChanged(network:Network, caps:NetworkCapabilities) = check()
-                override fun onLost(network:Network) = check()
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = check()
+                override fun onLost(network: Network) = check()
             }
             check()
             runCatching { connectivity?.registerDefaultNetworkCallback(callback) }
             awaitClose { runCatching { connectivity?.unregisterNetworkCallback(callback) } }
         }.distinctUntilChanged().conflate()
     }
-    return updates.collectAsState(initial=hasConnection(context)).value
+    return updates.collectAsState(initial = hasConnection(context)).value
 }
+
+private fun isUserOfflineTrack(track: Track): Boolean =
+    (track.sourceType == AudioSourceType.DEVICE_MEDIA_STORE ||
+        track.sourceType == AudioSourceType.IMPORTED_DOCUMENT) && track.isAutomaticMusic()
 
 internal fun homePool(all: List<Track>, online: Boolean): List<Track> {
     if (online) {
         val streams = all.filter { it.isSavedYouTube() }
         if (streams.isNotEmpty()) return streams
     }
-    val local = localQueue(all).filter { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE }
-    return local
+    return localQueue(all).filter(::isUserOfflineTrack)
 }
 
-internal fun dailyQueue(pool:List<Track>, day:Int, recent:List<Track>) =
-    listeningOrder(pool.shuffled(Random(day)),recent,null)
+internal fun dailyQueue(pool: List<Track>, day: Int, recent: List<Track>) =
+    listeningOrder(pool.shuffled(Random(day)), recent, null)
 
 @Composable
 fun Discover(
-    tracks: List<Track>, recent: List<Track>, popular: List<Track>, state: PlaybackUiState,
-    online: Boolean, openOnline:()->Unit,
-    list: LazyListState, bottom: Dp, onPlay: (Track,List<Track>)->Unit,
-    onFiles:()->Unit, modifier:Modifier=Modifier
+    tracks: List<Track>,
+    recent: List<Track>,
+    popular: List<Track>,
+    state: PlaybackUiState,
+    online: Boolean,
+    openOnline: () -> Unit,
+    list: LazyListState,
+    bottom: Dp,
+    onPlay: (Track, List<Track>) -> Unit,
+    onFiles: () -> Unit,
+    modifier: Modifier = Modifier,
+    onResume: (Track, List<Track>) -> Unit = onPlay,
+    onBrowseImports: () -> Unit = onFiles
 ) {
     val p = LocalTometoPalette.current
     val day = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
-    val pool = remember(tracks,online) { homePool(tracks,online) }
-    val mix = remember(pool,day,recent) { dailyQueue(pool,day,recent) }
-    val local = remember(tracks) { localQueue(tracks).filter { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE } }
-    val library = local.filter { it.id!=state.currentTrack?.id }
-    val byId=library.associateBy {it.id}
-    val previous=recent.firstOrNull { song ->
-        song.id!=state.currentTrack?.id && tracks.any {it.id==song.id} &&
-        (song.id in byId || online && song.isSavedYouTube())
+    val pool = remember(tracks, online) { homePool(tracks, online) }
+    val mix = remember(pool, day, recent) { dailyQueue(pool, day, recent) }
+    val local = remember(tracks) { localQueue(tracks).filter(::isUserOfflineTrack) }
+    val library = local.filter { it.id != state.currentTrack?.id }
+    val byId = library.associateBy { it.id }
+    val previous = recent.firstOrNull { song ->
+        song.id != state.currentTrack?.id && tracks.any { it.id == song.id } &&
+            (song.id in byId || online && song.isSavedYouTube())
     }
-    val trending=popular.mapNotNull {byId[it.id]}.filterNot {it.id==previous?.id}.distinctBy {it.id}.take(12)
-    val personal=library.filterNot {it.id==previous?.id || it in trending}
-    val emptyDevice = !online && local.none { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE }
-    Box(modifier.fillMaxSize(), contentAlignment=Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max=820.dp).fillMaxSize().testTag("discover"),state=list,
-            contentPadding=PaddingValues(top=6.dp,bottom=bottom+26.dp),
-            verticalArrangement=Arrangement.spacedBy(19.dp)) {
+    val trending = popular.mapNotNull { byId[it.id] }.filterNot { it.id == previous?.id }.distinctBy { it.id }.take(12)
+    val personal = library.filterNot { it.id == previous?.id || it in trending }
+    val hasImports = tracks.any { it.sourceType == AudioSourceType.IMPORTED_DOCUMENT }
+    val emptyDevice = !online && local.isEmpty()
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(Modifier.widthIn(max = 820.dp).fillMaxSize().testTag("discover"), state = list,
+            contentPadding = PaddingValues(top = 6.dp, bottom = bottom + 26.dp),
+            verticalArrangement = Arrangement.spacedBy(19.dp)) {
             item("daily") {
-                Box(Modifier.fillMaxWidth().padding(horizontal=17.dp).heightIn(min=196.dp)
-                    .liquid(p,29.dp).testTag("daily_mix")) {
-                    SleeveScene(day, Modifier.matchParentSize(),hero=true)
-                    Column(Modifier.fillMaxWidth().padding(start=14.dp,end=10.dp,top=19.dp,bottom=18.dp)) {
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            Icon(if(online) Icons.Rounded.AutoAwesome else Icons.Rounded.OfflineBolt, null,
-                                Modifier.size(16.dp),tint=p.accent5)
+                Box(Modifier.fillMaxWidth().padding(horizontal = 17.dp).heightIn(min = 196.dp)
+                    .liquid(p, 29.dp).testTag("daily_mix")) {
+                    SleeveScene(day, Modifier.matchParentSize(), hero = true)
+                    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 19.dp, bottom = 18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (online) Icons.Rounded.AutoAwesome else Icons.Rounded.OfflineBolt, null,
+                                Modifier.size(16.dp), tint = p.accent5)
                             Spacer(Modifier.width(7.dp))
-                            Text(if(online) "FOR YOU" else "OFFLINE", color=p.accent5, letterSpacing=1.9.sp,
-                                fontSize=11.sp,lineHeight=16.sp,fontWeight=FontWeight.Bold)
+                            Text(if (online) "FOR YOU" else "OFFLINE", color = p.accent5, letterSpacing = 1.9.sp,
+                                fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text(if(online)"Daily Mix" else if(emptyDevice)"Offline Mix" else "My Music",
-                            style=MaterialTheme.typography.displaySmall, color=p.text15,fontSize=34.sp,
-                            lineHeight=37.sp,letterSpacing=(-1.25).sp,maxLines=2)
-                        Text(when{
+                        Text(if (online) "Daily Mix" else if (emptyDevice) "Offline Mix" else "My Music",
+                            style = MaterialTheme.typography.displaySmall, color = p.text15, fontSize = 34.sp,
+                            lineHeight = 37.sp, letterSpacing = (-1.25).sp, maxLines = 2)
+                        Text(when {
+                            emptyDevice && hasImports -> "Open your imported audio"
                             emptyDevice -> "Scan your phone for music"
                             !online -> "${pool.size} on this device"
                             mix.isEmpty() -> "Find music on YouTube"
                             else -> "From your library"
-                        },color=p.textSecondary,style=MaterialTheme.typography.bodyMedium,maxLines=2)
+                        }, color = p.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                         Spacer(Modifier.height(19.dp))
-                        if(online && mix.isEmpty()) Button(openOnline) {Text("Search YouTube")}
-                        if(mix.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically) {
-                        Button(onClick={onPlay(mix.first(),mix)},
-                            modifier=Modifier.heightIn(min=46.dp).testTag("play_daily_mix"),
-                            colors=ButtonDefaults.buttonColors(containerColor=p.accent5,contentColor=p.onAccent),
-                            contentPadding=PaddingValues(horizontal=10.dp)) {
-                            Icon(Icons.Rounded.PlayArrow,null,Modifier.size(22.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Play mix",fontWeight=FontWeight.Bold)
-                        }
-                        if(mix.size>1) TextButton(onClick={
-                            val song=mix.filterNot {it.id==state.currentTrack?.id}.ifEmpty {mix}.random()
-                            onPlay(song,mix)
-                        },contentPadding=PaddingValues(horizontal=6.dp),modifier=Modifier.testTag("surprise")) {
-                            Text("Surprise me",color=p.text15)
-                        }
+                        if (online && mix.isEmpty()) Button(openOnline) { Text("Search YouTube") }
+                        if (mix.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Button(onClick = { onPlay(mix.first(), mix) },
+                                modifier = Modifier.heightIn(min = 46.dp).testTag("play_daily_mix"),
+                                colors = ButtonDefaults.buttonColors(containerColor = p.accent5, contentColor = p.onAccent),
+                                contentPadding = PaddingValues(horizontal = 10.dp)) {
+                                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(22.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Play mix", fontWeight = FontWeight.Bold)
+                            }
+                            if (mix.size > 1) TextButton(onClick = {
+                                val song = mix.filterNot { it.id == state.currentTrack?.id }.ifEmpty { mix }.random()
+                                onPlay(song, mix)
+                            }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.testTag("surprise")) {
+                                Text("Surprise me", color = p.text15)
+                            }
                         }
                     }
                 }
             }
-            if(emptyDevice) item { TextButton(onFiles) {Text("Find songs on this phone")} }
-            if(previous!=null) item("continue") {
+            if (emptyDevice) item { TextButton(onFiles) { Text("Find songs on this phone") } }
+            if (mix.isEmpty() && hasImports) item { TextButton(onBrowseImports) { Text("Browse imported audio") } }
+            if (previous != null) item("continue") {
+                val resumeQueue = (listOf(previous) + library.filter { it.id != previous.id }).distinctBy { it.id }
                 ShelfTitle("Pick up where you left off")
-                Row(Modifier.fillMaxWidth().padding(horizontal=17.dp).liquid(p,20.dp)
-                    .clickable { onPlay(previous,listOf(previous)) }.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    AlbumArtwork(previous,Modifier.size(52.dp),12.dp)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp).liquid(p, 20.dp)
+                    .clickable { onResume(previous, resumeQueue) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AlbumArtwork(previous, Modifier.size(52.dp), 12.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) { SongCaption(previous) }
-                    Text(formatDuration(previous.durationMs),color=p.textMuted)
-                    Icon(Icons.Rounded.PlayArrow,"Play",Modifier.padding(8.dp),tint=p.accent5)
+                    Text(
+                        if (previous.lastPositionMs > 0L)
+                            "${formatDuration(previous.lastPositionMs)} / ${formatDuration(previous.durationMs)}"
+                        else formatDuration(previous.durationMs),
+                        color = p.textMuted
+                    )
+                    Icon(Icons.Rounded.PlayArrow, "Resume", Modifier.padding(8.dp), tint = p.accent5)
                 }
             }
-            if(personal.isNotEmpty()) item("made_for_you") {
+            if (personal.isNotEmpty()) item("made_for_you") {
                 ShelfTitle("Made for you")
-                SongRail(dailyQueue(personal,day,recent),onPlay)
+                SongRail(dailyQueue(personal, day, recent), onPlay)
             }
-            if(trending.isNotEmpty()) item("top") {
+            if (trending.isNotEmpty()) item("top") {
                 ShelfTitle("Trending in your library")
-                SongRail(trending,onPlay)
+                SongRail(trending, onPlay)
             }
         }
     }
 }
 
-@Composable private fun ShelfTitle(title:String) {
-    val p=LocalTometoPalette.current
-    Row(Modifier.fillMaxWidth().padding(start=18.dp,end=14.dp,bottom=11.dp),
-        verticalAlignment=Alignment.CenterVertically) {
-        Text(title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,
-            fontSize=21.sp,letterSpacing=(-.7).sp,color=p.text15)
+@Composable private fun ShelfTitle(title: String) {
+    val p = LocalTometoPalette.current
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, bottom = 11.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+            fontSize = 21.sp, letterSpacing = (-.7).sp, color = p.text15)
     }
 }
 
-@Composable private fun SongCaption(song:Track) {
-    val p=LocalTometoPalette.current
-    Text(song.title,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall,
-        color=p.text15,fontWeight=FontWeight.Bold)
-    Text(song.artist,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,
-        color=p.textMuted)
+@Composable private fun SongCaption(song: Track) {
+    val p = LocalTometoPalette.current
+    Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
+        color = p.text15, fontWeight = FontWeight.Bold)
+    Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+        color = p.textMuted)
 }
 
-@Composable private fun SongRail(songs:List<Track>,onPlay:(Track,List<Track>)->Unit) {
-    LazyRow(contentPadding=PaddingValues(horizontal=17.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-        items(songs.take(16),key={it.id}) { song ->
-            Column(Modifier.width(141.dp).clickable { onPlay(song,songs) }.testTag("mix_"+song.id)) {
+@Composable private fun SongRail(songs: List<Track>, onPlay: (Track, List<Track>) -> Unit) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 17.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(songs.take(16), key = { it.id }) { song ->
+            Column(Modifier.width(141.dp).clickable { onPlay(song, songs) }.testTag("mix_" + song.id)) {
                 Box {
-                    AlbumArtwork(song,Modifier.size(141.dp),19.dp)
+                    AlbumArtwork(song, Modifier.size(141.dp), 19.dp)
                     Box(Modifier.align(Alignment.BottomEnd).padding(9.dp).size(33.dp)
                         .clip(CircleShape).background(Color(0xB4111A23)),
-                        contentAlignment=Alignment.Center) {Icon(Icons.Rounded.PlayArrow,null,Modifier.size(20.dp),tint=Color.White)}
+                        contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp), tint = Color.White) }
                 }
                 Spacer(Modifier.height(8.dp))
                 SongCaption(song)

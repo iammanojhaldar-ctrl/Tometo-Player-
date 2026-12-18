@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 
+internal fun documentTrackId(uri: String): String =
+    "saf_" + java.security.MessageDigest.getInstance("SHA-256")
+        .digest(uri.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
+
 class MusicRepository(
     private val context: Context,
     private val dao: MusicDao
@@ -85,7 +89,9 @@ class MusicRepository(
         allTracks
     ) { history, tracks ->
         val trackMap = tracks.associateBy { it.id }
-        history.mapNotNull { entry -> trackMap[entry.trackId] }
+        history.mapNotNull { entry ->
+            trackMap[entry.trackId]?.copy(lastPositionMs = entry.lastPositionMs)
+        }
     }
 
     // Old releases used web_ and bundled_ only for the discontinued demo catalog.
@@ -186,16 +192,21 @@ class MusicRepository(
     suspend fun importAudioDocuments(uris: List<Uri>): Int = withContext(Dispatchers.IO) {
         var addedCount = 0
         uris.forEach { uri ->
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            }
+            ensureActive()
+            if (uri.scheme != "content") return@forEach
             val metadata = extractDocumentMetadata(uri)
+            if (metadata.durationMs <= 0L) return@forEach
+            val resolver = context.contentResolver
+            val existingGrant = resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
+            if (!existingGrant && runCatching {
+                    resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }.isFailure) return@forEach
+            ensureActive()
+            val uriString = uri.toString()
+            val trackId = dao.importedIdForUri(uriString) ?: documentTrackId(uriString)
             dao.insertImportedTrack(
                 ImportedTrackEntity(
-                    trackId = "saf_${uri.toString().hashCode()}",
+                    trackId = trackId,
                     title = metadata.title,
                     artist = metadata.artist,
                     album = metadata.album,
@@ -206,6 +217,17 @@ class MusicRepository(
             addedCount++
         }
         addedCount
+    }
+
+    suspend fun removeImportedTrack(track: Track) = withContext(Dispatchers.IO) {
+        if (track.sourceType != AudioSourceType.IMPORTED_DOCUMENT) return@withContext
+        dao.removeImportedCompletely(track.id)
+        runCatching {
+            context.contentResolver.releasePersistableUriPermission(
+                Uri.parse(track.uriString),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
     }
 
     private data class DocumentAudioMetadata(
@@ -243,7 +265,8 @@ class MusicRepository(
                 ?.takeIf { it.isNotBlank() } ?: "Imported"
             val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: 0L
-            DocumentAudioMetadata(title, artist, album, durationMs)
+            val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)
+            DocumentAudioMetadata(title, artist, album, if (hasAudio == "yes") durationMs else 0L)
         } catch (_: Exception) {
             DocumentAudioMetadata(displayName, "Local File", "Imported", 0L)
         } finally {
@@ -273,9 +296,20 @@ class MusicRepository(
             PlayHistoryEntity(
                 trackId = trackId,
                 playedAt = System.currentTimeMillis(),
-                playCount = (existing?.playCount ?: 0) + 1
+                playCount = (existing?.playCount ?: 0) + 1,
+                lastPositionMs = existing?.lastPositionMs ?: 0L
             )
         )
+    }
+
+    suspend fun savePlaybackPosition(trackId: String, positionMs: Long, durationMs: Long) {
+        val safePosition = when {
+            positionMs < 1_000L -> 0L
+            durationMs > 5_000L && positionMs >= durationMs - 3_000L -> 0L
+            else -> positionMs
+        }
+        val now = System.currentTimeMillis()
+        dao.updatePlaybackPosition(trackId, safePosition, now)
     }
 
     suspend fun createPlaylist(name: String): Long {

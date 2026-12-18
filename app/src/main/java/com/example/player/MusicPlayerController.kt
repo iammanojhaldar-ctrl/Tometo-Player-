@@ -4,23 +4,25 @@ import android.content.ComponentName
 import android.content.Context
 import android.media.audiofx.Equalizer
 import android.net.Uri
+import android.os.Bundle
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.example.data.AudioSourceType
 import com.example.data.EqPreset
 import com.example.data.PlaybackUiState
 import com.example.data.RepeatMode
 import com.example.data.Track
-import com.example.sources.localQueue
 import com.example.sources.YouTubeAudio
+import com.example.sources.localQueue
 import com.example.sources.youtubeProvider
-import com.example.data.AudioSourceType
-import androidx.media3.common.PlaybackException
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,13 +36,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.example.data.isAutomaticMusic
 
 private const val TAG = "MusicPlayerController"
 
 class MusicPlayerController(
     private val context: Context,
-    private val onPlaybackFailure: (String) -> Unit,
-    private val onTrackChanged: (Track) -> Unit
+    private val onPlaybackFailure: (String) -> Unit
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -51,21 +53,14 @@ class MusicPlayerController(
     private var mediaController: MediaController? = null
     private var equalizer: Equalizer? = null
     private var positionJob: Job? = null
-    private var sleepTimerJob: Job? = null
+    private var sleepTimerUiJob: Job? = null
     private var trackCatalogById: Map<String, Track> = emptyMap()
     private var lastOrderedTracks: List<Track> = emptyList()
     private var lastNonZeroVolume: Float = 0.68f
 
-    private var lastPlayedId: String? = null
-
-    private fun rememberAudibleTrack() {
-        val controller = mediaController ?: return
-        if (!controller.isPlaying) return
-        val id = controller.currentMediaItem?.mediaId ?: return
-        if (id == lastPlayedId) return
-        (trackCatalogById[id] ?: _state.value.currentTrack?.takeIf { it.id == id })?.let {
-            lastPlayedId = id
-            onTrackChanged(it)
+    private val controllerListener = object : MediaController.Listener {
+        override fun onExtrasChanged(controller: MediaController, extras: Bundle) {
+            syncSleepTimerFromExtras(extras)
         }
     }
 
@@ -86,8 +81,11 @@ class MusicPlayerController(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             syncFromPlayer()
-            if (isPlaying) rememberAudibleTrack()
-            if (isPlaying) startPositionPolling() else stopPositionPolling()
+            if (isPlaying) {
+                startPositionPolling()
+            } else {
+                stopPositionPolling()
+            }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -99,8 +97,6 @@ class MusicPlayerController(
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             syncFromPlayer()
-            lastPlayedId = null
-            rememberAudibleTrack()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -120,7 +116,9 @@ class MusicPlayerController(
     fun connect() {
         if (controllerFuture != null) return
         val sessionToken = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val future = MediaController.Builder(context, sessionToken).buildAsync()
+        val future = MediaController.Builder(context, sessionToken)
+            .setListener(controllerListener)
+            .buildAsync()
         controllerFuture = future
         future.addListener({
             runCatching {
@@ -129,6 +127,7 @@ class MusicPlayerController(
                 controller.addListener(playerListener)
                 controller.volume = if (_state.value.isMuted) 0f else _state.value.volume
                 _state.update { it.copy(isControllerReady = true) }
+                syncSleepTimerFromExtras(controller.sessionExtras)
                 if (controller.mediaItemCount == 0 && lastOrderedTracks.isNotEmpty()) {
                     prepareInitialQueue(lastOrderedTracks)
                 } else {
@@ -144,8 +143,15 @@ class MusicPlayerController(
     }
 
     fun updateCatalog(tracks: List<Track>) {
-        lastOrderedTracks = localQueue(tracks)
-        trackCatalogById = tracks.associateBy { it.id }
+        lastOrderedTracks = localQueue(tracks).filter { it.isAutomaticMusic() }
+        val merged = trackCatalogById.toMutableMap()
+        tracks.forEach { merged[it.id] = it }
+        // Remove stale imported tracks that are no longer in the repository catalog
+        val currentIds = tracks.mapTo(mutableSetOf()) { it.id }
+        merged.keys.removeAll { id ->
+            id.startsWith("saf_") && id !in currentIds
+        }
+        trackCatalogById = merged
         val controller = mediaController
         if (controller != null && controller.mediaItemCount == 0 && lastOrderedTracks.isNotEmpty()) {
             prepareInitialQueue(lastOrderedTracks)
@@ -162,16 +168,24 @@ class MusicPlayerController(
         syncFromPlayer()
     }
 
-    fun playTrack(track: Track, queue: List<Track>) {
+    fun playTrack(track: Track, queue: List<Track>, startPositionMs: Long = 0L) {
         val controller = mediaController ?: return
-        if (YouTubeAudio.idForMedia(track.uriString) != null) {
-            trackCatalogById = trackCatalogById + (track.id to track)
+        val baseQueue = (if (queue.any { it.id == track.id }) queue else listOf(track) + queue)
+            .filter { it.id == track.id || it.isAutomaticMusic() }
+            .distinctBy { it.id }
+        val resolvedQueue = if (baseQueue.size == 1 && track.isAutomaticMusic()) {
+            val sameTypeFallback = trackCatalogById.values.filter {
+                it.id != track.id && it.sourceType == track.sourceType && it.isAutomaticMusic()
+            }
+            (baseQueue + sameTypeFallback).distinctBy { it.id }
+        } else {
+            baseQueue
         }
-        val resolvedQueue = if (queue.any { it.id == track.id }) queue else listOf(track) + queue
+        trackCatalogById = trackCatalogById + resolvedQueue.associateBy { it.id }
         val startIndex = resolvedQueue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         val mediaItems = resolvedQueue.map { it.toMediaItem() }
 
-        controller.setMediaItems(mediaItems, startIndex, 0L)
+        controller.setMediaItems(mediaItems, startIndex, startPositionMs.coerceAtLeast(0L))
         controller.prepare()
         controller.play()
         syncFromPlayer()
@@ -180,11 +194,11 @@ class MusicPlayerController(
     fun togglePlayPause() {
         val controller = mediaController ?: return
         if (controller.mediaItemCount == 0) {
-            val first = lastOrderedTracks.firstOrNull() ?: trackCatalogById.values.firstOrNull() ?: return
-            playTrack(first, lastOrderedTracks.ifEmpty { trackCatalogById.values.toList() })
+            val first = lastOrderedTracks.firstOrNull() ?: return
+            playTrack(first, lastOrderedTracks)
             return
         }
-        if (controller.isPlaying || (controller.playWhenReady && controller.playbackState==Player.STATE_BUFFERING)) {
+        if (controller.isPlaying || (controller.playWhenReady && controller.playbackState == Player.STATE_BUFFERING)) {
             controller.pause()
         } else {
             if (controller.playbackState == Player.STATE_IDLE) controller.prepare()
@@ -218,7 +232,26 @@ class MusicPlayerController(
         if (controller.hasNextMediaItem()) {
             controller.seekToNextMediaItem()
             controller.play()
-        } else if (controller.mediaItemCount > 0) {
+            return
+        }
+        if (controller.repeatMode == Player.REPEAT_MODE_ONE) return
+        if (controller.mediaItemCount == 1 && _state.value.currentTrack?.isAutomaticMusic() == true) {
+            val currentId = controller.currentMediaItem?.mediaId
+            val currentType = _state.value.currentTrack?.sourceType
+            val fallback = trackCatalogById.values
+                .filter { it.id != currentId && it.isAutomaticMusic() && (currentType == null || it.sourceType == currentType) }
+                .ifEmpty { lastOrderedTracks.filter { it.id != currentId } }
+                .distinctBy { it.id }
+            if (fallback.isNotEmpty()) {
+                trackCatalogById = trackCatalogById + fallback.associateBy { it.id }
+                controller.addMediaItems(fallback.map { it.toMediaItem() })
+                controller.seekToNextMediaItem()
+                controller.play()
+                syncFromPlayer()
+            }
+            return
+        }
+        if (controller.mediaItemCount > 1 && controller.repeatMode == Player.REPEAT_MODE_ALL) {
             controller.seekTo(0, 0L)
             controller.play()
         }
@@ -231,7 +264,7 @@ class MusicPlayerController(
         } else if (controller.hasPreviousMediaItem()) {
             controller.seekToPreviousMediaItem()
             controller.play()
-        } else if (controller.mediaItemCount > 0) {
+        } else if (controller.mediaItemCount > 1 && controller.repeatMode == Player.REPEAT_MODE_ALL) {
             controller.seekTo(controller.mediaItemCount - 1, 0L)
             controller.play()
         } else {
@@ -285,9 +318,7 @@ class MusicPlayerController(
     }
 
     fun addToQueueNext(track: Track) {
-        if (YouTubeAudio.idForMedia(track.uriString) != null) {
-            trackCatalogById = trackCatalogById + (track.id to track)
-        }
+        trackCatalogById = trackCatalogById + (track.id to track)
         val controller = mediaController ?: return
         if (controller.mediaItemCount == 0) {
             playTrack(track, listOf(track))
@@ -304,6 +335,22 @@ class MusicPlayerController(
             controller.removeMediaItem(index)
             syncFromPlayer()
         }
+    }
+
+    fun removeTrackByIdFromQueue(trackId: String) {
+        trackCatalogById = trackCatalogById - trackId
+        val controller = mediaController ?: return
+        for (i in controller.mediaItemCount - 1 downTo 0) {
+            if (controller.getMediaItemAt(i).mediaId == trackId) {
+                if (i == controller.currentMediaItemIndex && controller.mediaItemCount == 1) {
+                    controller.stop()
+                    controller.clearMediaItems()
+                } else {
+                    controller.removeMediaItem(i)
+                }
+            }
+        }
+        syncFromPlayer()
     }
 
     fun jumpToQueueIndex(index: Int) {
@@ -334,24 +381,53 @@ class MusicPlayerController(
     }
 
     fun setSleepTimerMinutes(minutes: Int?) {
-        sleepTimerJob?.cancel()
-        if (minutes == null || minutes <= 0) {
+        val safeMinutes = minutes?.takeIf { it > 0 } ?: 0
+        val controller = mediaController
+        if (controller != null) {
+            val args = Bundle().apply {
+                putInt(PlaybackService.EXTRA_SLEEP_TIMER_MINUTES, safeMinutes)
+            }
+            controller.sendCustomCommand(
+                SessionCommand(PlaybackService.COMMAND_SET_SLEEP_TIMER, Bundle.EMPTY),
+                args
+            )
+        }
+        if (safeMinutes <= 0) {
+            stopSleepTimerUiTicker()
             _state.update { it.copy(sleepTimerRemainingMs = null) }
-            return
+        } else {
+            startSleepTimerUiTicker(System.currentTimeMillis() + safeMinutes * 60_000L)
         }
-        var remainingMs = minutes * 60_000L
-        _state.update { it.copy(sleepTimerRemainingMs = remainingMs) }
-        sleepTimerJob = scope.launch {
-            while (remainingMs > 0L && isActive) {
+    }
+
+    private fun syncSleepTimerFromExtras(extras: Bundle) {
+        val endEpochMs = extras.getLong(PlaybackService.EXTRA_SLEEP_END_EPOCH_MS, 0L)
+        if (endEpochMs > System.currentTimeMillis()) {
+            startSleepTimerUiTicker(endEpochMs)
+        } else {
+            stopSleepTimerUiTicker()
+            _state.update { it.copy(sleepTimerRemainingMs = null) }
+        }
+    }
+
+    private fun startSleepTimerUiTicker(endEpochMs: Long) {
+        sleepTimerUiJob?.cancel()
+        sleepTimerUiJob = scope.launch {
+            while (isActive) {
+                val remaining = (endEpochMs - System.currentTimeMillis()).coerceAtLeast(0L)
+                if (remaining <= 0L) {
+                    _state.update { it.copy(sleepTimerRemainingMs = null) }
+                    break
+                }
+                _state.update { it.copy(sleepTimerRemainingMs = remaining) }
                 delay(1_000L)
-                remainingMs = (remainingMs - 1_000L).coerceAtLeast(0L)
-                _state.update { it.copy(sleepTimerRemainingMs = remainingMs) }
-            }
-            if (isActive) {
-                pause()
-                _state.update { it.copy(sleepTimerRemainingMs = null) }
             }
         }
+    }
+
+    private fun stopSleepTimerUiTicker() {
+        sleepTimerUiJob?.cancel()
+        sleepTimerUiJob = null
     }
 
     private fun attachEqualizer(audioSessionId: Int) {
@@ -457,7 +533,8 @@ class MusicPlayerController(
 
     fun release() {
         stopPositionPolling()
-        sleepTimerJob?.cancel()
+        // Only stop the UI ticker; the actual sleep timer stays alive inside PlaybackService.
+        stopSleepTimerUiTicker()
         runCatching { equalizer?.release() }
         equalizer = null
         mediaController?.removeListener(playerListener)

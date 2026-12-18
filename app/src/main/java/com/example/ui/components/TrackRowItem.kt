@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
@@ -41,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AudioSourceType
 import com.example.data.Track
 import com.example.data.formatDuration
 import com.example.ui.theme.LocalTometoPalette
@@ -54,7 +55,8 @@ fun TrackRowItem(
     onToggleFavorite: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRemoveImported: (() -> Unit)? = null
 ) {
     val palette = LocalTometoPalette.current
     var menuExpanded by remember { mutableStateOf(false) }
@@ -185,6 +187,19 @@ fun TrackRowItem(
                             onAddToPlaylist()
                         }
                     )
+                    if (track.sourceType == AudioSourceType.IMPORTED_DOCUMENT && onRemoveImported != null) {
+                        DropdownMenuItem(
+                            text = { Text("Remove from library", color = palette.tomato) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = palette.tomato)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onRemoveImported()
+                            },
+                            modifier = Modifier.testTag("remove_imported_${track.id}")
+                        )
+                    }
                 }
             }
         }

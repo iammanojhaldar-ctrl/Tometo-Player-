@@ -22,6 +22,8 @@ import com.example.data.PlaybackUiState
 import com.example.data.PlaylistWithTracks
 import com.example.data.PreferencesRepository
 import com.example.data.Track
+import com.example.data.formatDuration
+import com.example.data.isAutomaticMusic
 import com.example.sources.listeningOrder
 import com.example.sources.localQueue
 import com.example.sources.voiceMatch
@@ -53,14 +55,15 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val preferences = PreferencesRepository(application)
 
     private val profile = application.getSharedPreferences("tometo_profile", android.content.Context.MODE_PRIVATE)
-    private val _privateMode = MutableStateFlow(profile.getBoolean("private",false))
+    private val _privateMode = MutableStateFlow(profile.getBoolean("private", false))
     val privateMode = _privateMode.asStateFlow()
-    fun setPrivate(value:Boolean) {
+    fun setPrivate(value: Boolean) {
+        youtubeSearchCache.clear()
         musicAI.setPrivate(value)
         _privateMode.value = value
-        profile.edit().putBoolean("private",value).apply()
+        profile.edit().putBoolean("private", value).apply()
     }
-    val popular = repository.popularTracks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000),emptyList())
+    val popular = repository.popularTracks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
@@ -68,18 +71,24 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     val uiRequest = MutableStateFlow<String?>(null)
     val issue = MutableStateFlow("")
     private var activeLookup: Job? = null
+
+    private val youtubeSearchCache = mutableMapOf<String, Pair<List<Track>, String>>()
+    fun getCachedYouTubeSearch(query: String): Pair<List<Track>, String>? =
+        if (privateMode.value) null else youtubeSearchCache[query.trim().lowercase()]
+
+    fun cacheYouTubeSearch(query: String, results: List<Track>, message: String) {
+        val key = query.trim().lowercase()
+        if (!privateMode.value && key.isNotEmpty()) {
+            youtubeSearchCache[key] = results to message
+            if (youtubeSearchCache.size > 24) youtubeSearchCache.remove(youtubeSearchCache.keys.first())
+        }
+    }
+
     private val playerController = MusicPlayerController(
         context = application,
         onPlaybackFailure = { message ->
-            issue.value=if(message.contains("file",true)) "file" else "stream"
-            _statusBanner.value=explanation(issue.value)
-        },
-        onTrackChanged = { track ->
-            // YouTube history belongs to the service, which keeps playing after this UI closes.
-            if (!privateMode.value && !track.id.startsWith("yt_") &&
-                track.sourceType != AudioSourceType.IMPORTED_DOCUMENT) viewModelScope.launch {
-                repository.recordPlay(track.id)
-            }
+            issue.value = if (message.contains("file", true)) "file" else "stream"
+            _statusBanner.value = explanation(issue.value)
         }
     )
 
@@ -141,18 +150,19 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val pendingSearch = MutableStateFlow<String?>(null)
-    fun searchSong(q:String) {
-        if(q.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(q))
-            pendingSearch.value=q.trim().take(180)
+    fun searchSong(q: String) {
+        if (q.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(q))
+            pendingSearch.value = q.trim().take(180)
     }
-    fun diagnostic():String {
-        val app=getApplication<Application>()
-        val p=playbackState.value
-        fun allowed(permission:String)=app.checkSelfPermission(permission)==0
-        val mic=allowed(android.Manifest.permission.RECORD_AUDIO)
-        val media=allowed(if(android.os.Build.VERSION.SDK_INT>=33) android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE)
-        val connected=hasConnection(app)
-        val reason=when {
+
+    fun diagnostic(): String {
+        val app = getApplication<Application>()
+        val p = playbackState.value
+        fun allowed(permission: String) = app.checkSelfPermission(permission) == 0
+        val mic = allowed(android.Manifest.permission.RECORD_AUDIO)
+        val media = allowed(if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        val connected = hasConnection(app)
+        val reason = when {
             !connected -> "offline"
             issue.value.isNotBlank() -> issue.value
             !p.isControllerReady -> "controller"
@@ -160,135 +170,173 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
             !mic -> "mic"
             else -> ""
         }
-        val info="online=$connected, mic=$mic, musicPermission=$media, keyPresent=${musicAI.key.isNotBlank()}, playerReady=${p.isControllerReady}, playing=${p.isPlaying}, buffering=${p.isBuffering}, volume=${(p.volume*100).toInt()}, mute=${p.isMuted}, equalizer=${p.eqPreset}, speed=${p.playbackSpeed}, theme=${selectedPaletteId.value}, private=${privateMode.value}, pet=${profile.getBoolean("pet",true)}, roam=${profile.getBoolean("roam",true)}, scanned=${allTracks.value.count{it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE}}, lastIssue=${issue.value}"
-        return explanation(reason)+"\n"+info
+        val info = "online=$connected, mic=$mic, musicPermission=$media, keyPresent=${musicAI.key.isNotBlank()}, playerReady=${p.isControllerReady}, playing=${p.isPlaying}, buffering=${p.isBuffering}, volume=${(p.volume * 100).toInt()}, mute=${p.isMuted}, equalizer=${p.eqPreset}, speed=${p.playbackSpeed}, theme=${selectedPaletteId.value}, private=${privateMode.value}, pet=${profile.getBoolean("pet", true)}, roam=${profile.getBoolean("roam", true)}, scanned=${allTracks.value.count { it.sourceType == AudioSourceType.DEVICE_MEDIA_STORE }}, lastIssue=${issue.value}"
+        return explanation(reason) + "\n" + info
     }
 
     fun diagnosticsForSettings(): String {
-        val app=getApplication<Application>()
-        val p=playbackState.value
-        val connected=hasConnection(app)
-        val mic=app.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==0
-        val media=app.checkSelfPermission(if(android.os.Build.VERSION.SDK_INT>=33)
-            android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE)==0
+        val app = getApplication<Application>()
+        val p = playbackState.value
+        val connected = hasConnection(app)
+        val mic = app.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == 0
+        val media = app.checkSelfPermission(if (android.os.Build.VERSION.SDK_INT >= 33)
+            android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE) == 0
         return listOf(
-            if(connected) "Internet: connected. Online service playback still needs a live test."
+            if (connected) "Internet: connected. Online service playback still needs a live test."
             else "Internet: offline. Turn on Wi-Fi or mobile data for online music and Gemini.",
-            if(p.isControllerReady) "Player: ready" + if(p.isPlaying) " · Playing" else " · Idle or paused"
+            if (p.isControllerReady) "Player: ready" + if (p.isPlaying) " · Playing" else " · Idle or paused"
             else "Player: connecting. If it stays disconnected, reopen the app.",
-            if(musicAI.key.isBlank()) "Gemini: add your AI Studio key in Settings."
+            if (musicAI.key.isBlank()) "Gemini: add your AI Studio key in Settings."
             else "Gemini: key configured. Send a chat request or start Voice to test the service.",
-            if(mic) "Microphone: granted. Try Voice and Identify Music near a playing song."
+            if (mic) "Microphone: granted. Try Voice and Identify Music near a playing song."
             else "Microphone: permission needed for Voice and Identify Music.",
-            if(media) "Phone music: permission granted. Use Scan music to refresh."
+            if (media) "Phone music: permission granted. Use Scan music to refresh."
             else "Phone music: open Library → Phone → Scan music to grant permission.",
-            if(musicAI.historyError) "Chat storage: read or write failed." else "Chat storage: on this device.",
-            if(issue.value.isNotBlank()) "Last player issue: "+explanation(issue.value) else "No recent player error recorded."
+            if (musicAI.historyError) "Chat storage: read or write failed." else "Chat storage: on this device.",
+            if (issue.value.isNotBlank()) "Last player issue: " + explanation(issue.value) else "No recent player error recorded."
         ).joinToString("\n\n")
     }
 
-    suspend fun playRequest(query:String):String {
-        val q=query.trim().take(180)
-        if(q.isBlank() || com.example.sources.MusicLinks.looksLikeLink(q)) return explanation("empty")
-        val current=currentCoroutineContext().job
-        if(activeLookup!==current) activeLookup?.cancel()
-        activeLookup=current
-        fun failed(code:String):String {issue.value=code;return explanation(code)}
+    suspend fun playRequest(query: String): String {
+        val q = query.trim().take(180)
+        if (q.isBlank() || com.example.sources.MusicLinks.looksLikeLink(q)) return explanation("empty")
+        val current = currentCoroutineContext().job
+        if (activeLookup !== current) activeLookup?.cancel()
+        activeLookup = current
+        fun failed(code: String): String { issue.value = code; return explanation(code) }
         try {
-            val online=hasConnection(getApplication<Application>())
-            val library=allTracks.value
-            val known=catalogMatch(library,q,online)
-            if(known==null && !online) return failed("offline")
-            val track=known ?: withContext(Dispatchers.IO){resolveSong(youtubeProvider,q)}
-            if(withTimeoutOrNull(3500){playbackState.first{it.isControllerReady}}==null) return failed("controller")
+            val online = hasConnection(getApplication<Application>())
+            val library = allTracks.value
+            val known = catalogMatch(library, q, online)
+            if (known == null && !online) return failed("offline")
+            val track = known ?: withContext(Dispatchers.IO) { resolveSong(youtubeProvider, q) }
+            if (withTimeoutOrNull(3500) { playbackState.first { it.isControllerReady } } == null) return failed("controller")
             currentCoroutineContext().ensureActive()
-            wasPlayingBeforeVoice=false
-            issue.value=""
-            val queue=if(known==null) listOf(track) else library.filter{it.sourceType==track.sourceType}
-            playerController.playTrack(track,queue)
-            val started=withTimeoutOrNull(12000){
-                kotlinx.coroutines.flow.combine(playbackState,issue){state,error ->
+            wasPlayingBeforeVoice = false
+            issue.value = ""
+            val related = library.filter { it.sourceType == track.sourceType && it.id != track.id }
+            val queue = (listOf(track) + related).distinctBy { it.id }
+            playerController.playTrack(track, queue)
+            val started = withTimeoutOrNull(12000) {
+                kotlinx.coroutines.flow.combine(playbackState, issue) { state, error ->
                     when {
                         error.isNotBlank() -> false
-                        state.currentTrack?.id==track.id && state.isPlaying -> true
+                        state.currentTrack?.id == track.id && state.isPlaying -> true
                         else -> null
                     }
-                }.first {it!=null}
+                }.first { it != null }
             }
-            return when(started) {
+            return when (started) {
                 true -> "▶ ${track.title} · ${track.artist}"
                 false -> explanation(issue.value)
                 null -> "অডিও শুরু হয়েছে কি না নিশ্চিত করতে পারিনি। নেটওয়ার্ক ও প্লেয়ার পরীক্ষা করো।"
             }
-        } catch(e:SourceIssue){return failed(e.stage)}
-        catch(e:CancellationException){throw e}
-        catch(_:Exception){return failed("stream")}
-        finally {if(activeLookup===current) activeLookup=null}
+        } catch (e: SourceIssue) { return failed(e.stage) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { return failed("stream") }
+        finally { if (activeLookup === current) activeLookup = null }
     }
 
-    fun typedAction(action:String):String {
-        val cmd=action.trim().substringBefore(' ').lowercase()
-        val value=action.substringAfter(' ',"").trim().take(80)
-        val state=playbackState.value
-        val song=state.currentTrack
-        val missing="আগে একটি গান বেছে নাও।"
-        val invalid="মানটি ঠিক নেই। আরেকবার বলো।"
-        when(cmd) {
-            "help","diagnose" -> return diagnostic()
-            "queue" -> if(state.queue.isEmpty()) return missing else uiRequest.value=cmd
-            "home","files","library","tools","settings","key_settings","scan","import","backup","restore","phone_settings","reset_pet","pet_on","pet_off","roam_on","roam_off" -> uiRequest.value=cmd
-            "pause","resume","next","previous","shuffle_on","shuffle_off" -> {
-                if(cmd=="pause") activeLookup?.cancel()
-                controlError(cmd,state)?.let { return it }
+    fun typedAction(action: String): String {
+        val cmd = action.trim().substringBefore(' ').lowercase()
+        val value = action.substringAfter(' ', "").trim().take(80)
+        val state = playbackState.value
+        val song = state.currentTrack
+        val missing = "আগে একটি গান বেছে নাও।"
+        val invalid = "মানটি ঠিক নেই। আরেকবার বলো।"
+        when (cmd) {
+            "help", "diagnose" -> return diagnostic()
+            "queue" -> if (state.queue.isEmpty()) return missing else uiRequest.value = cmd
+            "home", "files", "library", "tools", "settings", "key_settings", "scan", "import", "backup", "restore", "phone_settings", "reset_pet", "pet_on", "pet_off", "roam_on", "roam_off" -> uiRequest.value = cmd
+            "pause", "resume", "next", "previous", "shuffle_on", "shuffle_off" -> {
+                if (cmd == "pause") activeLookup?.cancel()
+                controlError(cmd, state)?.let { return it }
                 voiceBridge.controlPlayback(cmd)
             }
-            "night_cyan_dark","mint_forest_light","system_auto" -> selectPalette(cmd)
-            "private_on","private_off" -> setPrivate(cmd=="private_on")
-            "mute","unmute" -> if(state.isMuted!=(cmd=="mute")) toggleMute()
+            "night_cyan_dark", "mint_forest_light", "system_auto" -> selectPalette(cmd)
+            "private_on", "private_off" -> return "Change Private listening yourself in Settings."
+            "mute", "unmute" -> if (state.isMuted != (cmd == "mute")) toggleMute()
             "repeat" -> cycleRepeatMode()
-            "volume_up","volume_down" -> setVolume((state.volume + if(cmd=="volume_up") .1f else -.1f).coerceIn(0f,1f))
-            "volume" -> setVolume((value.toIntOrNull()?.takeIf{it in 0..100} ?: return invalid)/100f)
+            "volume_up", "volume_down" -> setVolume((state.volume + if (cmd == "volume_up") .1f else -.1f).coerceIn(0f, 1f))
+            "volume" -> setVolume((value.toIntOrNull()?.takeIf { it in 0..100 } ?: return invalid) / 100f)
             "seek" -> {
-                if(song==null) return missing
-                val ms=(value.toLongOrNull()?.takeIf{it in 0..86400} ?: return invalid)*1000
-                if(state.durationMs>0 && ms>state.durationMs) return invalid
+                if (song == null) return missing
+                val ms = (value.toLongOrNull()?.takeIf { it in 0..86400 } ?: return invalid) * 1000
+                if (state.durationMs > 0 && ms > state.durationMs) return invalid
                 seekTo(ms)
             }
-            "sleep" -> setSleepTimer((value.toIntOrNull()?.takeIf{it in 0..1440} ?: return invalid).takeIf{it>0})
-            "speed" -> setPlaybackSpeed(value.toFloatOrNull()?.takeIf{it in .5f..2f} ?: return invalid)
-            "eq" -> if(!state.eqSupported) return "এই ডিভাইসে Equalizer পাওয়া যাচ্ছে না।" else selectEqPreset(EqPreset.entries.firstOrNull{it.name.equals(value,true)} ?: return invalid)
-            "like","unlike" -> {if(song==null)return missing;if(song.isFavorite!=(cmd=="like"))toggleFavorite(song)}
-            "queue_next" -> addToQueueNext(voiceMatch(allTracks.value,value) ?: return explanation("empty"))
-            "playlist" -> if(value.isNotEmpty()) createPlaylist(value) else return invalid
-            "add_playlist" -> addTrackToPlaylist(playlists.value.firstOrNull{it.name.equals(value,true)}?.id ?: return invalid,song ?: return missing)
+            "sleep" -> setSleepTimer((value.toIntOrNull()?.takeIf { it in 0..1440 } ?: return invalid).takeIf { it > 0 })
+            "speed" -> setPlaybackSpeed(value.toFloatOrNull()?.takeIf { it in .5f..2f } ?: return invalid)
+            "eq" -> if (!state.eqSupported) return "এই ডিভাইসে Equalizer পাওয়া যাচ্ছে না।" else selectEqPreset(EqPreset.entries.firstOrNull { it.name.equals(value, true) } ?: return invalid)
+            "like", "unlike" -> { if (song == null) return missing; if (song.isFavorite != (cmd == "like")) toggleFavorite(song) }
+            "queue_next" -> addToQueueNext(voiceMatch(allTracks.value, value) ?: return explanation("empty"))
+            "playlist" -> if (value.isNotEmpty()) createPlaylist(value) else return invalid
+            "add_playlist" -> addTrackToPlaylist(playlists.value.firstOrNull { it.name.equals(value, true) }?.id ?: return invalid, song ?: return missing)
             else -> return "এই নির্দেশটি বুঝিনি। কী করতে চাও বলো।"
         }
-        return "✓ "+action.replace('_',' ')
+        return "✓ " + action.replace('_', ' ')
     }
 
     private val voiceBridge = object : VoiceDjActionBridge {
         override fun getLibrarySummary(): JsonObject {
             val state = playbackState.value
+            val current = state.currentTrack
+            val isPrivate = privateMode.value
+            val playbackStatus = when {
+                current == null -> "idle"
+                state.isPlaying -> "playing"
+                wasPlayingBeforeVoice -> "paused_for_voice"
+                else -> "paused"
+            }
             return buildJsonObject {
                 put("isPlaying", state.isPlaying)
-                put("diagnostics",diagnostic())
-                put("currentTrack", "Private or idle")
-                put("availableTracks", buildJsonArray { })
+                put("wasPlayingBeforeVoice", wasPlayingBeforeVoice)
+                put("playbackStatus", playbackStatus)
+                put("privateMode", isPrivate)
+                put("diagnostics", diagnostic())
+                if (isPrivate) {
+                    put("currentTrack", "Private mode is on")
+                } else if (current == null) {
+                    put("currentTrack", "None (idle)")
+                } else if (!current.isAutomaticMusic()) {
+                    put("currentTrack", "Manually imported audio")
+                } else {
+                    put("currentTrack", "${current.title} by ${current.artist}")
+                    put("currentTitle", current.title)
+                    put("currentArtist", current.artist)
+                    put("currentAlbum", current.album)
+                    put("currentSource", current.sourceType.name)
+                    put("position", formatDuration(state.positionMs))
+                    put("duration", formatDuration(state.durationMs))
+                }
+                put("queueSize", state.queue.size)
+                put("availableTracks", buildJsonArray {
+                    if (!isPrivate) {
+                        allTracks.value.filter { it.isAutomaticMusic() }.take(25).forEach { t ->
+                            add(buildJsonObject {
+                                put("title", t.title)
+                                put("artist", t.artist)
+                                put("source", t.sourceType.name)
+                            })
+                        }
+                    }
+                })
             }
         }
 
-        override suspend fun playTrackByQuery(query:String):JsonObject {
-            val message=playRequest(query)
+        override suspend fun playTrackByQuery(query: String): JsonObject {
+            val message = playRequest(query)
             return buildJsonObject {
-                put("status",if(message.startsWith("▶")) "playing" else "not_confirmed")
-                put("detail",if(message.startsWith("▶")) "Playback started" else message)
+                put("status", if (message.startsWith("▶")) "playing" else "not_confirmed")
+                put("detail", if (message.startsWith("▶")) "Playback started" else message)
             }
         }
-        override fun assist(command:String):JsonObject = buildJsonObject { put("result",typedAction(command)) }
+
+        override fun assist(command: String): JsonObject = buildJsonObject { put("result", typedAction(command)) }
 
         override fun controlPlayback(action: String): JsonObject {
-            controlError(action,playbackState.value)?.let { error ->
-                return buildJsonObject {put("status","not_executed");put("detail",error)}
+            controlError(action, playbackState.value)?.let { error ->
+                return buildJsonObject { put("status", "not_executed"); put("detail", error) }
             }
             if (!action.startsWith("shuffle_")) wasPlayingBeforeVoice = false
             viewModelScope.launch {
@@ -326,7 +374,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    val musicAI = com.example.ui.components.MusicAI(application,viewModelScope,privateMode.value)
+    val musicAI = com.example.ui.components.MusicAI(application, viewModelScope, privateMode.value)
     private val voiceDjManager = VoiceDjManager(viewModelScope, voiceBridge)
     val voiceSessionState: StateFlow<VoiceSessionState> = voiceDjManager.sessionState
     val voiceEventLogs: StateFlow<List<VoiceEventLog>> = voiceDjManager.eventLogs
@@ -338,15 +386,15 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             voiceSessionState.collect { state ->
                 if (state is VoiceSessionState.Error && wasPlayingBeforeVoice) {
-                    wasPlayingBeforeVoice=false
+                    wasPlayingBeforeVoice = false
                     playerController.resume()
                 }
             }
         }
         viewModelScope.launch {
-            if (!profile.getBoolean("legacy_removed_v2",false)) {
+            if (!profile.getBoolean("legacy_removed_v2", false)) {
                 repository.removeLegacyCatalog(database)
-                profile.edit().remove("language").putBoolean("legacy_removed_v2",true).apply()
+                profile.edit().remove("language").putBoolean("legacy_removed_v2", true).apply()
             }
         }
         viewModelScope.launch {
@@ -373,12 +421,22 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
 
     fun playTrack(track: Track, customQueue: List<Track> = filteredTracks.value.ifEmpty { allTracks.value }) {
         activeLookup?.cancel()
-        issue.value=""
+        issue.value = ""
         if (!playbackState.value.isControllerReady) {
             _statusBanner.value = "Player is starting. Please try again."
             return
         }
         playerController.playTrack(track, customQueue)
+    }
+
+    fun resumeTrack(track: Track, customQueue: List<Track> = filteredTracks.value.ifEmpty { allTracks.value }) {
+        activeLookup?.cancel()
+        issue.value = ""
+        if (!playbackState.value.isControllerReady) {
+            _statusBanner.value = "Player is starting. Please try again."
+            return
+        }
+        playerController.playTrack(track, customQueue, startPositionMs = track.lastPositionMs)
     }
 
     fun pauseForHandoff() {
@@ -391,7 +449,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         val pool = if (current?.sourceType == AudioSourceType.ONLINE) {
             allTracks.value.filter { it.sourceType == AudioSourceType.ONLINE }
         } else {
-            localQueue(allTracks.value).filterNot { it.sourceType == AudioSourceType.IMPORTED_DOCUMENT }
+            localQueue(allTracks.value).filter { it.isAutomaticMusic() }
         }
         val ranked = listeningOrder(pool, if (privateMode.value) emptyList() else recentTracks.value, current?.id)
         val chosen = ranked.firstOrNull() ?: return
@@ -419,8 +477,8 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     fun toggleMute() = playerController.toggleMute()
 
     fun addToQueueNext(track: Track) {
-        if(!playbackState.value.isControllerReady) {
-            _statusBanner.value=explanation("controller")
+        if (!playbackState.value.isControllerReady) {
+            _statusBanner.value = explanation("controller")
             return
         }
         playerController.addToQueueNext(track)
@@ -490,6 +548,15 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    fun removeImportedTrack(track: Track) {
+        if (track.sourceType != AudioSourceType.IMPORTED_DOCUMENT) return
+        viewModelScope.launch {
+            playerController.removeTrackByIdFromQueue(track.id)
+            repository.removeImportedTrack(track)
+            _statusBanner.value = "Removed \"${track.title}\" from library"
+        }
+    }
+
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
     }
@@ -548,7 +615,8 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
                 updateSearchQuery("")
                 selectFilter(LibraryFilter.IMPORTED)
             }
-            _statusBanner.value = "Imported $count audio file(s)"
+            _statusBanner.value = if (count == 0) "No readable audio files imported. Check file access."
+                else "Imported $count of ${uris.size} audio file(s)"
         }
     }
 
@@ -569,20 +637,20 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun transferLibrary(uri:Uri, restoring:Boolean) {
-        val tracks=allTracks.value
-        val lists=playlists.value
-        val hidden=privateMode.value
-        val resolver=getApplication<Application>().contentResolver
+    fun transferLibrary(uri: Uri, restoring: Boolean) {
+        val tracks = allTracks.value
+        val lists = playlists.value
+        val hidden = privateMode.value
+        val resolver = getApplication<Application>().contentResolver
         viewModelScope.launch {
             try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    if (restoring) com.example.data.ListeningBackup.load(database,resolver,uri,tracks,hidden)
-                    else com.example.data.ListeningBackup.save(database,resolver,uri,tracks,lists,hidden)
+                    if (restoring) com.example.data.ListeningBackup.load(database, resolver, uri, tracks, hidden)
+                    else com.example.data.ListeningBackup.save(database, resolver, uri, tracks, lists, hidden)
                 }
-                _statusBanner.value=if(restoring) "Available library items restored" else "Library exported"
-            } catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled}
-            catch(_:Exception) {_statusBanner.value="Could not transfer the library. Check the file and access."}
+                _statusBanner.value = if (restoring) "Available library items restored" else "Library exported"
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { _statusBanner.value = "Could not transfer the library. Check the file and access." }
         }
     }
 

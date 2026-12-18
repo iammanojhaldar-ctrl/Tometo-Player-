@@ -6,6 +6,16 @@ For the Android preview, read [the adapter guide](online-sources/README.md). The
 
 Tap Tometo or the tomato to open keyboard chat. Greetings and song search can run without Gemini. Try “Gaan khojo” and then enter the title. Send “Play” followed by a song title to request playback. Ask for help to check connectivity, playback and permissions. Send uses local commands first, then Gemini for music requests. Use Search for a manual lookup. Voice uses the same key. Playback requests with no local or saved match may send the query to YouTube and try up to three candidates in the preview. Only confirmed playback counts as success. Diagnostic context and recent chat can be sent to Gemini for assistance. For Identify, the microphone captures up to eight seconds after permission. Tometo sends a derived signature to Shazam. The unofficial interface may be unavailable. This is a preview, and a match or a playable recording is not guaranteed. The adapted Metrolist generator and regression test are GPL-3.0, with upstream attribution and license in app/src/main/assets/third_party/Metrolist.txt. Check license compatibility and provide corresponding source when distributing.
 
+## 2.2 preview changes
+
+- Queue controls and resume positions; playback history for YouTube, scanned music and imported files is recorded by the service only after playback starts. Room migrates the existing database rather than resetting it.
+- Sleep timer lives in the playback service; it continues while the screen is closed and the service remains active.
+- Search keeps up to 24 recent queries in memory, never caches private queries, and retains the 10-result limit. Imported music participates in discovery; recordings and files without reliable music tags remain available under Library → Imported.
+- Imports require readable audio metadata and persistent access; stable URI digests avoid ID collisions, while existing imports retain their IDs. Removing an import removes its queue, history, favorite and playlist references, not the original file.
+- Media session rejects untrusted external controllers, restricts queue edits to the app and validates sleep timer commands. Private listening changes require direct user action. Preview debuggability is disabled; it still uses the existing preview signing key and is not a production release.
+- AI voice summary includes current music, playback state and song metadata, but omits recording metadata. With private listening on, automatic song metadata is withheld. No new service or Supabase database is required.
+- A real-phone test of YouTube connectivity, Gemini Live, recognition and Android document-provider access is still required.
+
 ## Layout and controls in 2.1
 
 - Library → History lists each available song once, most recent first. It is independent of the 20-item recent mix. YouTube listens are recorded by the playback service once audio starts, including while the app screen is closed. Private listening hides the list and skips new plays. Replaying YouTube needs an internet connection. Only metadata and the stable track ID are saved.
@@ -50,7 +60,7 @@ Team NewPipe distributes NewPipeExtractor under GPL-3.0-or-later. Its license is
 
 Favorites and recent listening influence artist, album and genre matching. The Kotlin implementation adapts the angular distance calculation from [Spotify Annoy](https://github.com/spotify/annoy/blob/379f744667aba6b40ba3db8a07678df173a88f74/src/annoylib.h) under Apache 2.0. A copy of the license and changes is in app/src/main/assets/third_party/annoy.txt. This is a small exact ranking pass. It does not run the Annoy tree index or Spotify's production recommender.
 
-External destinations receive the chosen name or URL on tap. Online playback uses YouTube. Tometo voice connects directly to the Gemini Live API using the user’s own Google AI Studio key. Device, imported and YouTube listings are excluded from its automatic summary. No Spotify credentials or third-party APKs are bundled. Account-based streaming is subject to the provider's subscription and availability.
+External destinations receive the chosen name or URL on tap. Online playback uses YouTube. Tometo voice connects directly to the Gemini Live API using the user’s own Google AI Studio key. The voice summary may include current music and up to 25 music tracks unless private listening is active. No Spotify credentials or third-party APKs are bundled. Account-based streaming is subject to the provider's subscription and availability.
 
 ## Building a separate test APK
 

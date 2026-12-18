@@ -42,7 +42,8 @@ data class Track(
     @DrawableRes val fallbackCoverRes: Int? = null,
     val sourceType: AudioSourceType = AudioSourceType.DEVICE_MEDIA_STORE,
     val isFavorite: Boolean = false,
-    val waveform: List<Int> = emptyList()
+    val waveform: List<Int> = emptyList(),
+    val lastPositionMs: Long = 0L
 )
 
 data class PlaylistWithTracks(

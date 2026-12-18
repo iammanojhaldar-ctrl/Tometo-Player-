@@ -28,3 +28,15 @@ object DeviceSongPolicy {
         return duration >= 30_000 || tagged || musicFolder
     }
 }
+
+
+/** Imported recordings remain accessible from Library but never enter automatic mixes. */
+fun Track.isAutomaticMusic(): Boolean = when (sourceType) {
+    AudioSourceType.BUNDLED -> false
+    AudioSourceType.IMPORTED_DOCUMENT -> {
+        val path = runCatching { java.net.URI(uriString).path.orEmpty().replace(':', '/') }.getOrDefault("")
+        artist.lowercase(Locale.ROOT) !in setOf("", "local file", "unknown artist", "<unknown>") &&
+            DeviceSongPolicy.include(path.substringBeforeLast('/', ""), path.substringAfterLast('/'), title, artist, durationMs)
+    }
+    else -> true
+}

@@ -2,6 +2,8 @@ package com.example.sources
 
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -58,7 +60,7 @@ class AudioPlaybackTest {
     @Test fun typingTriggersUnmodifiedYouTubeSearchWithoutPlaying() {
         val chosen=AtomicReference<Track>()
         screen.setContent {
-            YouTubePanel("mon mane na",null,source,tracks=emptyList(),favorite={},queue={},playlist={},onPlay=chosen::set)
+            YouTubePanel("mon mane na",null,source,tracks=emptyList(),favorite={},queue={},playlist={},onPlay={track,_->chosen.set(track)})
         }
         screen.mainClock.advanceTimeBy(1000)
         screen.waitUntil(5000) { searched.get()!=null }
@@ -68,7 +70,7 @@ class AudioPlaybackTest {
 
     @Test fun tappingAResultStartsOnlyTheChosenTrack() {
         val chosen = AtomicReference<Track>()
-        screen.setContent { YouTubePanel("বাংলা গান", null, source, tracks=emptyList(), favorite={}, queue={}, playlist={}, onPlay=chosen::set) }
+        screen.setContent { YouTubePanel("বাংলা গান", null, source, tracks=emptyList(), favorite={}, queue={}, playlist={}, onPlay={track,_->chosen.set(track)}) }
         assertNull(chosen.get())
         screen.onNodeWithTag("yt_search").performClick()
         screen.waitUntil(5000) {
@@ -84,7 +86,7 @@ class AudioPlaybackTest {
 
     @Test fun aFailedLookupLeavesPlaybackAlone() {
         val chosen = AtomicReference<Track>()
-        screen.setContent { YouTubePanel("link", "unavailable", source, tracks=emptyList(), favorite={}, queue={}, playlist={}, onPlay=chosen::set) }
+        screen.setContent { YouTubePanel("link", "unavailable", source, tracks=emptyList(), favorite={}, queue={}, playlist={}, onPlay={track,_->chosen.set(track)}) }
         screen.onNodeWithTag("yt_play").performClick()
         screen.waitUntil(5000) {
             screen.onAllNodes(androidx.compose.ui.test.hasText("চালানো যাচ্ছে না", substring = true))
@@ -92,5 +94,50 @@ class AudioPlaybackTest {
         }
         screen.onNodeWithTag("yt_status").assertTextContains("চালানো যাচ্ছে না", substring = true)
         assertNull(chosen.get())
+    }
+
+    @Test fun auditQueueIncludesMultipleResults() {
+        val second=YouTubeAudio.track("xyzD5678_-9","Second","Artist",90000)
+        val found=listOf(track,second)
+        val mock=object:YouTubeProvider {
+            override fun search(query:String)=found
+            override fun resolve(id:String)=AudioResult(found.first { it.id=="yt_"+id },
+                "https://rr1.googlevideo.com/videoplayback?itag=140")
+            override fun invalidate(id:String) {}
+        }
+        val picked=AtomicReference<List<Track>>()
+        screen.setContent { YouTubePanel("query",null,mock,tracks=emptyList(),favorite={},queue={},playlist={},
+            onPlay={_,songs->picked.set(songs)}) }
+        screen.mainClock.advanceTimeBy(1000)
+        screen.waitUntil(10000) {
+            screen.onAllNodes(androidx.compose.ui.test.hasTestTag("yt_result_xyzD5678_-9")).fetchSemanticsNodes().isNotEmpty()
+        }
+        screen.onNodeWithTag("yt_result_xyzD5678_-9").performClick()
+        screen.waitUntil(10000){picked.get()!=null}
+        assertEquals(listOf(second,track),picked.get())
+    }
+
+    @Test fun auditCachedSearchSurvivesLeavingThePanel() {
+        var visible by androidx.compose.runtime.mutableStateOf(true)
+        val requests=java.util.concurrent.atomic.AtomicInteger()
+        val mock=object:YouTubeProvider {
+            override fun search(query:String)=listOf(track).also {requests.incrementAndGet()}
+            override fun resolve(id:String)=source.resolve(id)
+            override fun invalidate(id:String) {}
+        }
+        var cache:Pair<List<Track>,String>?=null
+        screen.setContent { if(visible) YouTubePanel("cached title",null,mock,tracks=emptyList(),favorite={},queue={},playlist={},
+            getCachedSearch={cache},onCacheSearch={_,songs,msg->cache=songs to msg},onPlay={_,_->}) }
+        fun loaded(){
+            screen.mainClock.advanceTimeBy(1000)
+            screen.waitUntil(10000) {screen.onAllNodes(androidx.compose.ui.test.hasTestTag("yt_result_$video")).fetchSemanticsNodes().isNotEmpty()}
+        }
+        loaded()
+        assertEquals(1,requests.get())
+        screen.runOnIdle {visible=false}
+        screen.waitForIdle()
+        screen.runOnIdle {visible=true}
+        loaded()
+        assertEquals(1,requests.get())
     }
 }
