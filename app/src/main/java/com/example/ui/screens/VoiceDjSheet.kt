@@ -48,6 +48,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +75,7 @@ import com.example.ui.theme.LocalTometoPalette
 fun VoiceDjSheet(
     sessionState: VoiceSessionState,
     eventLogs: List<VoiceEventLog>,
+    keyboard:()->Unit,
     hasKey: Boolean,
     configureKey: () -> Unit,
     onStartVoiceSession: () -> Unit,
@@ -115,6 +118,7 @@ fun VoiceDjSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -142,12 +146,13 @@ fun VoiceDjSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close Voice DJ",
+                        contentDescription = "Close Tometo",
                         tint = palette.textMuted
                     )
                 }
             }
 
+            androidx.compose.material3.TextButton(onClick=keyboard,modifier=Modifier.testTag("type_to_tometo")) { Text("Keyboard  ·  Type or identify a song") }
             if (!hasKey) {
                 Text("Add your Google AI Studio API key to talk to Tometo.",color=palette.text15)
                 Button(onClick=configureKey, modifier=Modifier.fillMaxWidth()) { Text("Add Gemini API key") }
@@ -184,7 +189,7 @@ fun VoiceDjSheet(
                 }
                 is VoiceSessionState.Connecting -> {
                     Text(
-                        text = "Connecting to Gemini Live...",
+                        text = "Connecting to Tometo...",
                         style = MaterialTheme.typography.titleSmall,
                         color = palette.accent5
                     )

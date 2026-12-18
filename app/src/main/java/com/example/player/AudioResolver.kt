@@ -19,8 +19,15 @@ internal class AudioResolver(private val provider: YouTubeProvider?) : Resolving
         if (dataSpec.uri.scheme != "tometo-yt") return dataSpec
         val id = YouTubeAudio.idForMedia(dataSpec.uri.toString()) ?: throw IOException("Invalid media ID")
         val audio = provider?.resolve(id) ?: throw IOException("Provider unavailable")
-        if (!YouTubeAudio.isAudioUrl(audio.stream) || audio.track.id != "yt_$id") {
+        if (!provider.permitsStream(audio.stream) || audio.track.id != "yt_$id") {
             throw IOException("Unexpected audio source")
+        }
+        if (!provider.useProgressivePost) {
+            val target = java.net.URI(audio.stream)
+            if (target.scheme != "https" || target.host == null || target.rawUserInfo != null ||
+                target.port !in listOf(-1,443)) throw IOException("Unsafe source URL")
+            return dataSpec.buildUpon().setUri(Uri.parse(audio.stream))
+                .setHttpMethod(DataSpec.HTTP_METHOD_GET).setHttpBody(null).build()
         }
         // Progressive delivery uses a short POST body and normal byte ranges for seeking.
         // Protocol reference: TeamNewPipe/NewPipe, player/datasource/YoutubeHttpDataSource.java

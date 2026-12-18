@@ -1,8 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_tometo_foreground_1797491588049"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+<group android:translateX="0" android:translateY="0">
+    <path android:fillColor="#E34234" android:pathData="M54,35 C31,25 18,44 24,64 C30,85 49,83 54,81 C77,87 91,66 84,47 Q77,28 54,35Z"/>
+    <path android:fillColor="#AF231B" android:pathData="M25,60 C36,81 72,81 85,55 C85,74 70,86 54,81 C37,85 26,73 25,60Z"/>
+    <path android:fillColor="#FF9373" android:pathData="M30,52 Q31,38 46,39 Q33,48 30,52Z"/>
+    <path android:fillColor="#3DF2E0" android:pathData="M53,37 Q48,29 37,29 L44,35 L33,40 L49,39 L45,46 L55,41 L66,45 L62,38 L76,39 Q68,32 57,34 Q58,27 64,24 Q54,19 53,37Z"/>
+    <path android:fillColor="#F5F7F8" android:pathData="M44,58 L44,49 L49,49 L49,61 C49,69 38,68 38,63 Q38,58 44,58 M60,58 L60,49 L65,49 L65,61 C65,69 54,68 54,63 Q54,58 60,58 M44,49 L65,45 L65,51 L44,55Z"/>
+    <path android:fillColor="#0066FF" android:pathData="M54,78 C35,66 50,63 54,69 C58,63 73,66 54,78Z"/>
+</group>
+</vector>

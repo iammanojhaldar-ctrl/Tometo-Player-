@@ -88,7 +88,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Tometo Player Hero Stage + Glass Deck + Up Next grid.
+ * Tometo Music Hero Stage + Glass Deck + Up Next grid.
  * Faithfully ports `<section class="stage">` and `<section class="upcoming">` from Tometo_Player.html.
  */
 @Composable
@@ -631,7 +631,7 @@ private fun TometoGlassDeck(
             HorizontalDivider(color = palette.outlineSubtle)
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Aux bar: Mute + Volume slider, AI Search pill, Focus expand/collapse
+            // Aux bar: Mute + Volume slider, Tometo pill, Focus expand/collapse
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

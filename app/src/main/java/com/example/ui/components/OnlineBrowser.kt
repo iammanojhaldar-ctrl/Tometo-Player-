@@ -64,6 +64,7 @@ internal fun OnlineBrowser(
     onQueue: (Track) -> Unit,
     onPlaylist: (Track) -> Unit,
     onLocal: () -> Unit,
+    startSearch: Boolean = false,
     onLeavePlayer: () -> Unit
 ) {
     val palette = LocalTometoPalette.current
@@ -128,9 +129,10 @@ internal fun OnlineBrowser(
                     .border(1.dp, palette.glassStroke, shape).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (showPlayer && provider == null) Text(com.example.sources.SOURCE_DOWN,color=palette.text15)
                 if (showPlayer && provider != null) {
                     key(query) {
-                        YouTubePanel(query, video, provider, onPlay = { onPlay(it, listOf(it)) })
+                        YouTubePanel(query, video, provider, startSearch=startSearch, onPlay = { onPlay(it, listOf(it)) })
                     }
                     HorizontalDivider(color = palette.glassStroke)
                 }
@@ -259,6 +261,7 @@ internal fun YouTubePanel(
     query: String,
     video: String?,
     provider: YouTubeProvider,
+    startSearch:Boolean=false,
     onPlay: (Track) -> Unit
 ) {
     val palette = LocalTometoPalette.current
@@ -273,7 +276,7 @@ internal fun YouTubePanel(
         if (busy) return
         keyboard?.hide()
         busy = true
-        message = if (id == null) "Searching YouTube…" else "Opening audio…"
+        message = if (id == null) "Searching ${provider.label}…" else "Opening audio…"
         scope.launch {
             try {
                 if (id == null) {
@@ -287,8 +290,8 @@ internal fun YouTubePanel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                message = if (id == null) "Search unavailable. Try a video link or YouTube Music."
-                    else "Audio unavailable for this video. Retry or open YouTube Music below."
+                message = if (id == null) com.example.sources.SOURCE_DOWN.replace("YouTube",provider.label)
+                    else "এই গানটি এখন চালানো যাচ্ছে না। অন্য গান বা My Files চেষ্টা করো।"
             } finally {
                 busy = false
             }
@@ -296,9 +299,10 @@ internal fun YouTubePanel(
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LaunchedEffect(startSearch) { if(startSearch && video==null && results.isEmpty() && message.isEmpty()) request(null) }
         Text("Play in Tometo", color = palette.text15, fontWeight = FontWeight.Bold)
         SourceButton(
-            if (video == null) "Search YouTube" else "Play YouTube audio",
+            if (video == null) "Search ${provider.label}" else "Play ${provider.label} audio",
             !busy, Modifier.fillMaxWidth(), if (video == null) "yt_search" else "yt_play"
         ) { request(video) }
         if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = palette.accent5)

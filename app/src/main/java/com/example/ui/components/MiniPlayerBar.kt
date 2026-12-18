@@ -55,13 +55,13 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
                 AppDestination.FILES -> "My Files"
                 AppDestination.LIBRARY -> "Library"
                 AppDestination.PLAYER -> "Now playing"
-                else -> "Tometo Player"
+                else -> "Tometo Music"
             }, style=MaterialTheme.typography.headlineSmall, fontSize=if(narrow) 17.sp else 20.sp,
                 fontWeight=FontWeight.Bold, color=p.text15, maxLines=1,overflow=TextOverflow.Ellipsis)
         }
         Row(Modifier.liquid(p,28.dp)) {
             if (!narrow || !petAtStart && !expanded && LocalConfiguration.current.screenWidthDp >= 350) IconButton(onClick=onVoice,modifier=Modifier.testTag("voice_dj")) {
-                Icon(Icons.Rounded.GraphicEq,"Voice DJ", tint=p.accent5)
+                Icon(Icons.Rounded.GraphicEq,"Tometo", tint=p.accent5)
             }
             IconButton(onClick=onTheme,modifier=Modifier.testTag("top_bar_theme_toggle")) {
                 Icon(if(p.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,

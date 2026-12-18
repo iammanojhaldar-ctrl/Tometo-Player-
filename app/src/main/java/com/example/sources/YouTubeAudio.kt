@@ -35,8 +35,13 @@ internal object YouTubeAudio {
 
 internal class AudioResult(val track: Track, val stream: String, val agent: String? = null)
 
+internal const val SOURCE_DOWN = "YouTube এখন চলছে না। পরে আবার চেষ্টা করো অথবা My Files থেকে ফোনের গান শোনো।"
+
 /** Called from an IO worker or Media3 loader, never the UI thread. */
 internal interface YouTubeProvider {
+    val label: String get() = "YouTube"
+    val useProgressivePost: Boolean get() = true
+    fun permitsStream(url:String):Boolean = YouTubeAudio.isAudioUrl(url)
     fun search(query: String): List<Track>
     @Throws(IOException::class)
     fun resolve(id: String): AudioResult

@@ -3,7 +3,7 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Tometo Player Colour System:
+ * Tometo Music Colour System:
  *  - 3-095 Tomato Red (#E34234) for the smiling glass mascot
  *  - 5-045 Electric Blue (#0066FF) for favorites heart & mascot badge in both themes
  *  - 5-045 Dark Adaptation · Night Black (#030E1B / #0A0A0A), Cyan Neon (#3DF2E0), Cloud White (#F5F7F8)

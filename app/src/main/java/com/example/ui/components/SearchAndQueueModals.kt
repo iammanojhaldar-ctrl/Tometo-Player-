@@ -70,15 +70,16 @@ import com.example.ui.theme.LocalTometoPalette
 enum class SearchModalTab(val label: String) {
     LIBRARY("Library"),
     ONLINE("Online"),
-    AI_SEARCH("AI Search")
+    AI_SEARCH("Tometo")
 }
 
 /**
- * Search Dialog matching `.switcher` (`Library | Online | AI Search`), `#query`, `#results`, and Voice DJ launch.
+ * Search Dialog matching `.switcher` (`Library | Online | Tometo`), `#query`, `#results`, and Tometo launch.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TometoSearchSheet(
+    startSearch:Boolean, handleAction:(String)->String, findSong:(String)->Unit,
     hub: MusicAI,
     configureHub:()->Unit,
     activeTab: SearchModalTab,
@@ -124,7 +125,7 @@ fun TometoSearchSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (activeTab == SearchModalTab.AI_SEARCH) "AI Search" else "Search",
+                    text = if (activeTab == SearchModalTab.AI_SEARCH) "Tometo" else "Search",
                     style = MaterialTheme.typography.headlineSmall,
                     color = palette.text15
                 )
@@ -252,6 +253,7 @@ fun TometoSearchSheet(
                     onFavorite = onToggleFavorite, onQueue = onAddToQueue,
                     onPlaylist = { onDismiss(); onAddToPlaylist(it) },
                     onLocal = { onSelectTab(SearchModalTab.LIBRARY) },
+                    startSearch=startSearch,
                     onLeavePlayer = {
                         // Leaving this sheet cancels any pending in-app audio lookup.
                         onExternalPlayback()
@@ -260,23 +262,7 @@ fun TometoSearchSheet(
                 )
 
                 SearchModalTab.AI_SEARCH -> {
-                    MusicPrompt(hub,configureHub) { suggested ->
-                        onQueryChange(suggested)
-                        onSelectTab(SearchModalTab.ONLINE)
-                    }
-                    Text("Or use Gemini Voice DJ.",
-                        style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
-                    Button(
-                        onClick = { onDismiss(); onOpenVoiceDj() },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.accent5, contentColor = palette.onAccent
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("search_modal_ai_action_button")
-                    ) {
-                        Icon(Icons.Rounded.GraphicEq, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Launch Gemini Voice DJ", fontWeight = FontWeight.Bold)
-                    }
+                    TometoChat(hub,configureHub,handleAction,findSong) { onDismiss();onOpenVoiceDj() }
                 }
             }
         }

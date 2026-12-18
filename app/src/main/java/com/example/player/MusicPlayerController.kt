@@ -76,7 +76,7 @@ class MusicPlayerController(
             val video = track?.uriString?.let(YouTubeAudio::idForMedia)
             if (video != null) youtubeProvider?.invalidate(video)
             onPlaybackFailure(when {
-                video != null -> "YouTube audio failed. Tap Play to retry or use YouTube Music."
+                video != null -> com.example.sources.SOURCE_DOWN
                 online -> "Stream unavailable. Retry or open Library → My Files."
                 else -> "Could not play this file. Check file access."
             })

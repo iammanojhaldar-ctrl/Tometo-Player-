@@ -17,8 +17,8 @@ android {
     minSdk = 24
     targetSdk = 36
     val isPreview = providers.gradleProperty("tometoPreview").orNull == "true"
-    versionCode = if (isPreview) 4 else 1
-    versionName = if (isPreview) "1.3" else "1.0"
+    versionCode = if (isPreview) 5 else 1
+    versionName = if (isPreview) "1.4" else "1.0"
     manifestPlaceholders["launcherName"] = "@string/app_name"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -56,7 +56,7 @@ android {
       if (providers.gradleProperty("tometoPreview").orNull == "true") {
         applicationIdSuffix = ".preview"
         versionNameSuffix = "-preview"
-        manifestPlaceholders["launcherName"] = "Tometo Preview"
+        manifestPlaceholders["launcherName"] = "Tometo Music"
       }
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

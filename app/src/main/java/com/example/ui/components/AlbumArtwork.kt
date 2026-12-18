@@ -159,7 +159,7 @@ fun AlbumArtwork(
 }
 
 /**
- * Tometo Player Hero Vinyl + Sleeve artwork (.sleeve > .art > .record + #coverZoom)
+ * Tometo Music Hero Vinyl + Sleeve artwork (.sleeve > .art > .record + #coverZoom)
  */
 @Composable
 fun TometoVinylSleeve(

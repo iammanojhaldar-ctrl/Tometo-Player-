@@ -122,7 +122,7 @@ fun PetLayer(state:PlaybackUiState,large:Boolean,roam:Boolean,top:Dp,bottom:Dp,r
 }
 
 @Composable
-fun PetChat(pick:Track?,online:Boolean,onChoose:()->Unit,onVoice:()->Unit,onReset:()->Unit,onClose:()->Unit) {
+fun PetChat(onType:()->Unit,pick:Track?,online:Boolean,onChoose:()->Unit,onVoice:()->Unit,onReset:()->Unit,onClose:()->Unit) {
     val p=LocalTometoPalette.current
     val line=if(pick==null) "এখন কোনও গান নেই। ফোনের গান যোগ করো।" else if(online)"একটা গান বেছেছি, শুনবে?" else "নেট নেই। ফোনের গান শুনবে?"
     Dialog(onDismissRequest=onClose) {
@@ -143,6 +143,7 @@ fun PetChat(pick:Track?,online:Boolean,onChoose:()->Unit,onVoice:()->Unit,onRese
                 }
                 Icon(Icons.Rounded.PlayArrow,"Play pick",tint=p.accent5)
             }
+            OutlinedButton(onClick=onType,modifier=Modifier.fillMaxWidth().testTag("pet_type")) { Text("Type or identify music") }
             Button(onClick=onVoice,modifier=Modifier.fillMaxWidth()) { Text("Talk to Tometo") }
             TextButton(onClick=onReset,modifier=Modifier.fillMaxWidth().testTag("pet_reset")) { Text("Reset Tometo’s position") }
         }

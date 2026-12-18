@@ -5,6 +5,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -72,7 +74,7 @@ internal object GeminiApi {
             } ?: error("No compatible text model")
         require(model.matches(Regex("models/[a-zA-Z0-9._-]+")))
         val request=JSONObject().put("contents",JSONArray().put(JSONObject().put("parts",JSONArray().put(
-            JSONObject().put("text","Choose one existing song. Reply with only its title and artist, no link. "+prompt.take(500))))))
+            JSONObject().put("text","You are Tometo. Only control this music player or search music. Reply with ONE line. For controls output exactly ACTION followed by a space and one of pause, resume, next, previous, shuffle_on, shuffle_off, volume_up, volume_down, night_cyan_dark, mint_forest_light, system_auto. For a music request output SEARCH followed by a space and a song title and artist. No links. For unrelated requests output SKIP. User request: "+prompt.take(500))))))
             .put("generationConfig",JSONObject().put("maxOutputTokens",256))
         val response=json(Request.Builder().url("$HOST/v1beta/$model:generateContent").header("x-goog-api-key",key)
             .post(request.toString().toRequestBody("application/json".toMediaType())).build())
@@ -142,31 +144,64 @@ fun GeminiKeyEditor(hub:MusicAI) {
     if(hub.key.isNotBlank()) TextButton(onClick={hub.forget();input=""}) {Text("Remove key")}
 }
 
+internal fun simpleCommand(text:String):String? = when(text.trim().lowercase()) {
+    "pause","stop","থামো","থামাও","গান থামাও","বন্ধ করো" -> "pause"
+    "play","resume","চালাও","গান চালাও" -> "resume"
+    "next","পরের গান","পরের গান চালাও" -> "next"
+    "previous","আগের গান" -> "previous"
+    "volume up","ভলিউম বাড়াও" -> "volume_up"
+    "volume down","ভলিউম কমাও" -> "volume_down"
+    "dark mode","ডার্ক মোড" -> "night_cyan_dark"
+    "light mode","লাইট মোড" -> "mint_forest_light"
+    else -> null
+}
+
 @Composable
-fun MusicPrompt(hub:MusicAI,configure:()->Unit,result:(String)->Unit) {
-    val p=LocalTometoPalette.current
+fun TometoChat(hub:MusicAI,configure:()->Unit,action:(String)->String,find:(String)->Unit,voice:()->Unit) {
     val scope=rememberCoroutineScope()
-    var prompt by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
-    if(hub.key.isBlank()) {
-        Text("Find a song with Gemini.",color=p.text15)
-        TextButton(onClick=configure) {Text("Add Gemini API key")}
-        return
-    }
-    OutlinedTextField(prompt,{prompt=it.take(500)},placeholder={Text("A slow Bengali song for a rainy evening")},
-        maxLines=3,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth())
-    Text("Only your request is sent to Google.",color=p.textSecondary,style=MaterialTheme.typography.bodySmall)
-    if(error) Text("Could not find a song. Check your Gemini key, quota and network.",color=p.text15)
-    Button(onClick={
-        busy=true;error=false
+    val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    fun send() {
+        val q=input.trim()
+        if(busy || q.isBlank()) return
+        keyboard?.hide()
+        val local=simpleCommand(q)
+        if(local!=null) { answer=action(local);input="";return }
+        if(hub.key.isBlank()) {find(q);return}
+        busy=true
+        val key=hub.key
         scope.launch {
             try {
-                val key=hub.key
-                result(withContext(Dispatchers.IO) {GeminiApi.suggest(key,prompt)})
-            } catch(cancelled:CancellationException) {throw cancelled}
-            catch(_:Exception) {error=true}
+                val reply=withContext(Dispatchers.IO){GeminiApi.suggest(key,q)}.lineSequence().first().trim()
+                when {
+                    reply.startsWith("ACTION ") -> answer=action(reply.removePrefix("ACTION "))
+                    reply.startsWith("SEARCH ") -> find(reply.removePrefix("SEARCH "))
+                    else -> answer="গান খুঁজতে বা প্লেয়ার চালাতে বলো।"
+                }
+            } catch(e:CancellationException){throw e}
+            catch(_:Exception) {answer="Tometo couldn’t connect. Tap Search to look up the title directly."}
             finally {busy=false}
         }
-    },enabled=!busy && prompt.isNotBlank(),modifier=Modifier.fillMaxWidth()) {Text(if(busy)"Searching…" else "Ask Gemini")}
+    }
+    Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("গানের নাম লেখো বা প্লেয়ারকে নির্দেশ দাও।")
+        if(answer.isNotBlank()) Text(answer,modifier=Modifier.testTag("chat_reply"))
+        OutlinedTextField(input,{ input=it.take(500) },placeholder={Text("Arijit Singh, পরের গান…")},
+            singleLine=true,shape=RoundedCornerShape(20.dp),modifier=Modifier.fillMaxWidth().testTag("tometo_chat"),
+            keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),
+            keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={send()}))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+            Button(onClick={send()},enabled=!busy && input.isNotBlank(),modifier=Modifier.testTag("chat_send")) {
+                Text(if(busy)"…" else "Send")
+            }
+            TextButton(onClick={find(input.trim())},enabled=input.isNotBlank() && !busy){Text("Search")}
+            TextButton(onClick=voice,modifier=Modifier.testTag("search_modal_ai_action_button")){Text("Voice")}
+        }
+        if(hub.key.isBlank()) TextButton(onClick=configure){Text("Connect Google AI Studio")}
+        else Text("Send uses Gemini for music requests. Search goes directly to the music source.",style=MaterialTheme.typography.bodySmall)
+        com.example.recognition.Identify(find)
+    }
 }

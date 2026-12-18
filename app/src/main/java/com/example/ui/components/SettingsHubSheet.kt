@@ -311,7 +311,7 @@ fun SettingsHubSheet(
                                     color = palette.text15
                                 )
                                 Text(
-                                    text = "Voice DJ and music search",
+                                    text = "Tometo and music search",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textMuted
                                 )
@@ -433,7 +433,7 @@ fun SettingsHubSheet(
 
                 SettingsModalPage.MULTI_AI_HUB -> {
                     GeminiKeyEditor(hub)
-                    if(hub.key.isNotBlank()) Button(onClick=useSearch,modifier=Modifier.fillMaxWidth()) { Text("Open AI Search") }
+                    if(hub.key.isNotBlank()) Button(onClick=useSearch,modifier=Modifier.fillMaxWidth()) { Text("Open Tometo") }
                     TextButton(onClick={onDismiss();onOpenVoiceDj()}) {Text("Talk to Tometo")}
                 }
             }

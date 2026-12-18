@@ -234,6 +234,20 @@ private fun TometoPlayerApp(
         petChat=false
     }
     var modalQuery by rememberSaveable { mutableStateOf("") }
+    var autoQuery by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(viewModel) {
+        viewModel.pendingSearch.collect { song ->
+            if(song!=null) {
+                viewModel.pendingSearch.value=null
+                viewModel.stopVoiceDj()
+                showVoiceDj=false
+                showSettingsHub=false
+                modalQuery=song
+                autoQuery=song
+                searchModalTab=if(online) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
+            }
+        }
+    }
     LaunchedEffect(share) {
         val incoming = share ?: return@LaunchedEffect
         val text = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.take(4096)?.toString().orEmpty()
@@ -450,7 +464,7 @@ private fun TometoPlayerApp(
                 }
             }
         }
-        if(petChat) PetChat(suggestions.firstOrNull(),online,::playSuggestion,
+        if(petChat) PetChat({petChat=false;searchModalTab=SearchModalTab.AI_SEARCH},suggestions.firstOrNull(),online,::playSuggestion,
             {petChat=false;showVoiceDj=true},{resetPet++;petChat=false},{petChat=false})
 
         if (showNowPlayingTools) {
@@ -499,12 +513,13 @@ private fun TometoPlayerApp(
     searchModalTab?.let { tab ->
         TometoSearchSheet(
             hub=hub,configureHub={searchModalTab=null;openHub=true;showSettingsHub=true},
+            startSearch=autoQuery==modalQuery, handleAction=viewModel::typedAction, findSong=viewModel::searchSong,
             activeTab = tab,
             query = modalQuery,
             tracks = allTracks,
             playbackState = playbackState,
             onSelectTab = { searchModalTab = it },
-            onQueryChange = { modalQuery = it },
+            onQueryChange = { autoQuery=null; modalQuery = it },
             onPlayTrack = { track, queue ->
                 viewModel.playTrack(track, queue)
                 go(AppDestination.PLAYER)
@@ -515,7 +530,7 @@ private fun TometoPlayerApp(
             onOpenVoiceDj = { showVoiceDj = true },
             recent = recent,
             onExternalPlayback = viewModel::pauseForHandoff,
-            onDismiss = { searchModalTab = null; modalQuery = "" }
+            onDismiss = { autoQuery=null; searchModalTab = null; modalQuery = "" }
         )
     }
 
@@ -549,6 +564,11 @@ private fun TometoPlayerApp(
     if (showVoiceDj) {
         LifecycleResumeEffect(Unit) { onPauseOrDispose { viewModel.stopVoiceDj() } }
         VoiceDjSheet(
+            keyboard = {
+                viewModel.stopVoiceDj()
+                showVoiceDj=false
+                searchModalTab=SearchModalTab.AI_SEARCH
+            },
             sessionState = voiceSessionState,
             eventLogs = voiceEventLogs,
             hasKey = hub.key.isNotBlank(),

@@ -126,6 +126,21 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val pendingSearch = MutableStateFlow<String?>(null)
+    fun searchSong(q:String) {
+        if(q.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(q))
+            pendingSearch.value=q.trim().take(180)
+    }
+    fun typedAction(action:String):String {
+        when(action) {
+            "pause","resume","next","previous","shuffle_on","shuffle_off" -> voiceBridge.controlPlayback(action)
+            "night_cyan_dark","mint_forest_light","system_auto" -> voiceBridge.setThemePalette(action)
+            "volume_up","volume_down" -> setVolume((playbackState.value.volume + if(action=="volume_up") .1f else -.1f).coerceIn(0f,1f))
+            else -> return "শুধু গান খুঁজতে বা প্লেয়ার চালাতে বলো।"
+        }
+        return "✓ " + action.replace('_',' ')
+    }
+
     private val voiceBridge = object : VoiceDjActionBridge {
         override fun getLibrarySummary(): JsonObject {
             val state = playbackState.value
@@ -164,7 +179,8 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
                     put("artist", match.artist)
                 }
             } else {
-                buildJsonObject { put("status", if (tracks.isEmpty()) "empty_library" else "no_match") }
+                searchSong(query)
+                buildJsonObject { put("status","searching") }
             }
         }
 

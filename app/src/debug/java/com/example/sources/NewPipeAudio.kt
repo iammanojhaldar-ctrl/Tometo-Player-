@@ -22,7 +22,7 @@ import org.schabi.newpipe.extractor.stream.StreamType
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-internal val youtubeProvider: YouTubeProvider? = NewPipeAudio
+
 
 /** HTTPS metadata only. No accounts, persistent cookies, third-party gateways or downloads. */
 internal class MetadataClient : Downloader() {

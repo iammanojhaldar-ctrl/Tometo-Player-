@@ -52,7 +52,7 @@ internal fun liveSetup(model:String):String {
         .put("model",model)
         .put("generationConfig",JSONObject().put("responseModalities",JSONArray().put("AUDIO")))
         .put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",
-            "You are Tometo, a cute friendly music companion. Speak the user's language, including Bengali or Hindi. Keep replies brief. For music controls call the appropriate tool. Never claim a song started when the tool returned no_match. Do not invent a source."))))
+            "You are Tometo. Only help with music discovery and control of this player. Decline unrelated requests briefly. For a named song use playTrack, which opens search if unknown. Use the name Tometo. Speak the user's language, including Bengali or Hindi. Keep replies brief. For music controls call the appropriate tool. Never claim a song started when the tool returned no_match. Do not invent a source."))))
         .put("tools",JSONArray().put(JSONObject().put("functionDeclarations",functions))))
         .toString()
 }
@@ -145,7 +145,7 @@ class VoiceDjManager(private val scope:CoroutineScope,private val bridge:VoiceDj
             if(AcousticEchoCanceler.isAvailable()) echo=runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.apply {enabled=true} }.getOrNull()
             play.play()
             record.startRecording()
-            _sessionState.value=VoiceSessionState.Active(lastAction="Listening with Gemini")
+            _sessionState.value=VoiceSessionState.Active(lastAction="Listening with Tometo")
             readJob=launch(Dispatchers.IO) {
                 val bytes=ByteArray(1280)
                 while(isActive) {

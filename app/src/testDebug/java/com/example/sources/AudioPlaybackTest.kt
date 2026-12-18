@@ -56,7 +56,7 @@ class AudioPlaybackTest {
 
     @Test fun tappingAResultStartsOnlyTheChosenTrack() {
         val chosen = AtomicReference<Track>()
-        screen.setContent { YouTubePanel("বাংলা গান", null, source, chosen::set) }
+        screen.setContent { YouTubePanel("বাংলা গান", null, source, onPlay=chosen::set) }
         assertNull(chosen.get())
         screen.onNodeWithTag("yt_search").performClick()
         screen.waitUntil(5000) {
@@ -71,13 +71,13 @@ class AudioPlaybackTest {
 
     @Test fun aFailedLookupLeavesPlaybackAlone() {
         val chosen = AtomicReference<Track>()
-        screen.setContent { YouTubePanel("link", "unavailable", source, chosen::set) }
+        screen.setContent { YouTubePanel("link", "unavailable", source, onPlay=chosen::set) }
         screen.onNodeWithTag("yt_play").performClick()
         screen.waitUntil(5000) {
-            screen.onAllNodes(androidx.compose.ui.test.hasText("Audio unavailable", substring = true))
+            screen.onAllNodes(androidx.compose.ui.test.hasText("চালানো যাচ্ছে না", substring = true))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        screen.onNodeWithTag("yt_status").assertTextContains("Audio unavailable", substring = true)
+        screen.onNodeWithTag("yt_status").assertTextContains("চালানো যাচ্ছে না", substring = true)
         assertNull(chosen.get())
     }
 }

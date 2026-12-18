@@ -50,6 +50,15 @@ class SearchEntryTest {
         screen.onNodeWithTag("save_provider").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun keyboardAndRecognitionAreReachable() {
+        screen.onNodeWithTag("nav_search_button").performClick()
+        screen.onNodeWithTag("search_tab_ai_search").performClick()
+        screen.onNodeWithTag("tometo_chat").performTextReplacement("পরের গান")
+        screen.onNodeWithTag("chat_send").performClick()
+        screen.onNodeWithTag("chat_reply").assertIsDisplayed()
+        screen.onNodeWithTag("identify_music").performScrollTo().assertIsEnabled()
+    }
+
     @Test fun receivingYouTubeLinkShowsOnlyCompatibleDestinations() {
         screen.runOnUiThread {
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(screen.activity, Intent(Intent.ACTION_SEND).setType("text/plain")
