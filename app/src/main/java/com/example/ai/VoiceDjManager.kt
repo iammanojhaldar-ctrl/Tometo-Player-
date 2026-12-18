@@ -112,9 +112,7 @@ class VoiceDjManager(
                             values = listOf(
                                 "system_auto",
                                 "night_cyan_dark",
-                                "mint_forest_light",
-                                "tomato_lavender",
-                                "velvet_burgundy"
+                                "mint_forest_light"
                             ),
                             description = "Target 5-colour palette identifier"
                         )

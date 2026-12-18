@@ -141,6 +141,11 @@ class MusicRepository(
         }
     }
 
+    val popularTracks = combine(dao.observePopularHistory(), allTracks) { history, tracks ->
+        val catalog = tracks.associateBy { it.id }
+        history.mapNotNull { catalog[it.trackId] }
+    }
+
     val recentTracks: Flow<List<Track>> = combine(
         dao.observeRecentHistory(),
         allTracks

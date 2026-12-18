@@ -11,6 +11,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +30,26 @@ class SearchEntryTest {
         }
     }
     @get:Rule(order = 1) val screen = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun smallScreenNavigationAndSettings() {
+        screen.onNodeWithTag("discover").assertIsDisplayed()
+        screen.onNodeWithTag("nav_files_button").performClick()
+        screen.onNodeWithTag("files_scan").assertIsDisplayed()
+        screen.onNodeWithTag("files_import").assertIsDisplayed()
+        screen.onNodeWithTag("nav_library_button").performClick()
+        screen.onNodeWithTag("library_screen").assertIsDisplayed()
+        screen.onNodeWithTag("nav_home_button").performClick()
+        screen.onNodeWithTag("tomato_mascot_button").performClick()
+        screen.onNodeWithTag("pet_chat").assertIsDisplayed()
+        screen.onNodeWithTag("pet_reset").performClick()
+        screen.onNodeWithTag("top_bar_settings_button").performClick()
+        screen.onNodeWithTag("settings_multi_ai_hub_button").performScrollTo().performClick()
+        screen.onNodeWithTag("config_Custom").performScrollTo().performClick()
+        screen.onNodeWithTag("hub_Base URL").performScrollTo().assertIsDisplayed()
+        screen.onNodeWithTag("save_provider").performScrollTo().assertIsDisplayed()
+    }
 
     @Test fun receivingYouTubeLinkShowsOnlyCompatibleDestinations() {
         screen.runOnUiThread {

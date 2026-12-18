@@ -184,7 +184,7 @@ class MusicPlayerController(
             playTrack(first, lastOrderedTracks.ifEmpty { trackCatalogById.values.toList() })
             return
         }
-        if (controller.isPlaying) {
+        if (controller.isPlaying || (controller.playWhenReady && controller.playbackState==Player.STATE_BUFFERING)) {
             controller.pause()
         } else {
             if (controller.playbackState == Player.STATE_IDLE) controller.prepare()

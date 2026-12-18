@@ -123,7 +123,7 @@ private fun smoothstep(x: Float): Float {
     return c * c * (3f - 2f * c)
 }
 
-private fun wrapSeconds(seconds: Float): Float {
+internal fun wrapSeconds(seconds: Float): Float {
     val loop = 60f
     return ((seconds % loop) + loop) % loop
 }
@@ -139,7 +139,10 @@ fun TometoMascotButton(
     positionMs: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    buttonSize: Dp = 50.dp
+    buttonSize: Dp = 50.dp,
+    speed: Float = 1f,
+    sleeping: Boolean = false,
+    energy: Float = 1f
 ) {
     val palette = LocalTometoPalette.current
     val context = LocalContext.current
@@ -155,7 +158,7 @@ fun TometoMascotButton(
 
     val isDancing = isPlaying && !isBuffering && !reducedMotion
     val limbAlpha by animateFloatAsState(
-        targetValue = if (isDancing) 1f else 0f,
+        targetValue = 1f,
         animationSpec = tween(durationMillis = 220),
         label = "tomato_limbs_alpha"
     )
@@ -175,25 +178,34 @@ fun TometoMascotButton(
         }
         // Snap if drift > 0.35s (seek / track switch)
         val diff = abs(danceSeconds - playerSec)
-        if (diff > 0.35f && diff < 59.5f) {
+        if (min(diff, 60f - diff) > 0.35f) {
             danceSeconds = playerSec
         }
     }
 
-    LaunchedEffect(isDancing) {
+    LaunchedEffect(isDancing, speed) {
         if (!isDancing) return@LaunchedEffect
         var lastNanos = 0L
         while (true) {
-            withFrameNanos { frameNanos ->
+            androidx.compose.animation.core.withInfiniteAnimationFrameNanos { frameNanos ->
                 if (lastNanos != 0L) {
                     val deltaSec = (frameNanos - lastNanos) / 1_000_000_000f
-                    danceSeconds = wrapSeconds(danceSeconds + deltaSec.coerceIn(0f, 0.1f))
+                    danceSeconds = wrapSeconds(danceSeconds + deltaSec.coerceIn(0f, 0.1f) * speed)
                 }
                 lastNanos = frameNanos
             }
         }
     }
 
+    var breath by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isDancing, reducedMotion) {
+        if (isDancing || reducedMotion) return@LaunchedEffect
+        val origin=withFrameNanos { it }
+        while (true) {
+            androidx.compose.animation.core.withInfiniteAnimationFrameNanos { breath=((it-origin)%60_000_000_000L)/1_000_000_000f }
+            kotlinx.coroutines.delay(32)
+        }
+    }
     val paths = remember { TomatoVectorPaths() }
     val tomatoContentDesc = stringResource(R.string.action_tomato_pick)
 
@@ -224,7 +236,10 @@ fun TometoMascotButton(
             }) {
                 drawDancingTomato(
                     paths = paths,
-                    t = danceSeconds,
+                    t = if(isDancing) danceSeconds else breath,
+                    sleeping = sleeping && !isDancing,
+                    waiting = isBuffering,
+                    energy = energy,
                     isDancing = isDancing,
                     limbAlpha = limbAlpha,
                     tomatoBase = palette.tomato,
@@ -235,9 +250,14 @@ fun TometoMascotButton(
     }
 }
 
+private fun sideWave(t:Float) = sin(3f*t)
+
 private fun DrawScope.drawDancingTomato(
     paths: TomatoVectorPaths,
     t: Float,
+    sleeping:Boolean,
+    waiting:Boolean,
+    energy:Float,
     isDancing: Boolean,
     limbAlpha: Float,
     tomatoBase: Color,
@@ -251,16 +271,16 @@ private fun DrawScope.drawDancingTomato(
     val p1 = TometoDancePoses[(index + 1) % TometoDancePoses.size]
 
     fun lerp(a: Float, b: Float) = a + (b - a) * fraction
-    val sway = lerp(p0.sway, p1.sway)
-    val lean = lerp(p0.lean, p1.lean)
-    val leftArmDeg = lerp(p0.leftArm, p1.leftArm)
-    val rightArmDeg = lerp(p0.rightArm, p1.rightArm)
-    val step = lerp(p0.step, p1.step)
+    val sway = lerp(p0.sway, p1.sway)*energy
+    val lean = lerp(p0.lean, p1.lean)*energy
+    val leftArmDeg = if(isDancing) lerp(p0.leftArm, p1.leftArm) else -27f
+    val rightArmDeg = if(isDancing) lerp(p0.rightArm, p1.rightArm) else if (waiting) 46f + 14f*sideWave(t) else -27f
+    val step = if(isDancing) lerp(p0.step, p1.step)*energy else 0f
     val look = lerp(p0.look, p1.look)
     val bow = lerp(p0.bow, p1.bow)
 
     val phase = tau * t / bar
-    val side = sin(phase)
+    val side = if (isDancing) sin(phase) else 0f
     val beat = (1f - cos(4f * phase)) / 2f
     val lift = (1f - cos(2f * phase)) / 2f
     var minBlink = 1f
@@ -363,6 +383,10 @@ private fun DrawScope.drawDancingTomato(
             translate(dx, dy)
             rotate(angle, Offset(60f, 72f))
             scale(0.95f, 0.95f, Offset(60f, 70f))
+        } else {
+            translate(0f, 3.4f + 1.25f*cos(phase))
+            scale(1f, .94f + .012f * sin(phase),Offset(60f,100f))
+            if (sleeping) rotate(-7f,Offset(60f,96f))
         }
     }) {
         drawPath(paths.body, fruitBrush)
@@ -415,9 +439,10 @@ private fun DrawScope.drawDancingTomato(
             drawPath(paths.rightBrow, Color(0xFF4C1515), style = Stroke(3.2f, cap = StrokeCap.Round))
 
             // Eyes with blink
-            val eyeScaleY = if (isDancing) 0.07f + 0.93f * smoothstep(minBlink) else 1f
+            val eyeScaleY = if(sleeping) .08f else .07f + .93f * smoothstep(minBlink)
             withTransform({
-                if (isDancing) scale(1f, eyeScaleY, Offset(60f, 62f))
+                scale(1f,eyeScaleY,Offset(60f,62f))
+                if (waiting) translate(3f*sideWave(t),-2f)
             }) {
                 drawTomatoEye(cx = 38f, cy = 61.5f)
                 drawTomatoEye(cx = 82f, cy = 61.5f)
@@ -428,7 +453,8 @@ private fun DrawScope.drawDancingTomato(
             drawOval(color = Color(0xFF952918), topLeft = Offset(54.8f, 62.4f), size = Size(10.4f, 8.2f), style = Stroke(1.7f))
 
             // Smile
-            drawPath(paths.smile, Color(0xFF351021), style = Stroke(4.3f, cap = StrokeCap.Round))
+            if(sleeping || waiting) drawCircle(Color(0xFF612126), if(sleeping) 3.3f else 4f,Offset(60f,77f))
+            else drawPath(paths.smile, Color(0xFF351021), style = Stroke(4.3f, cap = StrokeCap.Round))
         }
 
         // Beating Blue Heart (5-045 #0066FF)

@@ -97,6 +97,9 @@ interface MusicDao {
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: String)
 
+    @Query("SELECT * FROM play_history ORDER BY playCount DESC, playedAt DESC LIMIT 20")
+    fun observePopularHistory(): Flow<List<PlayHistoryEntity>>
+
     @Query("SELECT * FROM play_history ORDER BY playedAt DESC LIMIT 20")
     fun observeRecentHistory(): Flow<List<PlayHistoryEntity>>
 

@@ -79,6 +79,8 @@ enum class SearchModalTab(val label: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TometoSearchSheet(
+    hub: MusicAI,
+    configureHub:()->Unit,
     activeTab: SearchModalTab,
     query: String,
     tracks: List<Track>,
@@ -105,7 +107,7 @@ fun TometoSearchSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.surfaceElevated,
+        containerColor = palette.surfaceElevated.copy(alpha = .955f),
         contentColor = palette.text15
     ) {
         Column(
@@ -258,7 +260,11 @@ fun TometoSearchSheet(
                 )
 
                 SearchModalTab.AI_SEARCH -> {
-                    Text("Ask Gemini Live Voice DJ for a song from your library or the online selections.",
+                    MusicPrompt(hub,configureHub) { suggested ->
+                        onQueryChange(suggested)
+                        onSelectTab(SearchModalTab.ONLINE)
+                    }
+                    Text("Or use Gemini Voice DJ.",
                         style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
                     Button(
                         onClick = { onDismiss(); onOpenVoiceDj() },
@@ -362,7 +368,7 @@ fun TrackOptionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.surfaceElevated,
+        containerColor = palette.surfaceElevated.copy(alpha = .955f),
         contentColor = palette.text15
     ) {
         Column(

@@ -7,8 +7,16 @@ The optional preview build is installed as **Tometo Preview** with its own Andro
 1. Tap Search → Online. Try বাংলা, Hindi or Telugu. Pick an entry under **Play here** to stream it in Tometo. Open Source and the license links for credits. The eight launch recordings are a small selection from GeetGanga and Wikimedia Commons. No files are bundled from those sites.
 2. Type a song or paste a supported link. Spotify and YouTube Music open their own apps or fall back to their websites. Playback is managed by the chosen service. Sharing from either app to Tometo also works for supported links. Original tracking parameters are removed.
 3. To use [NewPipe](https://github.com/TeamNewPipe/NewPipe) as an optional external player, install the official app separately. Choose Open in NewPipe. NewPipe receives a plain-text Android share, then offers its own actions, including Background where supported. Its availability, settings and applicable service terms still apply.
-4. In Library, grant access with Scan Device Audio, then tap My Files. Subsequent scans run on resume or after media changes while the app is active. The filter checks MediaStore flags, folders and file names. It cannot recognize every mislabelled recording. Use Import Audio Files to pick excluded audio manually.
-5. Tap the tomato to play a related track. Online selections and local music have separate default queues. If a stream fails, retry or switch to My Files. Automatic guessing on a failed voice query is disabled.
+4. In My Files, grant access with Scan music. Subsequent scans run on resume or after media changes while the app is active. The filter checks MediaStore flags, folders and file names. It cannot recognize every mislabelled recording. Use Import Audio Files to pick excluded audio manually.
+5. Tap the floating tomato for a related song and a Voice DJ shortcut. Drag it to move it. Online selections and local music have separate default queues. If a stream fails, retry or switch to My Files. Automatic guessing on a failed voice query is disabled.
+
+## Liquid Glass preview 1.2
+
+- Home opens with a daily mix, language choices, listening-based suggestions, mood mixes, and locally tracked artists/history. The licensed launch catalog is limited. It does not represent Spotify's library or live charts. When offline, discovery prioritizes scanned phone music.
+- Settings offers Midnight tide (cyan), Mint garden (sage green) and follow-system themes. The floating glass dock uses backdrop blur on supported hardware; older devices use a legible translucent surface.
+- Tometo dances through a 60-second loop while audio plays. Playback position, speed, and broad genre influence its movement. It rests on pause and eventually sleeps. It does not perform live beat detection.
+- Under Settings, Multi-AI Hub accepts Gemini, ChatGPT, DeepSeek, Grok and a custom OpenAI-compatible HTTPS provider. Credentials live in memory for one app session. A request suggests a song name to search in the existing music sources; it does not grant streaming rights or ensure the recording is available.
+- Guest users can export or import a local JSON backup of their likes, lists and recent history. Track references are matched to music available on the destination phone. Audio and provider credentials are excluded. The optional private listening mode disables new history entries. Cloud accounts and sync are pending.
 
 ## Experimental in-app YouTube audio
 

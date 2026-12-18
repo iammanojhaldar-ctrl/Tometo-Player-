@@ -629,7 +629,7 @@ private fun EqualizerBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.surfaceElevated,
+        containerColor = palette.surfaceElevated.copy(alpha = .955f),
         contentColor = palette.text15
     ) {
         Column(
@@ -733,7 +733,7 @@ fun QueueBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.surfaceElevated,
+        containerColor = palette.surfaceElevated.copy(alpha = .955f),
         contentColor = palette.text15
     ) {
         Column(
@@ -817,7 +817,7 @@ private fun SleepTimerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.surfaceElevated,
+        containerColor = palette.surfaceElevated.copy(alpha = .955f),
         titleContentColor = palette.text15,
         textContentColor = palette.text15,
         title = { Text("Sleep Timer") },

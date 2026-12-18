@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +46,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,8 +67,8 @@ import com.example.ui.theme.TometoPalettes
 private enum class SettingsModalPage {
     MAIN,
     MULTI_AI_HUB,
-    PROVIDER_PREVIEW,
-    CUSTOM_LLM_PREVIEW
+    PROVIDER_FORM,
+    CUSTOM_LLM_FORM
 }
 
 private val HubProviders = listOf("Gemini", "ChatGPT", "DeepSeek", "Grok")
@@ -74,10 +76,21 @@ private val HubProviders = listOf("Gemini", "ChatGPT", "DeepSeek", "Grok")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsHubSheet(
+    hub:MusicAI,
+    openHub:Boolean,
+    useSearch:()->Unit,
     selectedPaletteId: String,
     activePalette: TometoPalette,
     isScanningDevice: Boolean,
     onSelectPalette: (String) -> Unit,
+    backup:()->Unit,
+    restore:()->Unit,
+    privateMode: Boolean,
+    onPrivate: (Boolean) -> Unit,
+    roaming: Boolean,
+    onRoaming: (Boolean) -> Unit,
+    showPet: Boolean,
+    onPet: (Boolean) -> Unit,
     onOpenVoiceDj: () -> Unit,
     onOpenSearchOnline: () -> Unit,
     onOpenNowPlayingTools: () -> Unit,
@@ -85,15 +98,15 @@ fun SettingsHubSheet(
     onImportAudioFiles: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var page by remember { mutableStateOf(SettingsModalPage.MAIN) }
+    var page by remember { mutableStateOf(if(openHub) SettingsModalPage.MULTI_AI_HUB else SettingsModalPage.MAIN) }
     var selectedProvider by remember { mutableStateOf("Gemini") }
 
     BackHandler {
         when (page) {
             SettingsModalPage.MAIN -> onDismiss()
             SettingsModalPage.MULTI_AI_HUB -> page = SettingsModalPage.MAIN
-            SettingsModalPage.PROVIDER_PREVIEW,
-            SettingsModalPage.CUSTOM_LLM_PREVIEW -> page = SettingsModalPage.MULTI_AI_HUB
+            SettingsModalPage.PROVIDER_FORM,
+            SettingsModalPage.CUSTOM_LLM_FORM -> page = SettingsModalPage.MULTI_AI_HUB
         }
     }
 
@@ -104,13 +117,13 @@ fun SettingsHubSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.surfaceElevated,
+        containerColor = palette.surfaceElevated.copy(alpha = .955f),
         contentColor = palette.text15
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(androidx.compose.runtime.key(page) { rememberScrollState() })
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp),
@@ -126,8 +139,8 @@ fun SettingsHubSheet(
                         onClick = {
                             page = when (page) {
                                 SettingsModalPage.MULTI_AI_HUB -> SettingsModalPage.MAIN
-                                SettingsModalPage.PROVIDER_PREVIEW,
-                                SettingsModalPage.CUSTOM_LLM_PREVIEW -> SettingsModalPage.MULTI_AI_HUB
+                                SettingsModalPage.PROVIDER_FORM,
+                                SettingsModalPage.CUSTOM_LLM_FORM -> SettingsModalPage.MULTI_AI_HUB
                                 SettingsModalPage.MAIN -> SettingsModalPage.MAIN
                             }
                         },
@@ -144,8 +157,8 @@ fun SettingsHubSheet(
                     text = when (page) {
                         SettingsModalPage.MAIN -> "Settings"
                         SettingsModalPage.MULTI_AI_HUB -> "Multi-AI Hub"
-                        SettingsModalPage.PROVIDER_PREVIEW -> selectedProvider
-                        SettingsModalPage.CUSTOM_LLM_PREVIEW -> "Add Custom LLM"
+                        SettingsModalPage.PROVIDER_FORM -> selectedProvider
+                        SettingsModalPage.CUSTOM_LLM_FORM -> "Add Custom LLM"
                     },
                     style = MaterialTheme.typography.headlineSmall,
                     color = palette.text15,
@@ -253,52 +266,17 @@ fun SettingsHubSheet(
                         }
                     }
 
-                    // Extra Colour Studio Themes
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(TometoPalettes.TomatoLavender, TometoPalettes.VelvetBurgundy).forEach { extra ->
-                            val selected = !isAutoSelected && activePalette.id == extra.id
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = palette.hoverWash,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) palette.accent5 else palette.outlineSubtle,
-                                        shape = RoundedCornerShape(14.dp)
-                                    )
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { onSelectPalette(extra.id) }
-                                    .testTag("palette_option_${extra.id}")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                            .background(extra.background50)
-                                            .border(2.dp, extra.accent5, CircleShape)
-                                    )
-                                    Text(
-                                        text = extra.name,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = palette.text15,
-                                        maxLines = 1,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
+                    Text("Tometo",style=MaterialTheme.typography.titleMedium,color=palette.text15)
+                    PreferenceSwitch("Show Tometo","Tap for a music suggestion or drag to move.",showPet,onPet)
+                    if(showPet) PreferenceSwitch("Roam freely","Rest in place when turned off.",roaming,onRoaming)
+                    Text("Guest · On this device",style=MaterialTheme.typography.titleMedium,color=palette.text15)
+                    PreferenceSwitch("Private listening","Skip play history and recent picks on this phone.",privateMode,onPrivate)
+                    Text("Save likes, playlists and the last 20 plays in a plain JSON file. Private mode skips history. Audio files, imports and keys are excluded. Restore matches available songs and skips existing playlists.",
+                        style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
+                    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        TextButton(onClick=backup,modifier=Modifier.testTag("library_export")) { Text("Export library") }
+                        TextButton(onClick=restore,modifier=Modifier.testTag("library_restore")) { Text("Restore from file") }
                     }
-
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Music discovery",
                         style = MaterialTheme.typography.titleMedium,
@@ -343,7 +321,7 @@ fun SettingsHubSheet(
                                     color = palette.text15
                                 )
                                 Text(
-                                    text = "Choose a provider · Gemini Voice DJ ready",
+                                    text = "Voice DJ and music search",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textMuted
                                 )
@@ -464,140 +442,35 @@ fun SettingsHubSheet(
                 }
 
                 SettingsModalPage.MULTI_AI_HUB -> {
-                    HubProviders.forEach { provider ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable {
-                                        if (provider == "Gemini") {
-                                            onDismiss()
-                                            onOpenVoiceDj()
-                                        } else {
-                                            selectedProvider = provider
-                                            page = SettingsModalPage.PROVIDER_PREVIEW
-                                        }
-                                    }
-                                    .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.accent5.copy(alpha = 0.14f))
-                                        .border(1.dp, palette.outlineSubtle, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = provider.take(1),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = palette.accent5
-                                    )
-                                }
-                                Column {
-                                    Text(
-                                        text = provider,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = palette.text15
-                                    )
-                                    if (provider == "Gemini") {
-                                        Text(
-                                            text = "Live Voice DJ active",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = palette.accent5
-                                        )
-                                    }
-                                }
+                    Text("Music search", style=MaterialTheme.typography.titleMedium,color=palette.text15)
+                    (HubProviders + "Custom").forEach { slot ->
+                        val active = hub.active == slot
+                        val profile = hub.profiles[slot]
+                        val name = profile?.name ?: if(slot=="Custom") "Add Custom LLM" else slot
+                        Row(Modifier.fillMaxWidth().liquid(palette,18.dp)
+                            .clickable {
+                                selectedProvider=slot
+                                page=if(slot=="Custom") SettingsModalPage.CUSTOM_LLM_FORM else SettingsModalPage.PROVIDER_FORM
+                            }.testTag("config_"+slot).padding(15.dp),
+                            verticalAlignment=Alignment.CenterVertically) {
+                            Box(Modifier.size(40.dp).clip(CircleShape).background(palette.hoverWash),
+                                contentAlignment=Alignment.Center) {
+                                Text(if(slot=="Custom") "+" else slot.take(1), color=palette.accent5,fontWeight=FontWeight.Bold)
                             }
-
-                            Surface(
-                                shape = CircleShape,
-                                color = palette.hoverWash,
-                                modifier = Modifier
-                                    .border(1.dp, palette.outlineSubtle, CircleShape)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        if (provider == "Gemini") {
-                                            onDismiss()
-                                            onOpenVoiceDj()
-                                        } else {
-                                            selectedProvider = provider
-                                            page = SettingsModalPage.PROVIDER_PREVIEW
-                                        }
-                                    }
-                            ) {
-                                Text(
-                                    text = if (provider == "Gemini") "Launch" else "Configure",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = palette.text15,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                )
+                            Column(Modifier.weight(1f).padding(horizontal=12.dp)) {
+                                Text(name,style=MaterialTheme.typography.titleMedium,color=palette.text15)
+                                Text(if(active) "Selected · "+profile?.model else profile?.model ?: "Configure",
+                                    style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
                             }
+                            Icon(androidx.compose.material.icons.Icons.Rounded.ChevronRight,null,tint=palette.textSecondary)
                         }
-                        HorizontalDivider(color = palette.outlineSubtle)
                     }
-
-                    OutlinedButton(
-                        onClick = { page = SettingsModalPage.CUSTOM_LLM_PREVIEW },
-                        shape = RoundedCornerShape(24.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.textMuted),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, tint = palette.text15)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Add Custom LLM", color = palette.text15)
-                    }
+                    if(hub.active.isNotBlank()) Button(onClick=useSearch,modifier=Modifier.fillMaxWidth()) { Text("Open AI Search") }
+                    TextButton(onClick={onDismiss();onOpenVoiceDj()}) {Text("Gemini Voice DJ")}
                 }
-
-                SettingsModalPage.PROVIDER_PREVIEW,
-                SettingsModalPage.CUSTOM_LLM_PREVIEW -> {
-                    val isCustom = page == SettingsModalPage.CUSTOM_LLM_PREVIEW
-                    val fields = listOf(
-                        "Provider Name" to if (isCustom) "Provider Name" else selectedProvider,
-                        "Base URL" to "Base URL",
-                        "API Key" to "••••••••",
-                        "Model Name" to "Model Name"
-                    )
-                    fields.forEach { (label, placeholder) ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = palette.text15
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(13.dp),
-                                color = palette.hoverWash,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(1.dp, palette.outlineSubtle, RoundedCornerShape(13.dp))
-                            ) {
-                                Text(
-                                    text = placeholder,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = palette.textSecondary,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = "UI preview only. Gemini Live Voice DJ runs natively without manual API key entry.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textMuted
-                    )
+                SettingsModalPage.PROVIDER_FORM,
+                SettingsModalPage.CUSTOM_LLM_FORM -> {
+                    ProviderEditor(hub,selectedProvider) {page=SettingsModalPage.MULTI_AI_HUB}
                 }
             }
         }
@@ -669,5 +542,18 @@ private fun ThemeModeCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PreferenceSwitch(title:String, detail:String, checked:Boolean, change:(Boolean)->Unit) {
+    val p=LocalTometoPalette.current
+    Row(Modifier.fillMaxWidth().liquid(p,20.dp).padding(14.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end=10.dp)) {
+            Text(title,style=MaterialTheme.typography.titleSmall,color=p.text15)
+            Text(detail,style=MaterialTheme.typography.bodySmall,color=p.textSecondary)
+        }
+        androidx.compose.material3.Switch(checked,change,modifier=Modifier.testTag(title))
     }
 }

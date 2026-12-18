@@ -1,6 +1,18 @@
 package com.example
 
 import android.Manifest
+import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.draw.drawWithContent
+import com.example.ui.components.*
+import com.example.ui.screens.Discover
+import com.example.ui.screens.MyFiles
+import com.example.ui.screens.onlineState
+import com.example.ui.screens.homePool
+import com.example.sources.listeningOrder
 import android.content.Intent
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.ui.components.hasConnection
@@ -33,6 +45,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -84,7 +97,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ai.configureAppCheck
 import com.example.data.Track
 import com.example.ui.components.CoverArtLightboxDialog
-import com.example.ui.components.MiniPlayerBar
 import com.example.ui.components.SearchModalTab
 import com.example.ui.components.SettingsHubSheet
 import com.example.ui.components.TometoBrandLogo
@@ -173,10 +185,12 @@ private fun TometoPlayerApp(
     val voiceSessionState by viewModel.voiceSessionState.collectAsStateWithLifecycle()
     val voiceEventLogs by viewModel.voiceEventLogs.collectAsStateWithLifecycle()
 
-    var destination by rememberSaveable { mutableStateOf(AppDestination.PLAYER) }
+    var destination by rememberSaveable { mutableStateOf(AppDestination.HOME) }
     var isFocusMode by rememberSaveable { mutableStateOf(false) }
     var showNowPlayingTools by rememberSaveable { mutableStateOf(false) }
     var showVoiceDj by rememberSaveable { mutableStateOf(false) }
+    val hub = remember { MusicAI() }
+    var openHub by rememberSaveable { mutableStateOf(false) }
     var showSettingsHub by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
     var searchModalTab by rememberSaveable { mutableStateOf<SearchModalTab?>(null) }
@@ -184,13 +198,44 @@ private fun TometoPlayerApp(
     var optionsTrack by remember { mutableStateOf<Track?>(null) }
     var trackForPlaylistPicker by remember { mutableStateOf<Track?>(null) }
 
-    if (destination != AppDestination.PLAYER) {
-        BackHandler { destination = AppDestination.PLAYER }
-    } else if (isFocusMode) {
-        BackHandler { isFocusMode = false }
+    val online = onlineState()
+    val privateMode by viewModel.privateMode.collectAsStateWithLifecycle()
+    val counts by viewModel.popular.collectAsStateWithLifecycle()
+    val history by viewModel.recentTracks.collectAsStateWithLifecycle()
+    val recent=if(privateMode) emptyList() else history
+    val profile = remember { context.getSharedPreferences("tometo_profile",android.content.Context.MODE_PRIVATE) }
+    var language by remember { mutableStateOf(profile.getString("language","All") ?: "All") }
+    var showPet by remember { mutableStateOf(profile.getBoolean("pet",true)) }
+    var roam by remember { mutableStateOf(profile.getBoolean("roam",true)) }
+    var petChat by remember { mutableStateOf(false) }
+    var resetPet by rememberSaveable { mutableIntStateOf(0) }
+    val homeList=rememberLazyListState()
+    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.roundToPx() }
+    val atHero by remember(threshold) { derivedStateOf {
+        homeList.firstVisibleItemIndex == 0 && homeList.firstVisibleItemScrollOffset < threshold
+    } }
+    val onCover = destination == AppDestination.HOME && atHero
+    val petAtStart = showPet && !onCover && destination != AppDestination.PLAYER
+    var beforePlayer by rememberSaveable { mutableStateOf(AppDestination.HOME) }
+    fun go(next:AppDestination) {
+        if (next == AppDestination.HOME && destination == next) homeList.requestScrollToItem(0)
+        if(next==AppDestination.PLAYER && destination!=next) beforePlayer=destination
+        if(next!=AppDestination.PLAYER) isFocusMode=false
+        destination=next
     }
-
-    val recent by viewModel.recentTracks.collectAsStateWithLifecycle()
+    BackHandler(enabled=destination!=AppDestination.HOME) {
+        if(isFocusMode) isFocusMode=false
+        else go(if(destination==AppDestination.PLAYER) beforePlayer else AppDestination.HOME)
+    }
+    val suggestions=remember(allTracks,online,language,recent,playbackState.currentTrack?.id,privateMode) {
+        val pool=homePool(allTracks,online,language)
+        if(privateMode) pool.sortedBy { it.id == playbackState.currentTrack?.id }
+        else listeningOrder(pool,recent,playbackState.currentTrack?.id)
+    }
+    fun playSuggestion() {
+        suggestions.firstOrNull()?.let { viewModel.playTrack(it,suggestions) }
+        petChat=false
+    }
     var modalQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(share) {
         val incoming = share ?: return@LaunchedEffect
@@ -263,6 +308,13 @@ private fun TometoPlayerApp(
         viewModel.importAudioDocuments(uris)
     }
 
+    val exportLibrary=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        it?.let { uri -> showSettingsHub=false;viewModel.transferLibrary(uri,false) }
+    }
+    val restoreLibrary=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        it?.let { uri -> showSettingsHub=false;viewModel.transferLibrary(uri,true) }
+    }
+
     val triggerScanDevice: () -> Unit = {
         val granted = ContextCompat.checkSelfPermission(
             context,
@@ -279,9 +331,12 @@ private fun TometoPlayerApp(
         importDocumentsLauncher.launch(arrayOf("audio/*"))
     }
 
+    val backdrop = rememberGraphicsLayer()
+    val search: (String) -> Unit = { q ->
+        modalQuery=q
+        searchModalTab=if(online) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
+    }
     Box(modifier = Modifier.fillMaxSize()) {
-        TometoOceanBackdrop()
-
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -308,46 +363,33 @@ private fun TometoPlayerApp(
                     }
                 }
             },
-            topBar = {
-                TometoTopBar(
-                    destination = destination,
-                    isFocusMode = isFocusMode,
-                    isPlaying = playbackState.isPlaying,
-                    isBuffering = playbackState.isBuffering,
-                    positionMs = playbackState.positionMs,
-                    isDarkTheme = activePalette.isDark,
-                    onSelectDestination = { destination = it },
-                    onOpenSearch = {
-                        searchModalTab = if (hasConnection(context)) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
-                    },
-                    onToggleTheme = { viewModel.toggleDayNightTheme(activePalette.isDark) },
-                    onOpenSettings = { showSettingsHub = true },
-                    onTomatoPick = {
-                        viewModel.pickTomatoSurprise()
-                        destination = AppDestination.PLAYER
-                    }
-                )
-            },
+            // Draw the header with the content so a dragged mascot can return to the wordmark.
+            topBar = { Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(66.dp)) },
             bottomBar = {
-                if (destination != AppDestination.PLAYER) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        MiniPlayerBar(
-                            playbackState = playbackState,
-                            onOpenNowPlaying = { destination = AppDestination.PLAYER },
-                            onTogglePlayPause = viewModel::togglePlayPause,
-                            onSkipNext = viewModel::skipNext,
-                            onOpenVoiceDj = { showVoiceDj = true }
-                        )
-                    }
-                }
+                if(destination!=AppDestination.PLAYER) FloatingDock(destination,backdrop,playbackState,
+                    ::go,{search("")},viewModel::togglePlayPause,viewModel::skipNext,viewModel::toggleFavorite)
             }
         ) { innerPadding ->
-            when (destination) {
+            val top=innerPadding.calculateTopPadding()
+            val bottom=innerPadding.calculateBottomPadding()
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().drawWithContent {
+                    if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                        drawContent()
+                        return@drawWithContent
+                    }
+                    backdrop.record { this@drawWithContent.drawContent() }
+                    drawLayer(backdrop)
+                }) {
+                    TometoOceanBackdrop()
+                    when (destination) {
+                AppDestination.HOME -> Discover(allTracks,recent,if(privateMode) emptyList() else counts,playbackState,
+                    online,language,{ language=it;profile.edit().putString("language",it).apply() },
+                    homeList,bottom,viewModel::playTrack,viewModel::togglePlayPause,
+                    { go(AppDestination.FILES) },search,::playSuggestion,Modifier.padding(top=top))
+                AppDestination.FILES -> MyFiles(allTracks,playbackState,isScanningDevice,bottom,
+                    triggerScanDevice,triggerImportFiles,viewModel::playTrack,viewModel::toggleFavorite,
+                    viewModel::addToQueueNext,{trackForPlaylistPicker=it},Modifier.padding(top=top))
                 AppDestination.PLAYER -> {
                     HomeScreen(
                         allTracks = playbackState.queue.ifEmpty { localQueue(allTracks) },
@@ -401,8 +443,18 @@ private fun TometoPlayerApp(
                         modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
                     )
                 }
+                    }
+                }
+                AppHeader(destination,{go(AppDestination.HOME)},{go(beforePlayer)},
+                    {viewModel.toggleDayNightTheme(activePalette.isDark)},
+                    {openHub=false;showSettingsHub=true},{showVoiceDj=true},petAtStart)
+                if(showPet && !isFocusMode && !showNowPlayingTools) {
+                    PetLayer(playbackState,onCover,roam,top,bottom,resetPet,petAtStart) {petChat=true}
+                }
             }
         }
+        if(petChat) PetChat(suggestions.firstOrNull(),online,::playSuggestion,
+            {petChat=false;showVoiceDj=true},{resetPet++;petChat=false},{petChat=false})
 
         if (showNowPlayingTools) {
             NowPlayingScreen(
@@ -428,10 +480,16 @@ private fun TometoPlayerApp(
 
     if (showSettingsHub) {
         SettingsHubSheet(
+            hub=hub,openHub=openHub,useSearch={showSettingsHub=false;searchModalTab=SearchModalTab.AI_SEARCH},
             selectedPaletteId = selectedPaletteId,
             activePalette = activePalette,
             isScanningDevice = isScanningDevice,
             onSelectPalette = viewModel::selectPalette,
+            backup={exportLibrary.launch("Tometo-library.json")},
+            restore={restoreLibrary.launch(arrayOf("application/json","text/plain"))},
+            privateMode=privateMode,onPrivate=viewModel::setPrivate,
+            roaming=roam,onRoaming={roam=it;profile.edit().putBoolean("roam",it).apply()},
+            showPet=showPet,onPet={showPet=it;profile.edit().putBoolean("pet",it).apply()},
             onOpenVoiceDj = { showVoiceDj = true },
             onOpenSearchOnline = { showSettingsHub = false; searchModalTab = SearchModalTab.ONLINE },
             onOpenNowPlayingTools = { showNowPlayingTools = true },
@@ -443,6 +501,7 @@ private fun TometoPlayerApp(
 
     searchModalTab?.let { tab ->
         TometoSearchSheet(
+            hub=hub,configureHub={searchModalTab=null;openHub=true;showSettingsHub=true},
             activeTab = tab,
             query = modalQuery,
             tracks = allTracks,
@@ -451,7 +510,7 @@ private fun TometoPlayerApp(
             onQueryChange = { modalQuery = it },
             onPlayTrack = { track, queue ->
                 viewModel.playTrack(track, queue)
-                destination = AppDestination.PLAYER
+                go(AppDestination.PLAYER)
             },
             onToggleFavorite = viewModel::toggleFavorite,
             onAddToQueue = viewModel::addToQueueNext,
@@ -517,299 +576,5 @@ private fun TometoPlayerApp(
             },
             onDismiss = { trackForPlaylistPicker = null }
         )
-    }
-}
-
-@Composable
-private fun TometoTopBar(
-    destination: AppDestination,
-    isFocusMode: Boolean,
-    isPlaying: Boolean,
-    isBuffering: Boolean,
-    positionMs: Long,
-    isDarkTheme: Boolean,
-    onSelectDestination: (AppDestination) -> Unit,
-    onOpenSearch: () -> Unit,
-    onToggleTheme: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onTomatoPick: () -> Unit
-) {
-    val palette = LocalTometoPalette.current
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        val isWide = maxWidth >= 720.dp
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 1200.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Brand mark + "Tometo Player"
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelectDestination(AppDestination.PLAYER) }
-                    .padding(horizontal = 4.dp, vertical = 4.dp)
-                    .testTag("brand_home_button")
-            ) {
-                TometoBrandLogo(
-                    tint = palette.accent5,
-                    modifier = Modifier.size(width = if (isWide) 36.dp else 28.dp, height = if (isWide) 33.dp else 25.dp)
-                )
-                if (isWide) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = 24.sp,
-                            letterSpacing = (-1.1).sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = palette.text15,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy((-4).dp)) {
-                        Text(
-                            text = "Tometo",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 16.sp,
-                                letterSpacing = (-0.6).sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = palette.text15,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "Player",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 13.sp,
-                                letterSpacing = (-0.2).sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = palette.textSecondary,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-
-            // Glass Pill Nav (hidden in Focus Mode, matching `body.focus nav{display:none}`)
-            if (!isFocusMode) {
-                if (isWide) {
-                    Surface(
-                        shape = RoundedCornerShape(38.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .height(58.dp)
-                            .shadow(10.dp, RoundedCornerShape(38.dp), ambientColor = palette.shadeShadow, spotColor = palette.shadeShadow)
-                            .clip(RoundedCornerShape(38.dp))
-                            .background(Brush.linearGradient(colors = palette.dockColors))
-                            .border(1.dp, palette.glassStroke, RoundedCornerShape(38.dp))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            NavPillItem(
-                                icon = Icons.Rounded.Album,
-                                label = stringResource(R.string.nav_player),
-                                selected = destination == AppDestination.PLAYER,
-                                onClick = { onSelectDestination(AppDestination.PLAYER) },
-                                testTag = "nav_player_button"
-                            )
-                            NavPillItem(
-                                icon = Icons.Rounded.LibraryMusic,
-                                label = stringResource(R.string.nav_library),
-                                selected = destination == AppDestination.LIBRARY,
-                                onClick = { onSelectDestination(AppDestination.LIBRARY) },
-                                testTag = "nav_library_button"
-                            )
-                            NavPillItem(
-                                icon = Icons.Rounded.Search,
-                                label = stringResource(R.string.nav_search),
-                                selected = false,
-                                onClick = onOpenSearch,
-                                testTag = "nav_search_button"
-                            )
-                        }
-                    }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        if (destination != AppDestination.PLAYER) {
-                            IconButton(
-                                onClick = { onSelectDestination(AppDestination.PLAYER) },
-                                modifier = Modifier.testTag("nav_player_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Album,
-                                    contentDescription = stringResource(R.string.nav_player),
-                                    tint = palette.text15
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = {
-                                onSelectDestination(
-                                    if (destination == AppDestination.LIBRARY) AppDestination.PLAYER else AppDestination.LIBRARY
-                                )
-                            },
-                            modifier = Modifier.testTag("nav_library_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LibraryMusic,
-                                contentDescription = stringResource(R.string.nav_library),
-                                tint = if (destination == AppDestination.LIBRARY) palette.accent5 else palette.text15
-                            )
-                        }
-                        IconButton(
-                            onClick = onOpenSearch,
-                            modifier = Modifier.testTag("nav_search_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = stringResource(R.string.nav_search),
-                                tint = palette.text15
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Right tools: Theme Toggle, Settings Gear, Dancing Tomato Mascot
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (isWide) 10.dp else 4.dp)
-            ) {
-                GlassToolIconButton(
-                    icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                    contentDescription = if (isDarkTheme) "Switch to light mode" else "Switch to dark mode",
-                    showGlassShell = isWide,
-                    onClick = onToggleTheme,
-                    testTag = "top_bar_theme_toggle"
-                )
-                GlassToolIconButton(
-                    icon = Icons.Rounded.Settings,
-                    contentDescription = stringResource(R.string.action_settings),
-                    showGlassShell = isWide,
-                    onClick = onOpenSettings,
-                    testTag = "top_bar_settings_button"
-                )
-                TometoMascotButton(
-                    isPlaying = isPlaying,
-                    isBuffering = isBuffering,
-                    positionMs = positionMs,
-                    onClick = onTomatoPick,
-                    buttonSize = if (isWide) 52.dp else 48.dp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NavPillItem(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    val palette = LocalTometoPalette.current
-    val pillModifier = if (selected) {
-        Modifier
-            .height(48.dp)
-            .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        palette.accent5.copy(alpha = 0.24f),
-                        palette.accent5.copy(alpha = 0.08f)
-                    )
-                )
-            )
-            .border(1.dp, palette.accent5.copy(alpha = 0.28f), CircleShape)
-    } else {
-        Modifier
-            .height(48.dp)
-            .clip(CircleShape)
-    }
-
-    Row(
-        modifier = pillModifier
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp)
-            .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (selected) palette.accent5 else palette.textSecondary,
-            modifier = Modifier.size(19.dp)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            ),
-            color = if (selected) palette.accent5 else palette.textSecondary,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun GlassToolIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    showGlassShell: Boolean,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    val palette = LocalTometoPalette.current
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.testTag(testTag)
-    ) {
-        if (showGlassShell) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(colors = palette.dockColors))
-                    .border(1.dp, palette.glassStroke, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    tint = palette.text15,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-        } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = palette.text15,
-                modifier = Modifier.size(21.dp)
-            )
-        }
     }
 }

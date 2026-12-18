@@ -374,6 +374,9 @@ fun TometoVinylSleeve(
 @Composable
 private fun TrackCoverImage(track: Track?, tintFallback: Color) {
     when {
+        track?.sourceType == com.example.data.AudioSourceType.ONLINE -> {
+            SleeveScene(track.id.hashCode(), Modifier.fillMaxSize())
+        }
         track?.artworkUriString != null -> {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)

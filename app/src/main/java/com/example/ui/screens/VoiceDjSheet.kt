@@ -105,7 +105,7 @@ fun VoiceDjSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.surfaceElevated,
+        containerColor = palette.surfaceElevated.copy(alpha = .955f),
         contentColor = palette.text15
     ) {
         Column(

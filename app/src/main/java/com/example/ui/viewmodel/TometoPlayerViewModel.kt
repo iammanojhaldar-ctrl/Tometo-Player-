@@ -36,6 +36,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 enum class AppDestination {
+    HOME, FILES,
     PLAYER,
     LIBRARY,
     PLAYLISTS
@@ -47,6 +48,15 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val repository = MusicRepository(application, database.musicDao())
     private val preferences = PreferencesRepository(application)
 
+    private val profile = application.getSharedPreferences("tometo_profile", android.content.Context.MODE_PRIVATE)
+    private val _privateMode = MutableStateFlow(profile.getBoolean("private",false))
+    val privateMode = _privateMode.asStateFlow()
+    fun setPrivate(value:Boolean) {
+        _privateMode.value = value
+        profile.edit().putBoolean("private",value).apply()
+    }
+    val popular = repository.popularTracks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000),emptyList())
+
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
@@ -54,7 +64,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         context = application,
         onPlaybackFailure = { message -> _statusBanner.value = message },
         onTrackChanged = { track ->
-            viewModelScope.launch {
+            if (!privateMode.value && track.sourceType != AudioSourceType.IMPORTED_DOCUMENT) viewModelScope.launch {
                 repository.rememberYouTube(track)
                 repository.recordPlay(track.id)
             }
@@ -120,7 +130,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val voiceBridge = object : VoiceDjActionBridge {
         override fun getLibrarySummary(): JsonObject {
             val state = playbackState.value
-            val tracks = allTracks.value.filter {
+            val tracks = if(privateMode.value) emptyList() else allTracks.value.filter {
                 it.sourceType == AudioSourceType.BUNDLED || it.id in com.example.sources.OpenCatalog.byId
             }
             val visible = tracks.firstOrNull { it.id == state.currentTrack?.id }
@@ -250,7 +260,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         } else {
             localQueue(allTracks.value).filterNot { it.sourceType == AudioSourceType.IMPORTED_DOCUMENT }
         }
-        val ranked = listeningOrder(pool, recentTracks.value, current?.id)
+        val ranked = listeningOrder(pool, if (privateMode.value) emptyList() else recentTracks.value, current?.id)
         val chosen = ranked.firstOrNull() ?: return
         playerController.playTrack(chosen, ranked)
         _statusBanner.value = "Tomato's pick: ${chosen.title} — ${chosen.artist}"
@@ -412,6 +422,23 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         if (wasPlayingBeforeVoice) {
             playerController.resume()
             wasPlayingBeforeVoice = false
+        }
+    }
+
+    fun transferLibrary(uri:Uri, restoring:Boolean) {
+        val tracks=allTracks.value
+        val lists=playlists.value
+        val hidden=privateMode.value
+        val resolver=getApplication<Application>().contentResolver
+        viewModelScope.launch {
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    if (restoring) com.example.data.ListeningBackup.load(database,resolver,uri,tracks,hidden)
+                    else com.example.data.ListeningBackup.save(database,resolver,uri,tracks,lists,hidden)
+                }
+                _statusBanner.value=if(restoring) "Available library items restored" else "Library exported"
+            } catch(cancelled:kotlinx.coroutines.CancellationException) {throw cancelled}
+            catch(_:Exception) {_statusBanner.value="Could not transfer the library. Check the file and access."}
         }
     }
 
