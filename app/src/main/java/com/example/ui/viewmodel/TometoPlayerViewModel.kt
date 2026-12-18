@@ -1,6 +1,11 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import com.example.ai.*
+import com.example.ui.components.hasConnection
+import com.example.sources.youtubeProvider
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -52,6 +57,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val _privateMode = MutableStateFlow(profile.getBoolean("private",false))
     val privateMode = _privateMode.asStateFlow()
     fun setPrivate(value:Boolean) {
+        if(value) musicAI.messages.clear()
         _privateMode.value = value
         profile.edit().putBoolean("private",value).apply()
     }
@@ -60,9 +66,15 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
+    val uiRequest = MutableStateFlow<String?>(null)
+    val issue = MutableStateFlow("")
+    private var activeLookup: Job? = null
     private val playerController = MusicPlayerController(
         context = application,
-        onPlaybackFailure = { message -> _statusBanner.value = message },
+        onPlaybackFailure = { message ->
+            issue.value=if(message.contains("file",true)) "file" else "stream"
+            _statusBanner.value=explanation(issue.value)
+        },
         onTrackChanged = { track ->
             if (!privateMode.value && track.sourceType != AudioSourceType.IMPORTED_DOCUMENT) viewModelScope.launch {
                 repository.rememberYouTube(track)
@@ -131,14 +143,96 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         if(q.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(q))
             pendingSearch.value=q.trim().take(180)
     }
-    fun typedAction(action:String):String {
-        when(action) {
-            "pause","resume","next","previous","shuffle_on","shuffle_off" -> voiceBridge.controlPlayback(action)
-            "night_cyan_dark","mint_forest_light","system_auto" -> voiceBridge.setThemePalette(action)
-            "volume_up","volume_down" -> setVolume((playbackState.value.volume + if(action=="volume_up") .1f else -.1f).coerceIn(0f,1f))
-            else -> return "শুধু গান খুঁজতে বা প্লেয়ার চালাতে বলো।"
+    fun diagnostic():String {
+        val app=getApplication<Application>()
+        val p=playbackState.value
+        fun allowed(permission:String)=app.checkSelfPermission(permission)==0
+        val mic=allowed(android.Manifest.permission.RECORD_AUDIO)
+        val media=allowed(if(android.os.Build.VERSION.SDK_INT>=33) android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        val connected=hasConnection(app)
+        val reason=when {
+            !connected -> "offline"
+            issue.value.isNotBlank() -> issue.value
+            !p.isControllerReady -> "controller"
+            musicAI.key.isBlank() -> "key"
+            !mic -> "mic"
+            else -> ""
         }
-        return "✓ " + action.replace('_',' ')
+        val info="online=$connected, mic=$mic, musicPermission=$media, keyPresent=${musicAI.key.isNotBlank()}, playerReady=${p.isControllerReady}, playing=${p.isPlaying}, buffering=${p.isBuffering}, volume=${(p.volume*100).toInt()}, mute=${p.isMuted}, equalizer=${p.eqPreset}, speed=${p.playbackSpeed}, theme=${selectedPaletteId.value}, private=${privateMode.value}, pet=${profile.getBoolean("pet",true)}, roam=${profile.getBoolean("roam",true)}, scanned=${allTracks.value.count{it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE}}, lastIssue=${issue.value}"
+        return explanation(reason)+"\n"+info
+    }
+
+    suspend fun playRequest(query:String):String {
+        val q=query.trim().take(180)
+        if(q.isBlank() || com.example.sources.MusicLinks.looksLikeLink(q)) return explanation("empty")
+        val current=currentCoroutineContext().job
+        if(activeLookup!==current) activeLookup?.cancel()
+        activeLookup=current
+        fun failed(code:String):String {issue.value=code;return explanation(code)}
+        try {
+            val online=hasConnection(getApplication<Application>())
+            val library=allTracks.value
+            val known=catalogMatch(library,q,online)
+            if(known==null && !online) return failed("offline")
+            val track=known ?: withContext(Dispatchers.IO){resolveSong(youtubeProvider,q)}
+            if(withTimeoutOrNull(3500){playbackState.first{it.isControllerReady}}==null) return failed("controller")
+            currentCoroutineContext().ensureActive()
+            wasPlayingBeforeVoice=false
+            issue.value=""
+            val queue=if(known==null) listOf(track) else library.filter{it.sourceType==track.sourceType}
+            playerController.playTrack(track,queue)
+            val started=withTimeoutOrNull(12000){
+                kotlinx.coroutines.flow.combine(playbackState,issue){state,error ->
+                    when {
+                        error.isNotBlank() -> false
+                        state.currentTrack?.id==track.id && state.isPlaying -> true
+                        else -> null
+                    }
+                }.first {it!=null}
+            }
+            return when(started) {
+                true -> "▶ ${track.title} · ${track.artist}"
+                false -> explanation(issue.value)
+                null -> "অডিও শুরু হয়েছে কি না নিশ্চিত করতে পারিনি। নেটওয়ার্ক ও প্লেয়ার পরীক্ষা করো।"
+            }
+        } catch(e:SourceIssue){return failed(e.stage)}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){return failed("stream")}
+        finally {if(activeLookup===current) activeLookup=null}
+    }
+
+    fun typedAction(action:String):String {
+        val cmd=action.trim().substringBefore(' ').lowercase()
+        val value=action.substringAfter(' ',"").trim().take(80)
+        val state=playbackState.value
+        val song=state.currentTrack
+        val missing="আগে একটি গান বেছে নাও।"
+        val invalid="মানটি ঠিক নেই। আরেকবার বলো।"
+        when(cmd) {
+            "help","diagnose" -> return diagnostic()
+            "home","files","library","queue","tools","settings","key_settings","scan","import","backup","restore","phone_settings","reset_pet","pet_on","pet_off","roam_on","roam_off" -> uiRequest.value=cmd
+            "pause","resume","next","previous","shuffle_on","shuffle_off" -> {
+                if(cmd=="pause") activeLookup?.cancel()
+                if(song==null) return missing
+                voiceBridge.controlPlayback(cmd)
+            }
+            "night_cyan_dark","mint_forest_light","system_auto" -> selectPalette(cmd)
+            "private_on","private_off" -> setPrivate(cmd=="private_on")
+            "mute","unmute" -> if(state.isMuted!=(cmd=="mute")) toggleMute()
+            "repeat" -> cycleRepeatMode()
+            "volume_up","volume_down" -> setVolume((state.volume + if(cmd=="volume_up") .1f else -.1f).coerceIn(0f,1f))
+            "volume" -> setVolume((value.toIntOrNull()?.takeIf{it in 0..100} ?: return invalid)/100f)
+            "seek" -> seekTo((value.toLongOrNull()?.takeIf{it in 0..86400} ?: return invalid)*1000)
+            "sleep" -> setSleepTimer((value.toIntOrNull()?.takeIf{it in 0..1440} ?: return invalid).takeIf{it>0})
+            "speed" -> setPlaybackSpeed(value.toFloatOrNull()?.takeIf{it in .5f..2f} ?: return invalid)
+            "eq" -> selectEqPreset(EqPreset.entries.firstOrNull{it.name.equals(value,true)} ?: return invalid)
+            "like","unlike" -> {if(song==null)return missing;if(song.isFavorite!=(cmd=="like"))toggleFavorite(song)}
+            "queue_next" -> addToQueueNext(voiceMatch(allTracks.value,value) ?: return explanation("empty"))
+            "playlist" -> if(value.isNotEmpty()) createPlaylist(value) else return invalid
+            "add_playlist" -> addTrackToPlaylist(playlists.value.firstOrNull{it.name.equals(value,true)}?.id ?: return invalid,song ?: return missing)
+            else -> return "এই নির্দেশটি বুঝিনি। কী করতে চাও বলো।"
+        }
+        return "✓ "+action.replace('_',' ')
     }
 
     private val voiceBridge = object : VoiceDjActionBridge {
@@ -150,6 +244,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
             val visible = tracks.firstOrNull { it.id == state.currentTrack?.id }
             return buildJsonObject {
                 put("isPlaying", state.isPlaying)
+                put("diagnostics",diagnostic())
                 put("currentTrack", visible?.title ?: "Private or idle")
                 put("currentArtist", visible?.artist ?: "None")
                 put("availableTracks", buildJsonArray {
@@ -164,25 +259,14 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
             }
         }
 
-        override fun playTrackByQuery(query: String): JsonObject {
-            val tracks = allTracks.value
-            val match = voiceMatch(tracks.filter { it.sourceType != AudioSourceType.IMPORTED_DOCUMENT }, query)
-            return if (match != null) {
-                wasPlayingBeforeVoice = false
-                viewModelScope.launch {
-                    val queue = tracks.filter { it.sourceType == match.sourceType }
-                    playerController.playTrack(match, queue)
-                }
-                buildJsonObject {
-                    put("status", "playing")
-                    put("title", match.title)
-                    put("artist", match.artist)
-                }
-            } else {
-                searchSong(query)
-                buildJsonObject { put("status","searching") }
+        override suspend fun playTrackByQuery(query:String):JsonObject {
+            val message=playRequest(query)
+            return buildJsonObject {
+                put("status",if(message.startsWith("▶")) "playing" else "not_confirmed")
+                put("detail",if(message.startsWith("▶")) "Playback started" else message)
             }
         }
+        override fun assist(command:String):JsonObject = buildJsonObject { put("result",typedAction(command)) }
 
         override fun controlPlayback(action: String): JsonObject {
             wasPlayingBeforeVoice = false
@@ -259,6 +343,8 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun playTrack(track: Track, customQueue: List<Track> = filteredTracks.value.ifEmpty { allTracks.value }) {
+        activeLookup?.cancel()
+        issue.value=""
         if (track.id.startsWith("yt_") && !playbackState.value.isControllerReady) {
             _statusBanner.value = "Player is starting. Please try again."
             return

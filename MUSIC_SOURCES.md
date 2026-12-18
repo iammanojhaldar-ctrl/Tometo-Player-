@@ -4,7 +4,7 @@
 
 For the Android preview, read [the adapter guide](online-sources/README.md). The GitHub branch `feature/tometo-music-sources` is the working branch. Keep the same preview application ID and private signing key for updates. Increment versionCode and versionName before shipping an update. Never commit the signing key or API credentials.
 
-Tap the tomato and choose Type or identify music. Send uses local commands first, then Gemini for music requests. Search submits a title directly. Voice uses the same key. A missing library match opens results for selection. For Identify, the microphone captures up to eight seconds after permission. Tometo sends a derived signature to Shazam. The unofficial interface may be unavailable. This is a preview, and a match or a playable recording is not guaranteed. The adapted Metrolist generator and regression test are GPL-3.0, with upstream attribution and license in app/src/main/assets/third_party/Metrolist.txt. Check license compatibility and provide corresponding source when distributing.
+Tap the tomato to open keyboard chat. Play tries a title directly. Ask for help to check connectivity, playback and permissions. Send uses local commands first, then Gemini for music requests. Search submits a title directly. Voice uses the same key. Playback requests with no local or catalog match may send the query to YouTube and try up to three candidates in the preview. Only confirmed playback counts as success. Diagnostic context and recent chat can be sent to Gemini for assistance. For Identify, the microphone captures up to eight seconds after permission. Tometo sends a derived signature to Shazam. The unofficial interface may be unavailable. This is a preview, and a match or a playable recording is not guaranteed. The adapted Metrolist generator and regression test are GPL-3.0, with upstream attribution and license in app/src/main/assets/third_party/Metrolist.txt. Check license compatibility and provide corresponding source when distributing.
 
 ## Trying the preview
 
@@ -14,9 +14,9 @@ The optional preview build is installed as **Tometo Music** with its own Android
 2. Type a song or paste a supported link. Spotify and YouTube Music open their own apps or fall back to their websites. Playback is managed by the chosen service. Sharing from either app to Tometo also works for supported links. Original tracking parameters are removed.
 3. To use [NewPipe](https://github.com/TeamNewPipe/NewPipe) as an optional external player, install the official app separately. Choose Open in NewPipe. NewPipe receives a plain-text Android share, then offers its own actions, including Background where supported. Its availability, settings and applicable service terms still apply.
 4. In My Files, grant access with Scan music. Subsequent scans run on resume or after media changes while the app is active. The filter checks MediaStore flags, folders and file names. It cannot recognize every mislabelled recording. Use Import Audio Files to pick excluded audio manually.
-5. Tap the floating tomato for a related song and a Tometo voice shortcut. Drag it to move it. Online selections and local music have separate default queues. If a stream fails, retry or switch to My Files. Automatic guessing on a failed voice query is disabled.
+5. Tap the floating tomato for chat and voice controls. Drag it to move it. Online selections and local music have separate default queues. If a stream fails, retry or switch to My Files. Use Search to pick a specific version.
 
-## Liquid Glass preview 1.4
+## Liquid Glass preview 1.5
 
 - Home opens with a daily mix, language choices, listening-based suggestions, mood mixes, and locally tracked artists/history. The licensed launch catalog is limited. It does not represent Spotify's library or live charts. When offline, discovery prioritizes scanned phone music.
 - No music files are packaged in the APK. Songs from the open catalog stream from their original servers.

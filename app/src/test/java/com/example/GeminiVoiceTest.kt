@@ -21,7 +21,7 @@ class GeminiVoiceTest {
         val setup=JSONObject(liveSetup(chosen!!)).getJSONObject("setup")
         assertEquals(chosen,setup.getString("model"))
         assertEquals("AUDIO",setup.getJSONObject("generationConfig").getJSONArray("responseModalities").getString(0))
-        assertEquals(5,setup.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations").length())
+        assertEquals(6,setup.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations").length())
         val audio=JSONObject(liveAudio(byteArrayOf(0,1,2,3),2)).getJSONObject("realtimeInput").getJSONObject("audio")
         assertEquals("audio/pcm;rate=16000",audio.getString("mimeType"))
         assertEquals("AAE=",audio.getString("data"))

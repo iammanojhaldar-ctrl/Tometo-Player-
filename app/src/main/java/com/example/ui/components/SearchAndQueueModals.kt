@@ -79,7 +79,7 @@ enum class SearchModalTab(val label: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TometoSearchSheet(
-    startSearch:Boolean, handleAction:(String)->String, findSong:(String)->Unit,
+    playRequest:suspend (String)->String, startSearch:Boolean, handleAction:(String)->String, findSong:(String)->Unit,
     hub: MusicAI,
     configureHub:()->Unit,
     activeTab: SearchModalTab,
@@ -262,7 +262,7 @@ fun TometoSearchSheet(
                 )
 
                 SearchModalTab.AI_SEARCH -> {
-                    TometoChat(hub,configureHub,handleAction,findSong) { onDismiss();onOpenVoiceDj() }
+                    TometoChat(hub,configureHub,handleAction,playRequest,findSong) { onDismiss();onOpenVoiceDj() }
                 }
             }
         }

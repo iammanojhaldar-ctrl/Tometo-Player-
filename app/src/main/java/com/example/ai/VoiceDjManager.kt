@@ -26,7 +26,8 @@ data class VoiceEventLog(val id: Long = System.currentTimeMillis(), val title: S
 
 interface VoiceDjActionBridge {
     fun getLibrarySummary(): JsonObject
-    fun playTrackByQuery(query: String): JsonObject
+    suspend fun playTrackByQuery(query: String): JsonObject
+    fun assist(command:String):JsonObject
     fun controlPlayback(action: String): JsonObject
     fun setSleepTimer(minutes: Int): JsonObject
     fun setThemePalette(paletteId: String): JsonObject
@@ -44,7 +45,8 @@ internal fun liveSetup(model:String):String {
     }
     val functions=JSONArray()
         .put(tool("getNowPlayingAndLibrary","Read current publicly visible track and available music"))
-        .put(tool("playTrack","Play a matching song from the library","query"))
+        .put(tool("playTrack","Play by exact song and artist, including online music. Use Bengali or Hindi for a generic language mix.","query"))
+        .put(tool("assistant","For controls and help. Use help to inspect live diagnostics. Commands: "+COMMANDS,"command"))
         .put(tool("controlPlayback","pause, resume, next, previous, shuffle_on or shuffle_off","action"))
         .put(tool("setSleepTimer","Set minutes until music stops; 0 cancels","minutes","INTEGER"))
         .put(tool("switchColorTheme","Choose night_cyan_dark, mint_forest_light or system_auto","paletteId"))
@@ -52,7 +54,7 @@ internal fun liveSetup(model:String):String {
         .put("model",model)
         .put("generationConfig",JSONObject().put("responseModalities",JSONArray().put("AUDIO")))
         .put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",
-            "You are Tometo. Only help with music discovery and control of this player. Decline unrelated requests briefly. For a named song use playTrack, which opens search if unknown. Use the name Tometo. Speak the user's language, including Bengali or Hindi. Keep replies brief. For music controls call the appropriate tool. Never claim a song started when the tool returned no_match. Do not invent a source."))))
+            "You are Tometo. Only help with music, control and troubleshooting of this app. Speak in the user's language. Use playTrack for song requests, never just describe the song. Only say playing after status playing. For questions call assistant help first then explain the likely cause and numbered steps in simple language. Never expose keys. "+GUIDE))))
         .put("tools",JSONArray().put(JSONObject().put("functionDeclarations",functions))))
         .toString()
 }
@@ -189,10 +191,11 @@ class VoiceDjManager(private val scope:CoroutineScope,private val bridge:VoiceDj
                     val args=call.optJSONObject("args") ?: JSONObject()
                     val result=when(name) {
                         "getNowPlayingAndLibrary" -> bridge.getLibrarySummary()
+                        "assistant" -> bridge.assist(args.optString("command").take(150))
                         "playTrack" -> bridge.playTrackByQuery(args.optString("query").take(200))
                         "controlPlayback" -> bridge.controlPlayback(args.optString("action"))
                         "setSleepTimer" -> bridge.setSleepTimer(args.optInt("minutes").coerceIn(0,1440))
-                        "switchColorTheme" -> bridge.setThemePalette(args.optString("paletteId"))
+                        "switchColorTheme" -> bridge.assist(args.optString("paletteId"))
                         else -> JsonObject(emptyMap())
                     }
                     responses.put(JSONObject().put("id",call.optString("id")).put("name",name).put("response",JSONObject(result.toString())))

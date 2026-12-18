@@ -342,6 +342,33 @@ private fun TometoPlayerApp(
         importDocumentsLauncher.launch(arrayOf("audio/*"))
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.uiRequest.collect { cmd ->
+            if(cmd==null) return@collect
+            viewModel.uiRequest.value=null
+            when(cmd) {
+                "reset_pet" -> resetPet++
+                "pet_on","pet_off" -> {showPet=cmd=="pet_on";profile.edit().putBoolean("pet",showPet).apply()}
+                "roam_on","roam_off" -> {roam=cmd=="roam_on";profile.edit().putBoolean("roam",roam).apply()}
+                else -> {
+                    viewModel.stopVoiceDj()
+                    showVoiceDj=false;searchModalTab=null;showSettingsHub=false;showNowPlayingTools=false
+                    when(cmd) {
+                        "home" -> go(AppDestination.HOME)
+                        "files" -> go(AppDestination.FILES)
+                        "library" -> go(AppDestination.LIBRARY)
+                        "queue" -> showQueueSheet=true
+                        "tools" -> showNowPlayingTools=true
+                        "settings","key_settings" -> { openHub=cmd=="key_settings";showSettingsHub=true }
+                        "scan" -> {go(AppDestination.FILES);triggerScanDevice()}
+                        "import" -> {go(AppDestination.FILES);triggerImportFiles()}
+                        "backup","restore" -> {openHub=false;showSettingsHub=true}
+                        "phone_settings" -> context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+context.packageName)))
+                    }
+                }
+            }
+        }
+    }
     val backdrop = rememberGraphicsLayer()
     val search: (String) -> Unit = { q ->
         modalQuery=q
@@ -460,7 +487,7 @@ private fun TometoPlayerApp(
                     {viewModel.toggleDayNightTheme(activePalette.isDark)},
                     {openHub=false;showSettingsHub=true},{showVoiceDj=true},petAtStart)
                 if(showPet && !isFocusMode && !showNowPlayingTools) {
-                    PetLayer(playbackState,onCover,roam,top,bottom,resetPet,petAtStart) {petChat=true}
+                    PetLayer(playbackState,onCover,roam,top,bottom,resetPet,petAtStart) { searchModalTab=SearchModalTab.AI_SEARCH }
                 }
             }
         }
@@ -513,7 +540,7 @@ private fun TometoPlayerApp(
     searchModalTab?.let { tab ->
         TometoSearchSheet(
             hub=hub,configureHub={searchModalTab=null;openHub=true;showSettingsHub=true},
-            startSearch=autoQuery==modalQuery, handleAction=viewModel::typedAction, findSong=viewModel::searchSong,
+            startSearch=autoQuery==modalQuery, handleAction=viewModel::typedAction,playRequest=viewModel::playRequest, findSong=viewModel::searchSong,
             activeTab = tab,
             query = modalQuery,
             tracks = allTracks,

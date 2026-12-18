@@ -1,6 +1,10 @@
 package com.example.ui.components
 
 import android.content.Context
+import com.example.ai.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -66,26 +70,36 @@ internal object GeminiApi {
             ?: names.firstOrNull { ("live" in it || "native-audio" in it) && "duplex" !in it && "transcribe" !in it }
     }
 
-    fun suggest(key:String,prompt:String):String {
-        val names=models(key,"generateContent")
+    @Volatile private var lastModel:String?=null
+    fun suggest(key:String,prompt:String,state:String,context:String):String {
+        val names=lastModel?.let { listOf(it) } ?: models(key,"generateContent")
         val model=listOf("models/gemini-2.5-flash-lite","models/gemini-2.5-flash","models/gemini-3-flash-preview")
             .firstOrNull { it in names } ?: names.firstOrNull {
                 "flash" in it && listOf("image","tts","audio","live","robot","embedding").none { excluded -> excluded in it }
             } ?: error("No compatible text model")
         require(model.matches(Regex("models/[a-zA-Z0-9._-]+")))
-        val request=JSONObject().put("contents",JSONArray().put(JSONObject().put("parts",JSONArray().put(
-            JSONObject().put("text","You are Tometo. Only control this music player or search music. Reply with ONE line. For controls output exactly ACTION followed by a space and one of pause, resume, next, previous, shuffle_on, shuffle_off, volume_up, volume_down, night_cyan_dark, mint_forest_light, system_auto. For a music request output SEARCH followed by a space and a song title and artist. No links. For unrelated requests output SKIP. User request: "+prompt.take(500))))))
-            .put("generationConfig",JSONObject().put("maxOutputTokens",256))
+        lastModel=model
+        val instructions = """
+            You are Tometo. Respond only about this app and music. $GUIDE
+            For questions, troubleshooting or how-to, output HELP then a short explanation with numbered steps in the user's language. Use these observed facts: $state. A missing permission is only relevant to the feature that needs it. Do not execute actions for questions.
+            For an explicit instruction return only ACTION and one command from: $COMMANDS.
+            To play a song return PLAY and the requested title plus artist, without punctuation between them. If asked to search only return SEARCH and the search query. For a mood request choose a real song. For unrelated topics return SKIP. Never include URLs. Use prior turns only as context.
+        """.trimIndent()
+        fun part(value:String)=JSONObject().put("parts",JSONArray().put(JSONObject().put("text",value)))
+        val request=JSONObject().put("systemInstruction",part(instructions))
+            .put("contents",JSONArray().put(part("Prior conversation: "+context.takeLast(900)+"\nCurrent request: "+prompt.take(500))))
+            .put("generationConfig",JSONObject().put("maxOutputTokens",1024))
         val response=json(Request.Builder().url("$HOST/v1beta/$model:generateContent").header("x-goog-api-key",key)
             .post(request.toString().toRequestBody("application/json".toMediaType())).build())
         val parts=response.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
         return (0 until parts.length()).map { parts.getJSONObject(it) }.first { !it.optBoolean("thought") && it.has("text") }
-            .getString("text").trim().take(200).also { require(it.isNotBlank()) }
+            .getString("text").trim().take(1500).also { require(it.isNotBlank()) }
     }
 }
 
 /** Secret is encrypted using a device-bound Android Keystore key; no plaintext fallback. */
 class MusicAI(context:Context) {
+    val messages = mutableStateListOf<Pair<String,String>>()
     private val prefs=context.getSharedPreferences("gemini_secret",Context.MODE_PRIVATE)
     private val alias="tometo.gemini.aes"
     private fun keystore()=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -145,6 +159,12 @@ fun GeminiKeyEditor(hub:MusicAI) {
 }
 
 internal fun simpleCommand(text:String):String? = when(text.trim().lowercase()) {
+    "help","diagnose","সমস্যা","সাহায্য","কি সমস্যা","সমস্যা কোথায়" -> "help"
+    "settings","সেটিংস","open settings" -> "settings"
+    "my files","ফোনের গান" -> "files"
+    "scan","scan music" -> "scan"
+    "mute","মিউট" -> "mute"
+    "unmute" -> "unmute"
     "pause","stop","থামো","থামাও","গান থামাও","বন্ধ করো" -> "pause"
     "play","resume","চালাও","গান চালাও" -> "resume"
     "next","পরের গান","পরের গান চালাও" -> "next"
@@ -157,51 +177,86 @@ internal fun simpleCommand(text:String):String? = when(text.trim().lowercase()) 
 }
 
 @Composable
-fun TometoChat(hub:MusicAI,configure:()->Unit,action:(String)->String,find:(String)->Unit,voice:()->Unit) {
+fun TometoChat(hub:MusicAI,configure:()->Unit,action:(String)->String,play:suspend(String)->String,find:(String)->Unit,voice:()->Unit) {
     val scope=rememberCoroutineScope()
+    val messages=hub.messages
     var input by remember { mutableStateOf("") }
-    var answer by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<Job?>(null) }
     val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    fun send() {
-        val q=input.trim()
-        if(busy || q.isBlank()) return
+    val scroll=rememberScrollState()
+    val palette=LocalTometoPalette.current
+    val history=rememberScrollState()
+    LaunchedEffect(messages.size,history.maxValue){history.scrollTo(history.maxValue)}
+    fun send(request:String,forcePlay:Boolean=false) {
+        val q=request.trim()
+        if(job!=null || q.isBlank()) return
         keyboard?.hide()
-        val local=simpleCommand(q)
-        if(local!=null) { answer=action(local);input="";return }
-        if(hub.key.isBlank()) {find(q);return}
-        busy=true
+        input=""
         val key=hub.key
-        scope.launch {
-            try {
-                val reply=withContext(Dispatchers.IO){GeminiApi.suggest(key,q)}.lineSequence().first().trim()
+        val prior=messages.takeLast(3).joinToString("\n"){ it.first+" → "+it.second }
+        val lookup=scope.launch(start=CoroutineStart.LAZY) {
+            val answer=try {
+                val command=simpleCommand(q)
+                val title=directPlay(q)
                 when {
-                    reply.startsWith("ACTION ") -> answer=action(reply.removePrefix("ACTION "))
-                    reply.startsWith("SEARCH ") -> find(reply.removePrefix("SEARCH "))
-                    else -> answer="গান খুঁজতে বা প্লেয়ার চালাতে বলো।"
+                    forcePlay -> play(q)
+                    command!=null -> action(command)
+                    title!=null -> play(title)
+                    key.isBlank() -> "চ্যাটের জন্য Google AI Studio key যোগ করো। গান চালাতে Play চাপো।"
+                    else -> {
+                        val status=action("help")
+                        val response=withContext(Dispatchers.IO){GeminiApi.suggest(key,q,status,prior)}
+                            .trim().removePrefix("**").removeSuffix("**")
+                        val detail=response.substringAfter(' ',"").trim()
+                        when(response.substringBefore(' ').uppercase()) {
+                            "ACTION" -> action(detail.lineSequence().first())
+                            "PLAY" -> play(detail)
+                            "SEARCH" -> {find(detail);"খুঁজছি…"}
+                            "HELP" -> detail
+                            "SKIP" -> "আমি গান খুঁজতে, প্লেয়ার চালাতে ও অ্যাপের সমস্যা বুঝতে সাহায্য করি।"
+                            else -> response
+                        }
+                    }
                 }
             } catch(e:CancellationException){throw e}
-            catch(_:Exception) {answer="Tometo couldn’t connect. Tap Search to look up the title directly."}
-            finally {busy=false}
+            catch(_:Exception){explanation("ai")+"\n"+action("help").substringBefore('\n')}
+            if(messages.size>=18) messages.removeAt(0)
+            messages.add(q to answer.substringBefore("\nonline="))
         }
+        job=lookup
+        lookup.invokeOnCompletion {job=null}
+        lookup.start()
     }
-    Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()),
-        verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text("গানের নাম লেখো বা প্লেয়ারকে নির্দেশ দাও।")
-        if(answer.isNotBlank()) Text(answer,modifier=Modifier.testTag("chat_reply"))
-        OutlinedTextField(input,{ input=it.take(500) },placeholder={Text("Arijit Singh, পরের গান…")},
-            singleLine=true,shape=RoundedCornerShape(20.dp),modifier=Modifier.fillMaxWidth().testTag("tometo_chat"),
-            keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),
-            keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={send()}))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-            Button(onClick={send()},enabled=!busy && input.isNotBlank(),modifier=Modifier.testTag("chat_send")) {
-                Text(if(busy)"…" else "Send")
+    Column(Modifier.fillMaxWidth().imePadding().verticalScroll(scroll).testTag("pet_chat"),
+        verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        if(messages.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max=165.dp).verticalScroll(history),
+            verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            messages.forEachIndexed { i,(question,reply) ->
+                Text(question,Modifier.align(Alignment.End).background(palette.accent5.copy(.14f),RoundedCornerShape(16.dp)).padding(10.dp))
+                Text(reply,Modifier.then(if(i==messages.lastIndex) Modifier.testTag("chat_reply") else Modifier)
+                    .liquid(palette,16.dp).padding(11.dp),color=palette.text15)
             }
-            TextButton(onClick={find(input.trim())},enabled=input.isNotBlank() && !busy){Text("Search")}
+        }
+        OutlinedTextField(input,{input=it.take(500)},placeholder={Text("গান চালাও বা প্রশ্ন করো…")},
+            maxLines=3,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().testTag("tometo_chat"),
+            keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),
+            keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={send(input)}))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+            if(job==null) Button(onClick={send(input)},enabled=input.isNotBlank(),modifier=Modifier.testTag("chat_send")){Text("Send")}
+            else TextButton(onClick={job?.cancel()}) {Text("Cancel")}
+            TextButton(onClick={send(input,true)},enabled=input.isNotBlank() && job==null,modifier=Modifier.testTag("chat_play")){Text("Play")}
+            TextButton(onClick={find(input.trim())},enabled=input.isNotBlank() && job==null){Text("Search")}
             TextButton(onClick=voice,modifier=Modifier.testTag("search_modal_ai_action_button")){Text("Voice")}
         }
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick={send("কি সমস্যা")},enabled=job==null,modifier=Modifier.testTag("diagnose")){Text("সমস্যা দেখো")}
+            OutlinedButton(onClick={action("settings")}){Text("Settings")}
+            OutlinedButton(onClick={action("reset_pet")}){Text("Reset Tometo")}
+            TextButton(onClick={messages.clear()}){Text("Clear chat")}
+        }
         if(hub.key.isBlank()) TextButton(onClick=configure){Text("Connect Google AI Studio")}
-        else Text("Send uses Gemini for music requests. Search goes directly to the music source.",style=MaterialTheme.typography.bodySmall)
+        else Text("Send shares your request, recent chat and app status with Gemini. Play tries the title directly.",
+            style=MaterialTheme.typography.bodySmall)
         com.example.recognition.Identify(find)
     }
 }
