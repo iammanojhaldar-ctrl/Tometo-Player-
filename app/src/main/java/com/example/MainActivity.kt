@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -353,6 +354,7 @@ private fun TometoPlayerApp(
             }
         }
     }
+    val keyboardVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
     val ownHeader = destination == AppDestination.TOMETO || destination == AppDestination.SEARCH
     val backdrop = rememberGraphicsLayer()
     val search: (String) -> Unit = { q ->
@@ -391,7 +393,7 @@ private fun TometoPlayerApp(
             bottomBar = {
                 if(destination!=AppDestination.PLAYER) FloatingDock(destination,backdrop,
                     playbackState,
-                    ::go,viewModel::togglePlayPause,viewModel::skipNext,viewModel::toggleFavorite)
+                    ::go,viewModel::togglePlayPause,viewModel::skipNext,viewModel::toggleFavorite,hideMiniPlayer=keyboardVisible)
             }
         ) { innerPadding ->
             val top=innerPadding.calculateTopPadding()
@@ -480,6 +482,7 @@ private fun TometoPlayerApp(
                             triggerScanDevice()
                         },
                         onImportAudioFiles = triggerImportFiles,
+                        onFindSongs = { search("") },
                         modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
                     )
                 }
@@ -509,7 +512,7 @@ private fun TometoPlayerApp(
 
     if (showSettingsHub) {
         SettingsHubSheet(
-            hub=hub,openHub=openHub,useSearch={showSettingsHub=false;go(AppDestination.TOMETO)},
+            hub=hub,openHub=openHub,diagnostic={viewModel.diagnosticsForSettings()},useSearch={showSettingsHub=false;go(AppDestination.TOMETO)},
             selectedPaletteId = selectedPaletteId,
             activePalette = activePalette,
             isScanningDevice = isScanningDevice,

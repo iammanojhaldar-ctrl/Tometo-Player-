@@ -85,6 +85,7 @@ fun LibraryScreen(
     onRemoveTrackFromPlaylist: (Long, String) -> Unit,
     onScanDeviceMusic: () -> Unit,
     onImportAudioFiles: () -> Unit,
+    onFindSongs: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalTometoPalette.current
@@ -224,7 +225,7 @@ fun LibraryScreen(
                             .testTag("library_search_input")
                     )
 
-                    IconButton(
+                    if(selectedFilter==LibraryFilter.DEVICE) IconButton(
                         onClick = onScanDeviceMusic,
                         modifier = Modifier.testTag("library_scan_button")
                     ) {
@@ -235,7 +236,7 @@ fun LibraryScreen(
                         )
                     }
 
-                    IconButton(
+                    if(selectedFilter in listOf(LibraryFilter.DEVICE, LibraryFilter.IMPORTED)) IconButton(
                         onClick = onImportAudioFiles,
                         modifier = Modifier.testTag("library_import_button")
                     ) {
@@ -276,47 +277,45 @@ fun LibraryScreen(
                 }
 
                 if (tracks.isEmpty()) {
+                    val searching = searchQuery.isNotBlank()
+                    val title = if(searching) "No matching tracks" else when(selectedFilter) {
+                        LibraryFilter.DEVICE -> "No phone music yet"
+                        LibraryFilter.IMPORTED -> "No imported songs"
+                        LibraryFilter.ONLINE -> "No saved YouTube songs"
+                        LibraryFilter.FAVORITES -> "No favorites yet"
+                    }
+                    val detail = if(searching) "Try another title or clear the search." else when(selectedFilter) {
+                        LibraryFilter.DEVICE -> "Scan your phone to find music."
+                        LibraryFilter.IMPORTED -> "Choose audio files from your phone."
+                        LibraryFilter.ONLINE -> "Search for songs on YouTube and play or save them."
+                        LibraryFilter.FAVORITES -> "Tap a heart on any song to save it here."
+                    }
+                    val button = if(searching) "Clear search" else when(selectedFilter) {
+                        LibraryFilter.DEVICE -> "Scan music"
+                        LibraryFilter.IMPORTED -> "Import audio"
+                        else -> "Find songs"
+                    }
+                    val click = if(searching) { { onSearchQueryChange("") } } else when(selectedFilter) {
+                        LibraryFilter.DEVICE -> onScanDeviceMusic
+                        LibraryFilter.IMPORTED -> onImportAudioFiles
+                        else -> onFindSongs
+                    }
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
+                        modifier = Modifier.fillMaxSize()
                             .padding(bottom = bottomInsetPadding.calculateBottomPadding()),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(24.dp)
+                            modifier = Modifier.padding(16.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MusicOff,
-                                contentDescription = null,
-                                tint = palette.textMuted,
-                                modifier = Modifier.size(48.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.empty_library_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.text15
-                            )
-                            Text(
-                                text = stringResource(R.string.empty_library_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Button(
-                                onClick = onImportAudioFiles,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = palette.accent5,
-                                    contentColor = palette.onAccent
-                                ),
-                                shape = RoundedCornerShape(24.dp),
-                                modifier = Modifier.height(48.dp)
-                            ) {
-                                Icon(Icons.Rounded.FolderOpen, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.action_import_audio))
-                            }
+                            Text(title, style=MaterialTheme.typography.titleMedium,color=palette.text15)
+                            Text(detail, style=MaterialTheme.typography.bodySmall,color=palette.textMuted)
+                            Button(onClick=click, colors=ButtonDefaults.buttonColors(
+                                containerColor=palette.accent5,contentColor=palette.onAccent),
+                                shape=RoundedCornerShape(24.dp),
+                                modifier=Modifier.height(48.dp).testTag("library_empty_action")) { Text(button) }
                         }
                     }
                 } else {

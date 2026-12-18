@@ -6,12 +6,13 @@ For the Android preview, read [the adapter guide](online-sources/README.md). The
 
 Tap Tometo or the tomato to open keyboard chat. Greetings and song search can run without Gemini. Try “Gaan khojo” and then enter the title. Send “Play” followed by a song title to request playback. Ask for help to check connectivity, playback and permissions. Send uses local commands first, then Gemini for music requests. Use Search for a manual lookup. Voice uses the same key. Playback requests with no local or saved match may send the query to YouTube and try up to three candidates in the preview. Only confirmed playback counts as success. Diagnostic context and recent chat can be sent to Gemini for assistance. For Identify, the microphone captures up to eight seconds after permission. Tometo sends a derived signature to Shazam. The unofficial interface may be unavailable. This is a preview, and a match or a playable recording is not guaranteed. The adapted Metrolist generator and regression test are GPL-3.0, with upstream attribution and license in app/src/main/assets/third_party/Metrolist.txt. Check license compatibility and provide corresponding source when distributing.
 
-## Layout and controls in 2.0
+## Layout and controls in 2.1
 
 - Library → History lists each available song once, most recent first. It is independent of the 20-item recent mix. YouTube listens are recorded by the playback service once audio starts, including while the app screen is closed. Private listening hides the list and skips new plays. Replaying YouTube needs an internet connection. Only metadata and the stable track ID are saved.
 
 - Search is a full-screen tab. After a short typing pause, Search sends the entered title to YouTube. Library brings together phone music, imported files, YouTube items, favorites, mixes and history. Tometo has a dedicated bottom tab. Tometo offers keyboard commands and a voice shortcut after key setup. Tap Identify Music in the home header, either search field or the AI header. Android may ask for microphone permission.
-- The main player opens from the Home mini-player. Tap or drag the waveform to seek. Use the top menu for cover art, queue, playlists and audio tools. EQ is shown when supported. Theme choices are in Settings.
+- The main player opens from the mini-player on any tab. The mini-player hides during keyboard entry. Tap or drag the waveform to seek. Use the top menu for cover art, queue, playlists and audio tools. EQ is shown when supported. Theme choices are in Settings.
+- Tometo saves the last 100 chat exchanges in a separate local Room database. Settings can delete saved conversations; private listening hides saved chats and skips new chat history. Music metadata is independent. Chat history and the Gemini credential are excluded from system backup. Settings → Check app status reports local connectivity, permissions and player readiness without contacting online services.
 - The player has no separate lyrics service. External search appears for usable input. Provider availability, app installation, Android permissions and connectivity govern live actions.
 
 ## Trying the preview

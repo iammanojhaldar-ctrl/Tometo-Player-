@@ -75,6 +75,7 @@ private enum class SettingsModalPage {
 fun SettingsHubSheet(
     hub:MusicAI,
     openHub:Boolean,
+    diagnostic:()->String,
     useSearch:()->Unit,
     selectedPaletteId: String,
     activePalette: TometoPalette,
@@ -95,6 +96,8 @@ fun SettingsHubSheet(
     onImportAudioFiles: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    var report by remember { mutableStateOf<String?>(null) }
     var page by remember { mutableStateOf(if(openHub) SettingsModalPage.MULTI_AI_HUB else SettingsModalPage.MAIN) }
 
     BackHandler {
@@ -107,6 +110,14 @@ fun SettingsHubSheet(
     val palette = LocalTometoPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isAutoSelected = selectedPaletteId == TometoPalettes.SYSTEM_AUTO_PALETTE_ID
+
+    if(confirmDelete) androidx.compose.material3.AlertDialog(
+        onDismissRequest={confirmDelete=false},
+        title={Text("Delete saved chat history?")},
+        text={Text("This removes Tometo's saved conversations from this phone. Music, likes and listening history stay unchanged.")},
+        confirmButton={TextButton(onClick={confirmDelete=false;hub.clearSavedChat()},modifier=Modifier.testTag("confirm_delete_chat")) {Text("Delete")}},
+        dismissButton={TextButton(onClick={confirmDelete=false}) {Text("Cancel")}}
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -255,7 +266,15 @@ fun SettingsHubSheet(
                     PreferenceSwitch("Show Tometo","Tap to chat or drag to move.",showPet,onPet)
                     if(showPet) PreferenceSwitch("Roam freely","Rest in place when turned off.",roaming,onRoaming)
                     Text("Guest · On this device",style=MaterialTheme.typography.titleMedium,color=palette.text15)
-                    PreferenceSwitch("Private listening","Skip play history and recent picks on this phone.",privateMode,onPrivate)
+                    PreferenceSwitch("Private listening","Hide listening and chat history; do not save new plays or chats.",privateMode,onPrivate)
+                    Text("The last 100 chat exchanges are stored on this phone.",style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
+                    if(hub.savedCount>0) TextButton(onClick={confirmDelete=true},enabled=hub.ready,modifier=Modifier.testTag("delete_chat_history")) { Text("Delete saved chat history") }
+                    if(hub.historyError) Text("Chat storage could not be read or written.",color=palette.textSecondary)
+                    TextButton(onClick={report=diagnostic()},modifier=Modifier.testTag("settings_diagnostics")) { Text("Check app status") }
+                    report?.let { status ->
+                        Text(status,style=MaterialTheme.typography.bodyMedium,color=palette.text15,modifier=Modifier.testTag("diagnostic_report"))
+                        TextButton(onClick={report=null}) { Text("Hide status") }
+                    }
                     Text("Save likes, playlists and the last 20 plays in a plain JSON file. Private mode skips history. Audio files, imports and keys are excluded. Restore matches available songs and skips existing playlists.",
                         style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {

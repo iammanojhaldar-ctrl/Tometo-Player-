@@ -6,6 +6,7 @@ import com.example.player.PlaybackService
 import org.junit.rules.ExternalResource
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -74,7 +75,7 @@ class SearchEntryTest {
         screen.onNodeWithTag("chat_play").assertDoesNotExist()
         screen.onNodeWithTag("search_modal_ai_action_button").assertDoesNotExist()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("পরের গান")
-        screen.onNodeWithTag("chat_send").performClick()
+        awaitSend()
         screen.onNodeWithTag("chat_reply").assertIsDisplayed()
         screen.onNodeWithTag("identify_music").assertIsDisplayed().assertIsEnabled()
     }
@@ -83,17 +84,81 @@ class SearchEntryTest {
         screen.onNodeWithTag("nav_tometo_button").performClick()
         fun send(text:String) {
             screen.onNodeWithTag("tometo_chat").performTextReplacement(text)
-            screen.onNodeWithTag("chat_send").performClick()
+            awaitSend()
         }
         send("hi")
-        screen.onNodeWithTag("chat_reply").assertTextContains("হাই",substring=true)
+        waitReply("হাই")
         send("Gaan khojo")
-        screen.onNodeWithTag("chat_reply").assertTextContains("কোন গান",substring=true)
+        waitReply("কোন গান")
         send("mon mane na gaan")
+        screen.waitUntil(10000){screen.onAllNodesWithTag("online_query").fetchSemanticsNodes().isNotEmpty()}
         screen.onNodeWithTag("online_query").assertTextContains("mon mane na")
         if(com.example.sources.youtubeProvider!=null)
             screen.onNodeWithTag("yt_status").assertTextContains("Offline",substring=true)
         screen.onNodeWithTag("search_tab_ai_search").assertDoesNotExist()
+    }
+
+    private fun awaitSend() {
+        screen.waitUntil(10000) {
+            screen.onAllNodes(hasTestTag("chat_send") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        screen.onNodeWithTag("chat_send").performClick()
+    }
+
+    private fun waitReply(text:String) {
+        screen.waitUntil(10000) {
+            screen.onAllNodes(hasTestTag("chat_reply") and hasText(text, substring=true)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun emptyFavoritesOpensSearchAndHidesImport() {
+        screen.onNodeWithTag("nav_library_button").performClick()
+        screen.onNodeWithTag("library_filter_favorites").performClick()
+        screen.onNodeWithTag("library_import_button").assertDoesNotExist()
+        screen.onNodeWithTag("library_scan_button").assertDoesNotExist()
+        screen.onNodeWithTag("library_empty_action").assertTextContains("Find songs").performClick()
+        screen.onNodeWithTag("online_query").assertIsDisplayed()
+    }
+
+    @Test fun chatPersistsAcrossTabsAndDiagnosticsAreReachable() {
+        screen.onNodeWithTag("nav_tometo_button").performClick()
+        screen.onNodeWithTag("tometo_chat").performTextReplacement("hi")
+        awaitSend()
+        waitReply("হাই")
+        screen.onNodeWithTag("nav_search_button").performClick()
+        screen.onNodeWithTag("nav_tometo_button").performClick()
+        waitReply("হাই")
+        screen.onNodeWithTag("nav_home_button").performClick()
+        screen.onNodeWithTag("top_bar_settings_button").performClick()
+        screen.onNodeWithTag("settings_diagnostics").performScrollTo().performClick()
+        screen.onNodeWithTag("diagnostic_report").performScrollTo().assertTextContains("Internet: offline.",substring=true)
+        screen.onNodeWithTag("delete_chat_history").performScrollTo().performClick()
+        screen.onNodeWithTag("confirm_delete_chat").performClick()
+        screen.onNodeWithTag("settings_close_button").performScrollTo().performClick()
+        screen.onNodeWithTag("nav_tometo_button").performClick()
+        screen.waitUntil(10000){screen.onAllNodesWithTag("chat_reply").fetchSemanticsNodes().isEmpty()}
+    }
+
+    @Test fun privateChatDoesNotReplaceSavedConversation() {
+        screen.onNodeWithTag("nav_tometo_button").performClick()
+        screen.onNodeWithTag("tometo_chat").performTextReplacement("hi")
+        awaitSend()
+        waitReply("হাই")
+        fun changePrivacy() {
+            screen.onNodeWithTag("nav_home_button").performClick()
+            screen.onNodeWithTag("top_bar_settings_button").performClick()
+            screen.onNodeWithTag("Private listening").performScrollTo().performClick()
+            screen.onNodeWithTag("settings_close_button").performScrollTo().performClick()
+            screen.onNodeWithTag("nav_tometo_button").performClick()
+        }
+        changePrivacy()
+        screen.onNodeWithTag("chat_reply").assertDoesNotExist()
+        screen.onNodeWithTag("tometo_chat").performTextReplacement("thanks")
+        awaitSend()
+        waitReply("স্বাগতম")
+        changePrivacy()
+        waitReply("হাই")
+        screen.onNodeWithText("thanks").assertDoesNotExist()
     }
 
     @Test fun receivingYouTubeLinkShowsOnlyCompatibleDestinations() {

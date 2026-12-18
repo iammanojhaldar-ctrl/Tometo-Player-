@@ -56,7 +56,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val _privateMode = MutableStateFlow(profile.getBoolean("private",false))
     val privateMode = _privateMode.asStateFlow()
     fun setPrivate(value:Boolean) {
-        if(value) musicAI.messages.clear()
+        musicAI.setPrivate(value)
         _privateMode.value = value
         profile.edit().putBoolean("private",value).apply()
     }
@@ -162,6 +162,29 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
         val info="online=$connected, mic=$mic, musicPermission=$media, keyPresent=${musicAI.key.isNotBlank()}, playerReady=${p.isControllerReady}, playing=${p.isPlaying}, buffering=${p.isBuffering}, volume=${(p.volume*100).toInt()}, mute=${p.isMuted}, equalizer=${p.eqPreset}, speed=${p.playbackSpeed}, theme=${selectedPaletteId.value}, private=${privateMode.value}, pet=${profile.getBoolean("pet",true)}, roam=${profile.getBoolean("roam",true)}, scanned=${allTracks.value.count{it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE}}, lastIssue=${issue.value}"
         return explanation(reason)+"\n"+info
+    }
+
+    fun diagnosticsForSettings(): String {
+        val app=getApplication<Application>()
+        val p=playbackState.value
+        val connected=hasConnection(app)
+        val mic=app.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==0
+        val media=app.checkSelfPermission(if(android.os.Build.VERSION.SDK_INT>=33)
+            android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE)==0
+        return listOf(
+            if(connected) "Internet: connected. Online service playback still needs a live test."
+            else "Internet: offline. Turn on Wi-Fi or mobile data for online music and Gemini.",
+            if(p.isControllerReady) "Player: ready" + if(p.isPlaying) " · Playing" else " · Idle or paused"
+            else "Player: connecting. If it stays disconnected, reopen the app.",
+            if(musicAI.key.isBlank()) "Gemini: add your AI Studio key in Settings."
+            else "Gemini: key configured. Send a chat request or start Voice to test the service.",
+            if(mic) "Microphone: granted. Try Voice and Identify Music near a playing song."
+            else "Microphone: permission needed for Voice and Identify Music.",
+            if(media) "Phone music: permission granted. Use Scan music to refresh."
+            else "Phone music: open Library → Phone → Scan music to grant permission.",
+            if(musicAI.historyError) "Chat storage: read or write failed." else "Chat storage: on this device.",
+            if(issue.value.isNotBlank()) "Last player issue: "+explanation(issue.value) else "No recent player error recorded."
+        ).joinToString("\n\n")
     }
 
     suspend fun playRequest(query:String):String {
@@ -303,7 +326,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    val musicAI = com.example.ui.components.MusicAI(application)
+    val musicAI = com.example.ui.components.MusicAI(application,viewModelScope,privateMode.value)
     private val voiceDjManager = VoiceDjManager(viewModelScope, voiceBridge)
     val voiceSessionState: StateFlow<VoiceSessionState> = voiceDjManager.sessionState
     val voiceEventLogs: StateFlow<List<VoiceEventLog>> = voiceDjManager.eventLogs

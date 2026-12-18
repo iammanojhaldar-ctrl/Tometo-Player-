@@ -24,6 +24,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalTometoPalette
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import com.example.data.ChatHistoryDatabase
+import com.example.data.ChatHistoryStore
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -158,8 +162,104 @@ internal object GeminiApi {
 }
 
 /** Secret is encrypted using a device-bound Android Keystore key; no plaintext fallback. */
-class MusicAI(context:Context) {
+class MusicAI(context:Context, private val scope:CoroutineScope, initiallyPrivate:Boolean) {
     val messages = mutableStateListOf<Pair<String,String>>()
+    private val store=ChatHistoryStore(ChatHistoryDatabase.get(context).chat())
+    private val storageLock=Mutex()
+    private var saved=emptyList<Pair<String,String>>()
+    private var privateChat=initiallyPrivate
+    private var revision=0
+    var ready by mutableStateOf(false)
+        private set
+    var historyError by mutableStateOf(false)
+        private set
+    var savedCount by mutableIntStateOf(0)
+        private set
+    var job by mutableStateOf<Job?>(null)
+        private set
+
+    init {
+        scope.launch {
+            try {
+                saved=store.load()
+                savedCount=saved.size
+                if(!privateChat) messages.addAll(saved)
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { historyError=true }
+            finally { ready=true }
+        }
+    }
+
+    // Keep replies alive when navigating between tabs. Never persist private turns.
+    fun setPrivate(value:Boolean) {
+        if(privateChat==value) return
+        revision++
+        job?.cancel()
+        job=null
+        privateChat=value
+        messages.clear()
+        if(!value) messages.addAll(saved)
+    }
+
+    fun clearSavedChat() {
+        if(!ready) return
+        revision++
+        job?.cancel()
+        job=null
+        ready=false
+        scope.launch {
+            try {
+                storageLock.withLock { store.clear() }
+                saved=emptyList()
+                savedCount=0
+                messages.clear()
+                historyError=false
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { historyError=true }
+            finally { ready=true }
+        }
+    }
+
+    private suspend fun persist(turns:List<Pair<String,String>>, token:Int) {
+        if(privateChat || token!=revision) return
+        saved=turns.takeLast(ChatHistoryStore.LIMIT)
+        savedCount=saved.size
+        val snapshot=saved
+        try {
+            storageLock.withLock { if(token==revision && !privateChat) store.save(snapshot) }
+            historyError=false
+        } catch(e:CancellationException) { throw e }
+        catch(_:Exception) { historyError=true }
+    }
+
+    fun submit(q:String, respond:suspend (String,String?)->String) {
+        if(!ready || job!=null || q.isBlank()) return
+        val token=revision
+        val prior=messages.takeLast(3).joinToString("\n"){ it.first+" → "+it.second }
+        val previous=messages.lastOrNull()?.second
+        if(messages.size>=ChatHistoryStore.LIMIT) messages.removeAt(0)
+        val pending=q to "…"
+        messages.add(pending)
+        val task=scope.launch(start=CoroutineStart.LAZY) {
+            val interrupted=q to "অনুরোধটি অসম্পূর্ণ রয়েছে। আবার চেষ্টা করতে পারো।"
+            try {
+                persist(messages.dropLast(1)+interrupted,token)
+                val answer=try { respond(prior,previous) }
+                catch(e:CancellationException) { throw e }
+                catch(e:Exception) { chatFailure(e) }
+                if(token==revision && messages.lastOrNull() === pending) {
+                    val completed=q to answer.substringBefore("\nonline=").ifBlank {ASK_TITLE}
+                    persist(messages.dropLast(1)+completed,token)
+                    if(token==revision && messages.lastOrNull() === pending) messages[messages.lastIndex]=completed
+                }
+            } finally {
+                if(token==revision && messages.lastOrNull() === pending) messages[messages.lastIndex]=interrupted
+                if(token==revision) job=null
+            }
+        }
+        job=task
+        task.start()
+    }
     private val prefs=context.getSharedPreferences("gemini_secret",Context.MODE_PRIVATE)
     private val alias="tometo.gemini.aes"
     private fun keystore()=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -267,10 +367,9 @@ internal fun localChat(q:String,previous:String?,find:(String)->Unit):String? {
 
 @Composable
 fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,find:(String)->Unit,voice:()->Unit) {
-    val scope=rememberCoroutineScope()
     val messages=hub.messages
     var input by remember { mutableStateOf("") }
-    var job by remember { mutableStateOf<Job?>(null) }
+    val job=hub.job
     val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
     val palette=LocalTometoPalette.current
@@ -278,17 +377,11 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
     LaunchedEffect(messages.size,history.maxValue){history.scrollTo(history.maxValue)}
     fun send(request:String) {
         val q=request.trim()
-        if(job!=null || q.isBlank()) return
+        if(!hub.ready || job!=null || q.isBlank()) return
         keyboard?.hide()
         input=""
         val key=hub.key
-        val prior=messages.takeLast(3).joinToString("\n"){ it.first+" → "+it.second }
-        val previous=messages.lastOrNull()?.second
-        if(messages.size>=18) messages.removeAt(0)
-        val pending=q to "…"
-        messages.add(pending)
-        val lookup=scope.launch(start=CoroutineStart.LAZY) {
-            val answer=try {
+        hub.submit(q) { prior,previous ->
                 val command=simpleCommand(q)
                 val title=directPlay(q)
                 val local=if(command==null && title==null) localChat(q,previous,find) else null
@@ -315,21 +408,11 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
                         }
                     }
                 }
-            } catch(e:CancellationException){throw e}
-            catch(e:Exception){chatFailure(e)}
-            if(messages.lastOrNull() === pending)
-                messages[messages.lastIndex]=q to answer.substringBefore("\nonline=").ifBlank {ASK_TITLE}
         }
-        job=lookup
-        lookup.invokeOnCompletion {
-            if(messages.lastOrNull() === pending)
-                messages[messages.lastIndex]=q to "অনুরোধটি বাতিল হয়েছে।"
-            job=null
-        }
-        lookup.start()
     }
     Column(Modifier.fillMaxSize().testTag("pet_chat"),
         verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        if(hub.historyError) Text("Could not save or read chat history on this phone.",color=palette.textSecondary,style=MaterialTheme.typography.bodySmall)
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(history),
             verticalArrangement=Arrangement.spacedBy(6.dp)) {
             messages.forEachIndexed { i,(question,reply) ->
@@ -346,7 +429,7 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
             if(hub.key.isNotBlank() && job==null) IconButton(voice,Modifier.testTag("search_modal_ai_action_button")) {
                 Icon(Icons.Rounded.Mic,"Voice",tint=palette.accent5)
             }
-            if(job==null) IconButton({send(input)},Modifier.testTag("chat_send"),enabled=input.isNotBlank()) {
+            if(job==null) IconButton({send(input)},Modifier.testTag("chat_send"),enabled=hub.ready && input.isNotBlank()) {
                 Icon(Icons.Rounded.Send,"Send",tint=if(input.isBlank()) palette.textMuted else palette.accent5)
             } else IconButton({job?.cancel()}) {Icon(Icons.Rounded.Close,"Cancel")}
         }

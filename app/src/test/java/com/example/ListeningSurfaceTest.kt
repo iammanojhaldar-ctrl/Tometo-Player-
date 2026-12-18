@@ -78,6 +78,31 @@ class ListeningSurfaceTest {
         screen.runOnIdle { assertFalse(isDark); assertTrue(testSongs.any { it == chosen }) }
     }
 
+    @Test fun dockShowsMiniPlayerOnAllTabsButNotDuringTypingOrFullPlayer() {
+        var tab by mutableStateOf(AppDestination.HOME)
+        var typing by mutableStateOf(false)
+        var opened=false
+        var toggled=false
+        val state=PlaybackUiState(currentTrack=testSongs.first(), durationMs=120000)
+        screen.setContent {
+            TometoMusicTheme(palette=TometoPalettes.NightCyanDark) {
+                FloatingDock(tab,rememberGraphicsLayer(),state,{ opened=it==AppDestination.PLAYER },
+                    {toggled=true},{},{},hideMiniPlayer=typing)
+            }
+        }
+        for(destination in listOf(AppDestination.HOME,AppDestination.SEARCH,AppDestination.LIBRARY,AppDestination.TOMETO)) {
+            screen.runOnIdle { tab=destination }
+            screen.onNodeWithTag("mini_player_bar").assertIsDisplayed()
+            screen.onNodeWithTag("mini_player_play_pause_button").performClick()
+            screen.runOnIdle { assertTrue(toggled);toggled=false }
+        }
+        screen.onNodeWithTag("mini_player_bar").performClick()
+        screen.runOnIdle {assertTrue(opened); typing=true}
+        screen.onNodeWithTag("mini_player_bar").assertDoesNotExist()
+        screen.runOnIdle {typing=false;tab=AppDestination.PLAYER}
+        screen.onNodeWithTag("mini_player_bar").assertDoesNotExist()
+    }
+
     private fun capture(theme:String) {
         if(System.getenv("TOMETO_CAPTURE")!="1") return
         val image=screen.runOnIdle {

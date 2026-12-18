@@ -83,9 +83,9 @@ private fun BoxScope.RefractedLayer(backdrop: GraphicsLayer) {
 @Composable
 fun FloatingDock(destination: AppDestination, backdrop: GraphicsLayer, state:PlaybackUiState,
                  onNavigate:(AppDestination)->Unit,
-                 onToggle:()->Unit,onNext:()->Unit,onLike:(Track)->Unit) {
+                 onToggle:()->Unit,onNext:()->Unit,onLike:(Track)->Unit,hideMiniPlayer:Boolean=false) {
     val p=LocalTometoPalette.current
-    val track=state.currentTrack.takeIf {destination==AppDestination.HOME}
+    val track=state.currentTrack.takeIf {destination!=AppDestination.PLAYER && !hideMiniPlayer}
     val shape=RoundedCornerShape(30.dp)
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=13.dp, vertical=8.dp),
         contentAlignment=Alignment.Center) {
