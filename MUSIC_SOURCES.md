@@ -6,7 +6,9 @@ For the Android preview, read [the adapter guide](online-sources/README.md). The
 
 Tap the tomato to open keyboard chat. Send “Play” followed by a song title to request playback. Ask for help to check connectivity, playback and permissions. Send uses local commands first, then Gemini for music requests. Use Search → Online for a manual lookup. Voice uses the same key. Playback requests with no local or catalog match may send the query to YouTube and try up to three candidates in the preview. Only confirmed playback counts as success. Diagnostic context and recent chat can be sent to Gemini for assistance. For Identify, the microphone captures up to eight seconds after permission. Tometo sends a derived signature to Shazam. The unofficial interface may be unavailable. This is a preview, and a match or a playable recording is not guaranteed. The adapted Metrolist generator and regression test are GPL-3.0, with upstream attribution and license in app/src/main/assets/third_party/Metrolist.txt. Check license compatibility and provide corresponding source when distributing.
 
-## Layout and controls in 1.6
+## Layout and controls in 1.7
+
+- Library → History lists each available song once, most recent first. It is independent of the Home language filter and the 20-item recent mix. YouTube listens are recorded by the playback service once audio starts, including while the app screen is closed. Private listening hides the list and skips new plays. Replaying YouTube needs an internet connection. Only metadata and the stable track ID are saved.
 
 - Search is a full-screen tab. Library searches local files. Online handles catalog and provider results. Tometo offers keyboard commands and a voice shortcut after key setup. Tap Identify Music in the home header, either search field or the AI header. Android may ask for microphone permission.
 - The main player opens from the Home mini-player. Tap or drag the waveform to seek. Use the top menu for cover art, queue, playlists and audio tools. EQ is shown when supported. Theme choices are in Settings.

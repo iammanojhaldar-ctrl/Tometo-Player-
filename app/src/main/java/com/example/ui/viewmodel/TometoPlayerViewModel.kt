@@ -76,8 +76,9 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
             _statusBanner.value=explanation(issue.value)
         },
         onTrackChanged = { track ->
-            if (!privateMode.value && track.sourceType != AudioSourceType.IMPORTED_DOCUMENT) viewModelScope.launch {
-                repository.rememberYouTube(track)
+            // YouTube history belongs to the service, which keeps playing after this UI closes.
+            if (!privateMode.value && !track.id.startsWith("yt_") &&
+                track.sourceType != AudioSourceType.IMPORTED_DOCUMENT) viewModelScope.launch {
                 repository.recordPlay(track.id)
             }
         }
@@ -88,6 +89,9 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
 
     val playlists: StateFlow<List<PlaylistWithTracks>> = repository.playlists
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val historyIds = database.musicDao().observeHistoryIds()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val recentTracks: StateFlow<List<Track>> = repository.recentTracks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

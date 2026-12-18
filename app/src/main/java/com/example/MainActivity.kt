@@ -198,6 +198,7 @@ private fun TometoPlayerApp(
     val online = onlineState()
     val privateMode by viewModel.privateMode.collectAsStateWithLifecycle()
     val counts by viewModel.popular.collectAsStateWithLifecycle()
+    val historyIds by viewModel.historyIds.collectAsStateWithLifecycle()
     val history by viewModel.recentTracks.collectAsStateWithLifecycle()
     val recent=if(privateMode) emptyList() else history
     val profile = remember { context.getSharedPreferences("tometo_profile",android.content.Context.MODE_PRIVATE) }
@@ -464,6 +465,8 @@ private fun TometoPlayerApp(
                 AppDestination.LIBRARY,
                 AppDestination.PLAYLISTS -> {
                     LibraryScreen(
+                        historyIds = if(privateMode) emptyList() else historyIds,
+                        privateMode = privateMode,
                         allTracks = allTracks,
                         tracks = filteredTracks,
                         playlists = playlists,

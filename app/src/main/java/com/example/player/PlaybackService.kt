@@ -15,6 +15,46 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.example.MainActivity
+import androidx.media3.common.MediaItem
+import androidx.room.withTransaction
+import com.example.data.MusicDatabase
+import com.example.data.MusicRepository
+import com.example.sources.YouTubeAudio
+import kotlinx.coroutines.*
+import android.content.Context
+
+internal class YouTubeHistory(context: Context, private val db: MusicDatabase) {
+    private val repository = MusicRepository(context.applicationContext, db.musicDao())
+    private val prefs = context.getSharedPreferences("tometo_profile", Context.MODE_PRIVATE)
+    private var lastId: String? = null
+
+    fun transition() { lastId = null }
+
+    fun started(item: MediaItem, duration: Long, playing: Boolean): Job? {
+        if (!playing || lastId == item.mediaId) return null
+        val id = YouTubeAudio.idForMedia(item.localConfiguration?.uri?.toString() ?: return null) ?: return null
+        if (item.mediaId != "yt_$id") return null
+        lastId = item.mediaId
+        if (prefs.getBoolean("private", false)) return null
+        val metadata = item.mediaMetadata
+        val track = YouTubeAudio.track(id, metadata.title?.toString().orEmpty(),
+            metadata.artist?.toString().orEmpty(), duration)
+        // Finish the short disk write even if Android releases the session.
+        return writes.launch {
+            try {
+                db.withTransaction {
+                    repository.rememberYouTube(track)
+                    repository.recordPlay(track.id)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { android.util.Log.w("Tometo", "Could not save playback history", e) }
+        }
+    }
+
+    private companion object {
+        val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    }
+}
 
 class PlaybackService : MediaSessionService() {
 
@@ -36,6 +76,18 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setHandleAudioBecomingNoisy(true)
             .build()
+
+        val history = YouTubeHistory(applicationContext, MusicDatabase.getInstance(applicationContext))
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                val changed = events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)
+                if (changed) history.transition()
+                if (changed || events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
+                    val item = player.currentMediaItem ?: return
+                    history.started(item, player.duration, player.isPlaying)
+                }
+            }
+        })
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP

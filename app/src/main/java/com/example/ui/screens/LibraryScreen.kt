@@ -59,11 +59,14 @@ import com.example.ui.theme.LocalTometoPalette
 
 private enum class LibraryTab(val label: String) {
     TRACKS("Tracks"),
-    PLAYLISTS("Mixes")
+    PLAYLISTS("Mixes"),
+    HISTORY("History")
 }
 
 @Composable
 fun LibraryScreen(
+    historyIds: List<String>,
+    privateMode: Boolean,
     allTracks: List<Track>,
     tracks: List<Track>,
     playlists: List<PlaylistWithTracks>,
@@ -134,7 +137,27 @@ fun LibraryScreen(
                 }
             }
 
-            if (activeTab == LibraryTab.PLAYLISTS) {
+            if (activeTab == LibraryTab.HISTORY) {
+                val played = androidx.compose.runtime.remember(historyIds, allTracks) {
+                    val catalog = allTracks.associateBy { it.id }
+                    historyIds.mapNotNull { catalog[it] }
+                }
+                if (played.isEmpty()) {
+                    Text(if (privateMode) "Private listening is on. Turn it off in Settings to view and save history."
+                        else "Songs you play will appear here, newest first.",
+                        color = palette.textSecondary, modifier = Modifier.padding(12.dp))
+                } else {
+                    LazyColumn(Modifier.weight(1f).testTag("listening_history"),
+                        contentPadding = PaddingValues(bottom = bottomInsetPadding.calculateBottomPadding() + 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(played, key = { it.id }) { track ->
+                            TrackRowItem(track, playbackState.currentTrack?.id == track.id, playbackState.isPlaying,
+                                { onPlayTrack(track, played) }, { onToggleFavorite(track) },
+                                { onAddToQueue(track) }, { onAddToPlaylist(track) })
+                        }
+                    }
+                }
+            } else if (activeTab == LibraryTab.PLAYLISTS) {
                 PlaylistsScreen(
                     allTracks = allTracks,
                     playlists = playlists,

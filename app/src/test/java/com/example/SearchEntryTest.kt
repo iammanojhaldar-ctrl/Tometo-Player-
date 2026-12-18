@@ -40,6 +40,8 @@ class SearchEntryTest {
         screen.onNodeWithTag("files_import").assertIsDisplayed()
         screen.onNodeWithTag("nav_library_button").performClick()
         screen.onNodeWithTag("library_screen").assertIsDisplayed()
+        screen.onNodeWithTag("library_tab_history").performClick()
+        screen.onNodeWithTag("library_tab_tracks").performClick()
         screen.onNodeWithTag("nav_home_button").performClick()
         screen.onNodeWithTag("tomato_mascot_button").performClick()
         screen.onNodeWithTag("tometo_chat").assertIsDisplayed()

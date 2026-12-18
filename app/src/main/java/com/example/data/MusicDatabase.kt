@@ -100,6 +100,9 @@ interface MusicDao {
     @Query("SELECT * FROM play_history ORDER BY playCount DESC, playedAt DESC LIMIT 20")
     fun observePopularHistory(): Flow<List<PlayHistoryEntity>>
 
+    @Query("SELECT trackId FROM play_history ORDER BY playedAt DESC, trackId")
+    fun observeHistoryIds(): Flow<List<String>>
+
     @Query("SELECT * FROM play_history ORDER BY playedAt DESC LIMIT 20")
     fun observeRecentHistory(): Flow<List<PlayHistoryEntity>>
 
