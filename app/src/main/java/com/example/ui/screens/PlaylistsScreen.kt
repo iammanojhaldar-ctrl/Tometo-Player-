@@ -178,7 +178,6 @@ fun PlaylistsScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(Brush.linearGradient(colors = palette.deckColors))
-                    .border(1.dp, palette.heart.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
                     .clickable { showFavoritesDetail = true }
                     .testTag("favorites_collection_card")
             ) {
@@ -191,8 +190,7 @@ fun PlaylistsScreen(
                         modifier = Modifier
                             .size(52.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(palette.heartBed)
-                            .border(1.5.dp, palette.heart, RoundedCornerShape(14.dp)),
+                            .background(palette.heartBed),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -238,7 +236,6 @@ fun PlaylistsScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .background(Brush.linearGradient(colors = palette.deckColors))
-                        .border(1.dp, palette.glassStroke, RoundedCornerShape(18.dp))
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
@@ -266,7 +263,6 @@ fun PlaylistsScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
                         .background(Brush.linearGradient(colors = palette.deckColors))
-                        .border(1.dp, palette.glassStroke, RoundedCornerShape(18.dp))
                         .clickable { selectedPlaylistId = playlist.id }
                         .testTag("playlist_card_${playlist.id}")
                 ) {
@@ -554,7 +550,6 @@ fun AddToPlaylistSheet(
                     color = palette.background50.copy(alpha = 0.7f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, palette.outlineSubtle, RoundedCornerShape(14.dp))
                         .clip(RoundedCornerShape(14.dp))
                         .clickable { onSelectPlaylist(playlist.id) }
                 ) {

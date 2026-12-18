@@ -52,9 +52,22 @@ fun onlineState(): Boolean {
     return updates.collectAsState(initial=hasConnection(context)).value
 }
 
-internal val languages = linkedMapOf("All" to "All", "Bengali" to "বাংলা", "Hindi" to "हिन्दी",
-    "Bhojpuri" to "भोजपुरी", "Kannada" to "ಕನ್ನಡ", "Malayalam" to "മലയാളം",
-    "Telugu" to "తెలుగు", "Odia" to "ଓଡ଼ିଆ")
+@Composable
+internal fun LanguagePills(tracks:List<Track>, language:String, select:(String)->Unit) {
+    val p=LocalTometoPalette.current
+    val available=OpenCatalog.recordings.map { it.language }.distinct().filter { key -> tracks.any { it.genre==key } }
+    if(available.isEmpty()) return
+    LazyRow(contentPadding=PaddingValues(horizontal=17.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        items(listOf("All")+available) { key ->
+            val active=language==key
+            Box(Modifier.clip(CircleShape).background(if(active)p.accent5 else p.hoverWash)
+                .clickable {select(key)}.testTag("language_"+key).heightIn(min=44.dp)
+                .padding(horizontal=17.dp,vertical=6.dp),contentAlignment=Alignment.Center) {
+                Text(key,style=MaterialTheme.typography.labelLarge,color=if(active)p.onAccent else p.text15,fontWeight=FontWeight.SemiBold)
+            }
+        }
+    }
+}
 
 internal fun homePool(all: List<Track>, online: Boolean, language: String): List<Track> {
     if (online) {
@@ -72,21 +85,22 @@ internal fun dailyQueue(pool:List<Track>, day:Int, recent:List<Track>) =
 fun Discover(
     tracks: List<Track>, recent: List<Track>, popular: List<Track>, state: PlaybackUiState,
     online: Boolean, language: String, selected: (String)->Unit,
-    list: LazyListState, bottom: Dp, onPlay: (Track,List<Track>)->Unit, onResume:()->Unit,
-    onFiles:()->Unit, onSearch:(String)->Unit, onPick:()->Unit, modifier:Modifier=Modifier
+    list: LazyListState, bottom: Dp, onPlay: (Track,List<Track>)->Unit,
+    onFiles:()->Unit,  modifier:Modifier=Modifier
 ) {
     val p = LocalTometoPalette.current
     val day = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
     val pool = remember(tracks,online,language) { homePool(tracks,online,language) }
     val mix = remember(pool,day,recent) { dailyQueue(pool,day,recent) }
     val local = remember(tracks) { localQueue(tracks).filter { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE } }
-    val music = remember(tracks,online,local) {
-        (if(online) tracks else local).filterNot { it.sourceType==AudioSourceType.IMPORTED_DOCUMENT }
+    val library = local.filter { it.id!=state.currentTrack?.id && (!online || language=="All" || it.genre==language) }
+    val byId=library.associateBy {it.id}
+    val previous=recent.firstOrNull { song ->
+        song.id!=state.currentTrack?.id && tracks.any {it.id==song.id} &&
+        (song.id in byId || online && song.sourceType==AudioSourceType.ONLINE && (language=="All" || song.genre==language))
     }
-    val previous = remember(recent,music) { recent.filter { it in music } }
-    val trending = remember(popular,music) { popular.filter { it in music } }
-    val artists = remember(music) { music.filter { it.artist!="Unknown Artist" }.groupBy { it.artist } }
-    val songs = remember(music,day) { music.shuffled(Random(day+2)) }
+    val trending=popular.mapNotNull {byId[it.id]}.filterNot {it.id==previous?.id}.distinctBy {it.id}.take(12)
+    val personal=library.filterNot {it.id==previous?.id || it in trending}
     val emptyDevice = !online && local.none { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE }
     Box(modifier.fillMaxSize(), contentAlignment=Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max=820.dp).fillMaxSize().testTag("discover"),state=list,
@@ -96,7 +110,7 @@ fun Discover(
                 Box(Modifier.fillMaxWidth().padding(horizontal=17.dp).heightIn(min=196.dp)
                     .liquid(p,29.dp).testTag("daily_mix")) {
                     SleeveScene(day, Modifier.matchParentSize(),hero=true)
-                    Column(Modifier.fillMaxWidth(.64f).padding(start=21.dp,top=19.dp,bottom=18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(start=14.dp,end=10.dp,top=19.dp,bottom=18.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Icon(if(online) Icons.Rounded.AutoAwesome else Icons.Rounded.OfflineBolt, null,
                                 Modifier.size(16.dp),tint=p.accent5)
@@ -111,128 +125,60 @@ fun Discover(
                         Text(when{
                             emptyDevice -> "Scan your phone for music"
                             !online -> "${pool.size} on this device"
-                            language!="All" -> languages[language].orEmpty()+"  ·  "+pool.size+" tracks"
+                            language!="All" -> language+"  ·  "+pool.size+" tracks"
                             else -> "Across seven languages"
                         },color=p.textSecondary,style=MaterialTheme.typography.bodyMedium,maxLines=2)
                         Spacer(Modifier.height(19.dp))
-                        Button(onClick={mix.firstOrNull()?.let { onPlay(it,mix) }},enabled=mix.isNotEmpty(),
+                        if(mix.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically) {
+                        Button(onClick={onPlay(mix.first(),mix)},
                             modifier=Modifier.heightIn(min=46.dp).testTag("play_daily_mix"),
                             colors=ButtonDefaults.buttonColors(containerColor=p.accent5,contentColor=p.onAccent),
-                            contentPadding=PaddingValues(horizontal=16.dp)) {
+                            contentPadding=PaddingValues(horizontal=10.dp)) {
                             Icon(Icons.Rounded.PlayArrow,null,Modifier.size(22.dp))
                             Spacer(Modifier.width(5.dp))
                             Text("Play mix",fontWeight=FontWeight.Bold)
                         }
-                    }
-                }
-            }
-            if(online) item("languages") {
-                LazyRow(contentPadding=PaddingValues(horizontal=17.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    items(languages.keys.toList()) { key ->
-                        val on=language==key
-                        Box(Modifier.clip(CircleShape).background(if(on)p.accent5 else p.hoverWash)
-                            .border(1.dp, if(on)p.accent5 else p.glassStroke,CircleShape)
-                            .clickable { selected(key) }.testTag("language_"+key).heightIn(min=42.dp)
-                            .padding(horizontal=17.dp, vertical=6.dp),contentAlignment=Alignment.Center) {
-                            Text(languages.getValue(key), style=MaterialTheme.typography.labelLarge,
-                                color=if(on)p.onAccent else p.text15, fontWeight=FontWeight.SemiBold)
+                        if(mix.size>1) TextButton(onClick={
+                            val song=mix.filterNot {it.id==state.currentTrack?.id}.ifEmpty {mix}.random()
+                            onPlay(song,mix)
+                        },contentPadding=PaddingValues(horizontal=6.dp),modifier=Modifier.testTag("surprise")) {
+                            Text("Surprise me",color=p.text15)
+                        }
                         }
                     }
                 }
-            } else if(emptyDevice) item("local_permission") {
-                TextButton(onClick=onFiles,modifier=Modifier.padding(horizontal=13.dp)) {
-                    Icon(Icons.Rounded.Folder,null)
-                    Text("   Find songs on this phone")
-                }
             }
-            if(previous.isNotEmpty()) item("continue") {
-                val song=previous.first()
-                ShelfTitle("Continue listening")
+            if(online) item("languages") {LanguagePills(tracks.filter {it.id in OpenCatalog.byId},language,selected)}
+            if(emptyDevice) item { TextButton(onFiles) {Text("Find songs on this phone")} }
+            if(previous!=null) item("continue") {
+                ShelfTitle("Pick up where you left off")
                 Row(Modifier.fillMaxWidth().padding(horizontal=17.dp).liquid(p,20.dp)
-                    .clickable { if(song.id==state.currentTrack?.id) onResume() else onPlay(song,previous) }
-                    .padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    AlbumArtwork(song,Modifier.size(52.dp),12.dp)
+                    .clickable { onPlay(previous,listOf(previous)) }.padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                    AlbumArtwork(previous,Modifier.size(52.dp),12.dp)
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) { SongCaption(song) }
-                    Icon(if(song.id==state.currentTrack?.id && state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        "Continue",Modifier.padding(8.dp),tint=p.accent5)
+                    Column(Modifier.weight(1f)) { SongCaption(previous) }
+                    Text(formatDuration(previous.durationMs),color=p.textMuted)
+                    Icon(Icons.Rounded.PlayArrow,"Play",Modifier.padding(8.dp),tint=p.accent5)
                 }
             }
-            item("made_for_you") {
-                val title=if(online && language!="All") languages[language].orEmpty() + " picks" else "Made for you"
-                ShelfTitle(title,if(online)"Search" else "My files") {
-                    if(online) onSearch(if(language=="All") "" else "$language songs") else onFiles()
-                }
-                if (mix.isNotEmpty()) SongRail(mix,onPlay) else Text("No songs yet. Scan your device or import music.", color=p.textSecondary, modifier=Modifier.padding(horizontal=18.dp))
-            }
-            item("choice") {
-                Row(Modifier.fillMaxWidth().padding(horizontal=17.dp).liquid(p,22.dp)
-                    .clickable(onClick=onPick).testTag("tometo_choice").padding(15.dp),
-                    verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(p.accent5.copy(.14f)),
-                        contentAlignment=Alignment.Center) { Icon(Icons.Rounded.AutoAwesome,null,tint=p.accent5) }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Tometo’s choice",fontWeight=FontWeight.Bold,color=p.text15)
-                        Text("Pick a song for me",style=MaterialTheme.typography.bodySmall,color=p.textSecondary)
-                    }
-                    Icon(Icons.Rounded.ArrowForward,"Pick a song",tint=p.accent5)
-                }
+            if(personal.isNotEmpty()) item("made_for_you") {
+                ShelfTitle("Made for you")
+                SongRail(dailyQueue(personal,day,recent),onPlay)
             }
             if(trending.isNotEmpty()) item("top") {
                 ShelfTitle("Trending in your library")
-                SongRail(trending.take(12),onPlay)
-            }
-            if(songs.isNotEmpty()) item("moods") {
-                ShelfTitle("Mood & moments")
-                LazyRow(contentPadding=PaddingValues(horizontal=17.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    items(listOf("Slow evenings","Morning light","Unwind")) { label ->
-                        val queue = when(label) {
-                            "Slow evenings" -> songs.filter { it.genre in setOf("Bengali","Neo-Soul","Chillstep","Ambient Pop") }
-                            "Morning light" -> songs.filter { it.genre in setOf("Kannada","Electronic","Telugu","Odia") }
-                            else -> songs.filter { it.genre in setOf("Hindi","Malayalam","Bhojpuri","Ambient Pop") }
-                        }.ifEmpty { songs }
-                        Box(Modifier.width(166.dp).height(94.dp).clip(RoundedCornerShape(18.dp))
-                            .clickable { queue.firstOrNull()?.let{ onPlay(it,queue) } }) {
-                            SleeveScene(label.hashCode(),Modifier.matchParentSize())
-                            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xD607101B)))))
-                            Text(label,color=Color.White,fontWeight=FontWeight.Bold,
-                                modifier=Modifier.align(Alignment.BottomStart).padding(12.dp))
-                        }
-                    }
-                }
-            }
-            if(artists.isNotEmpty()) item("artists") {
-                ShelfTitle("Discover artists")
-                LazyRow(contentPadding=PaddingValues(horizontal=17.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                    items(artists.keys.take(20)) { artist ->
-                        val queue = artists.getValue(artist)
-                        Column(Modifier.width(102.dp).clickable { onPlay(queue.first(),queue) },
-                            horizontalAlignment=Alignment.CenterHorizontally) {
-                            AlbumArtwork(queue.first(),Modifier.size(84.dp).clip(CircleShape),44.dp)
-                            Spacer(Modifier.height(7.dp))
-                            Text(artist,style=MaterialTheme.typography.labelLarge,maxLines=1,color=p.text15,
-                                overflow=TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-            if(previous.size>1) item("recent") {
-                ShelfTitle("Recently played")
-                SongRail(previous.drop(1),onPlay)
+                SongRail(trending,onPlay)
             }
         }
     }
 }
 
-@Composable private fun ShelfTitle(title:String, action:String?=null,onClick:()->Unit={}) {
+@Composable private fun ShelfTitle(title:String) {
     val p=LocalTometoPalette.current
     Row(Modifier.fillMaxWidth().padding(start=18.dp,end=14.dp,bottom=11.dp),
         verticalAlignment=Alignment.CenterVertically) {
         Text(title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,
             fontSize=21.sp,letterSpacing=(-.7).sp,color=p.text15)
-        if(action!=null) Text(action,Modifier.clip(CircleShape).clickable(onClick=onClick)
-            .padding(horizontal=6.dp,vertical=6.dp),color=p.accent5,style=MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -251,7 +197,7 @@ fun Discover(
                 Box {
                     AlbumArtwork(song,Modifier.size(141.dp),19.dp)
                     Box(Modifier.align(Alignment.BottomEnd).padding(9.dp).size(33.dp)
-                        .clip(CircleShape).background(Color(0xB4111A23)).border(1.dp,Color.White.copy(.36f),CircleShape),
+                        .clip(CircleShape).background(Color(0xB4111A23)),
                         contentAlignment=Alignment.Center) {Icon(Icons.Rounded.PlayArrow,null,Modifier.size(20.dp),tint=Color.White)}
                 }
                 Spacer(Modifier.height(8.dp))

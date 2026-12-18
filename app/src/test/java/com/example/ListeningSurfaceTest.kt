@@ -55,9 +55,9 @@ class ListeningSurfaceTest {
                     }) {
                         TometoOceanBackdrop()
                         Discover(OpenCatalog.tracks,emptyList(),emptyList(),state,true,language,{language=it},
-                            rememberLazyListState(),150.dp,{t,_->chosen=t},{},{},{},{},Modifier.padding(top=66.dp))
+                            rememberLazyListState(),150.dp,{t,_->chosen=t},{},Modifier.padding(top=66.dp))
                     }
-                    AppHeader(AppDestination.HOME,{}, {}, {isDark=!isDark},{},{})
+                    AppHeader(AppDestination.HOME,{}, {}, {},{},state.currentTrack,{})
                     Box(Modifier.align(Alignment.BottomCenter)) {
                         FloatingDock(AppDestination.HOME,layer,state,{},{},{},{},{})
                     }
@@ -68,7 +68,8 @@ class ListeningSurfaceTest {
         screen.onNodeWithTag("tomato_mascot_button").assertIsDisplayed()
         screen.onNodeWithTag("nav_files_button").assertIsDisplayed()
         capture("dark")
-        screen.onNodeWithTag("top_bar_theme_toggle").performClick()
+        screen.onNodeWithTag("top_bar_theme_toggle").assertDoesNotExist()
+        screen.runOnIdle {isDark=false}
         capture("light")
         val friend=screen.onNodeWithTag("tomato_mascot_button")
         val oldX = friend.fetchSemanticsNode().boundsInRoot.left

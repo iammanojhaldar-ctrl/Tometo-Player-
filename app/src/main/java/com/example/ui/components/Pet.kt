@@ -69,11 +69,11 @@ fun PetLayer(state:PlaybackUiState,large:Boolean,roam:Boolean,top:Dp,bottom:Dp,r
         val baseX = with(density) {
             when {
                 atStart -> 10.dp
-                large -> (maxWidth-heroWidth)*.5f + (heroWidth-side)*.862f
+                large -> (maxWidth-heroWidth)*.5f + (heroWidth-side)*.91f
                 else -> (maxWidth-side-17.dp).coerceAtLeast(0.dp)
             }.toPx()
         }
-        val baseY = with(density){(if(atStart) 8.dp else if(large) 134.dp else 93.dp).toPx()}
+        val baseY = with(density){(if(atStart) 8.dp else if(large) 91.dp else 93.dp).toPx()}
         fun position(): Offset {
             val active = roam && !moving && motion && !asleep
             val parked = atStart && x<0
@@ -117,35 +117,6 @@ fun PetLayer(state:PlaybackUiState,large:Boolean,roam:Boolean,top:Dp,bottom:Dp,r
                     "Electronic","Bhojpuri" -> 1.26f
                     else -> 1f
                 })
-        }
-    }
-}
-
-@Composable
-fun PetChat(onType:()->Unit,pick:Track?,online:Boolean,onChoose:()->Unit,onVoice:()->Unit,onReset:()->Unit,onClose:()->Unit) {
-    val p=LocalTometoPalette.current
-    val line=if(pick==null) "এখন কোনও গান নেই। ফোনের গান যোগ করো।" else if(online)"একটা গান বেছেছি, শুনবে?" else "নেট নেই। ফোনের গান শুনবে?"
-    Dialog(onDismissRequest=onClose) {
-        Column(Modifier.fillMaxWidth().liquid(p,28.dp,true).padding(20.dp).testTag("pet_chat"),
-            verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text("Tometo",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,color=p.text15)
-                IconButton(onClick=onClose){ Icon(Icons.Rounded.Close,"Close",tint=p.text15) }
-            }
-            Text(line,style=MaterialTheme.typography.titleMedium,color=p.text15)
-            if(pick!=null) Row(Modifier.fillMaxWidth().liquid(p,18.dp).clickable(onClick=onChoose)
-                .testTag("pet_play_pick").padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                AlbumArtwork(pick,Modifier.size(46.dp),12.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(pick.title,color=p.text15,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
-                    Text(pick.artist,color=p.textSecondary,maxLines=1,overflow=TextOverflow.Ellipsis)
-                }
-                Icon(Icons.Rounded.PlayArrow,"Play pick",tint=p.accent5)
-            }
-            OutlinedButton(onClick=onType,modifier=Modifier.fillMaxWidth().testTag("pet_type")) { Text("Type or identify music") }
-            Button(onClick=onVoice,modifier=Modifier.fillMaxWidth()) { Text("Talk to Tometo") }
-            TextButton(onClick=onReset,modifier=Modifier.fillMaxWidth().testTag("pet_reset")) { Text("Reset Tometo’s position") }
         }
     }
 }

@@ -16,7 +16,7 @@ class DiscoveryTest {
 
     @Test fun discoveryUsesRequestedLanguageAndSwitchesOffline() {
         assertEquals(web,homePool(tracks,true,"All"))
-        for(lang in languages.keys.drop(1)) {
+        for(lang in web.map { it.genre }.distinct()) {
             val chosen=homePool(tracks,true,lang)
             assertTrue(chosen.isNotEmpty() && chosen.all { it.genre==lang })
         }

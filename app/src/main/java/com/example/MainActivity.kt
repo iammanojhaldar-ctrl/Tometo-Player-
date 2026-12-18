@@ -33,6 +33,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -101,10 +102,10 @@ import com.example.ui.components.SettingsHubSheet
 import com.example.ui.components.TometoBrandLogo
 import com.example.ui.components.TometoMascotButton
 import com.example.ui.components.TometoOceanBackdrop
-import com.example.ui.components.TometoSearchSheet
+import com.example.ui.components.SearchScreen
 import com.example.ui.components.TrackOptionsSheet
 import com.example.ui.screens.AddToPlaylistSheet
-import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.AudioToolsSheet
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.NowPlayingScreen
 import com.example.ui.screens.QueueBottomSheet
@@ -183,14 +184,13 @@ private fun TometoPlayerApp(
     val voiceEventLogs by viewModel.voiceEventLogs.collectAsStateWithLifecycle()
 
     var destination by rememberSaveable { mutableStateOf(AppDestination.HOME) }
-    var isFocusMode by rememberSaveable { mutableStateOf(false) }
     var showNowPlayingTools by rememberSaveable { mutableStateOf(false) }
     var showVoiceDj by rememberSaveable { mutableStateOf(false) }
     val hub = viewModel.musicAI
     var openHub by rememberSaveable { mutableStateOf(false) }
     var showSettingsHub by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
-    var searchModalTab by rememberSaveable { mutableStateOf<SearchModalTab?>(null) }
+    var searchTab by rememberSaveable { mutableStateOf<SearchModalTab?>(null) }
     var lightboxTrack by remember { mutableStateOf<Track?>(null) }
     var optionsTrack by remember { mutableStateOf<Track?>(null) }
     var trackForPlaylistPicker by remember { mutableStateOf<Track?>(null) }
@@ -204,7 +204,6 @@ private fun TometoPlayerApp(
     var language by remember { mutableStateOf(profile.getString("language","All") ?: "All") }
     var showPet by remember { mutableStateOf(profile.getBoolean("pet",true)) }
     var roam by remember { mutableStateOf(profile.getBoolean("roam",true)) }
-    var petChat by remember { mutableStateOf(false) }
     var resetPet by rememberSaveable { mutableIntStateOf(0) }
     val homeList=rememberLazyListState()
     val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.roundToPx() }
@@ -212,29 +211,19 @@ private fun TometoPlayerApp(
         homeList.firstVisibleItemIndex == 0 && homeList.firstVisibleItemScrollOffset < threshold
     } }
     val onCover = destination == AppDestination.HOME && atHero
-    val petAtStart = showPet && !onCover && destination != AppDestination.PLAYER
     var beforePlayer by rememberSaveable { mutableStateOf(AppDestination.HOME) }
+    var autoQuery by remember { mutableStateOf<String?>(null) }
     fun go(next:AppDestination) {
         if (next == AppDestination.HOME && destination == next) homeList.requestScrollToItem(0)
         if(next==AppDestination.PLAYER && destination!=next) beforePlayer=destination
-        if(next!=AppDestination.PLAYER) isFocusMode=false
+        searchTab=null;autoQuery=null
         destination=next
     }
     BackHandler(enabled=destination!=AppDestination.HOME) {
-        if(isFocusMode) isFocusMode=false
-        else go(if(destination==AppDestination.PLAYER) beforePlayer else AppDestination.HOME)
-    }
-    val suggestions=remember(allTracks,online,language,recent,playbackState.currentTrack?.id,privateMode) {
-        val pool=homePool(allTracks,online,language)
-        if(privateMode) pool.sortedBy { it.id == playbackState.currentTrack?.id }
-        else listeningOrder(pool,recent,playbackState.currentTrack?.id)
-    }
-    fun playSuggestion() {
-        suggestions.firstOrNull()?.let { viewModel.playTrack(it,suggestions) }
-        petChat=false
+        go(if(destination==AppDestination.PLAYER) beforePlayer else AppDestination.HOME)
     }
     var modalQuery by rememberSaveable { mutableStateOf("") }
-    var autoQuery by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(viewModel) {
         viewModel.pendingSearch.collect { song ->
             if(song!=null) {
@@ -244,7 +233,7 @@ private fun TometoPlayerApp(
                 showSettingsHub=false
                 modalQuery=song
                 autoQuery=song
-                searchModalTab=if(online) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
+                searchTab=if(online) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
             }
         }
     }
@@ -255,7 +244,7 @@ private fun TometoPlayerApp(
         if (parsed != null) {
             modalQuery = parsed.url
             showSettingsHub = false
-            searchModalTab = SearchModalTab.ONLINE
+            searchTab = SearchModalTab.ONLINE
         } else {
             android.widget.Toast.makeText(context, "Share a YouTube or Spotify link", android.widget.Toast.LENGTH_SHORT).show()
         }
@@ -352,7 +341,7 @@ private fun TometoPlayerApp(
                 "roam_on","roam_off" -> {roam=cmd=="roam_on";profile.edit().putBoolean("roam",roam).apply()}
                 else -> {
                     viewModel.stopVoiceDj()
-                    showVoiceDj=false;searchModalTab=null;showSettingsHub=false;showNowPlayingTools=false
+                    showVoiceDj=false;searchTab=null;showSettingsHub=false;showNowPlayingTools=false
                     when(cmd) {
                         "home" -> go(AppDestination.HOME)
                         "files" -> go(AppDestination.FILES)
@@ -372,7 +361,7 @@ private fun TometoPlayerApp(
     val backdrop = rememberGraphicsLayer()
     val search: (String) -> Unit = { q ->
         modalQuery=q
-        searchModalTab=if(online) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
+        searchTab=if(online) SearchModalTab.ONLINE else SearchModalTab.LIBRARY
     }
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -401,10 +390,11 @@ private fun TometoPlayerApp(
                     }
                 }
             },
-            // Draw the header with the content so a dragged mascot can return to the wordmark.
-            topBar = { Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(66.dp)) },
+            // Reserve header space only for screens that share the app bar.
+            topBar = { Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(if(searchTab==null)66.dp else 0.dp)) },
             bottomBar = {
-                if(destination!=AppDestination.PLAYER) FloatingDock(destination,backdrop,playbackState,
+                if(destination!=AppDestination.PLAYER || searchTab!=null) FloatingDock(if(searchTab==null) destination else null,backdrop,
+                    playbackState,
                     ::go,{search("")},viewModel::togglePlayPause,viewModel::skipNext,viewModel::toggleFavorite)
             }
         ) { innerPadding ->
@@ -420,36 +410,52 @@ private fun TometoPlayerApp(
                     drawLayer(backdrop)
                 }) {
                     TometoOceanBackdrop()
-                    when (destination) {
+                    if(searchTab!=null) Box(Modifier.fillMaxSize().padding(top=top,bottom=bottom).consumeWindowInsets(innerPadding)) {
+                        searchTab?.let { tab ->
+                            SearchScreen(
+                                hub=hub,
+                                startSearch=autoQuery==modalQuery, handleAction=viewModel::typedAction,playRequest=viewModel::playRequest, findSong=viewModel::searchSong,
+                                activeTab = tab,
+                                query = modalQuery,
+                                tracks = allTracks,
+                                playbackState = playbackState,
+                                onSelectTab = { autoQuery=null;searchTab = it },
+                                onQueryChange = { autoQuery=null; modalQuery = it },
+                                onPlayTrack = { track, queue ->
+                                    viewModel.playTrack(track, queue)
+                                    if(playbackState.isControllerReady) go(AppDestination.PLAYER)
+                                },
+                                onToggleFavorite = viewModel::toggleFavorite,
+                                onAddToQueue = viewModel::addToQueueNext,
+                                onAddToPlaylist = { trackForPlaylistPicker = it },
+                                onOpenVoiceDj = { showVoiceDj = true },
+                                recent = recent,
+                                onExternalPlayback = viewModel::pauseForHandoff,
+                                onDismiss = { autoQuery=null; searchTab = null; modalQuery = "" }
+                            )
+                        }
+
+                    } else when (destination) {
                 AppDestination.HOME -> Discover(allTracks,recent,if(privateMode) emptyList() else counts,playbackState,
                     online,language,{ language=it;profile.edit().putString("language",it).apply() },
-                    homeList,bottom,viewModel::playTrack,viewModel::togglePlayPause,
-                    { go(AppDestination.FILES) },search,::playSuggestion,Modifier.padding(top=top))
+                    homeList,bottom,viewModel::playTrack,
+                    { go(AppDestination.FILES) },Modifier.padding(top=top))
                 AppDestination.FILES -> MyFiles(allTracks,playbackState,isScanningDevice,bottom,
                     triggerScanDevice,triggerImportFiles,viewModel::playTrack,viewModel::toggleFavorite,
                     viewModel::addToQueueNext,{trackForPlaylistPicker=it},Modifier.padding(top=top))
                 AppDestination.PLAYER -> {
-                    HomeScreen(
-                        allTracks = playbackState.queue.ifEmpty { localQueue(allTracks) },
+                    NowPlayingScreen(
                         playbackState = playbackState,
-                        isFocusMode = isFocusMode,
-                        bottomInsetPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding()),
-                        onPlayTrack = { track, queue ->
-                            viewModel.playTrack(track, queue)
-                        },
+                        bottomInsetPadding = PaddingValues(bottom=bottom),
+                        onTimer=viewModel::setSleepTimer,
                         onTogglePlayPause = viewModel::togglePlayPause,
                         onSkipPrevious = viewModel::skipPrevious,
                         onSkipNext = viewModel::skipNext,
                         onSeekTo = viewModel::seekTo,
                         onToggleShuffle = viewModel::toggleShuffle,
                         onCycleRepeat = viewModel::cycleRepeatMode,
-                        onSetVolume = viewModel::setVolume,
-                        onToggleMute = viewModel::toggleMute,
                         onToggleFavorite = viewModel::toggleFavorite,
-                        onToggleFocusMode = { isFocusMode = !isFocusMode },
-                        onOpenCoverZoom = { lightboxTrack = it },
-                        onOpenTrackOptions = { optionsTrack = it },
-                        onOpenAiSearch = { searchModalTab = SearchModalTab.AI_SEARCH },
+                        onOpenAiSearch = { searchTab = SearchModalTab.AI_SEARCH },
                         onOpenQueue = { showQueueSheet = true },
                         modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
                     )
@@ -483,42 +489,31 @@ private fun TometoPlayerApp(
                 }
                     }
                 }
-                AppHeader(destination,{go(AppDestination.HOME)},{go(beforePlayer)},
-                    {viewModel.toggleDayNightTheme(activePalette.isDark)},
-                    {openHub=false;showSettingsHub=true},{showVoiceDj=true},petAtStart)
-                if(showPet && !isFocusMode && !showNowPlayingTools) {
-                    PetLayer(playbackState,onCover,roam,top,bottom,resetPet,petAtStart) { searchModalTab=SearchModalTab.AI_SEARCH }
+                if(searchTab==null) {
+                    AppHeader(destination,{go(AppDestination.HOME)},{go(beforePlayer)},
+                        {openHub=false;showSettingsHub=true},viewModel::searchSong,playbackState.currentTrack,{optionsTrack=it})
+                    if(showPet && onCover && !showNowPlayingTools) {
+                        PetLayer(playbackState,true,roam,top,bottom,resetPet,false) { searchTab=SearchModalTab.AI_SEARCH }
+                    }
                 }
             }
         }
-        if(petChat) PetChat({petChat=false;searchModalTab=SearchModalTab.AI_SEARCH},suggestions.firstOrNull(),online,::playSuggestion,
-            {petChat=false;showVoiceDj=true},{resetPet++;petChat=false},{petChat=false})
-
         if (showNowPlayingTools) {
-            NowPlayingScreen(
+            AudioToolsSheet(
                 playbackState = playbackState,
                 onDismiss = { showNowPlayingTools = false },
-                onTogglePlayPause = viewModel::togglePlayPause,
-                onSkipNext = viewModel::skipNext,
-                onSkipPrevious = viewModel::skipPrevious,
-                onSeekTo = viewModel::seekTo,
-                onToggleShuffle = viewModel::toggleShuffle,
-                onCycleRepeat = viewModel::cycleRepeatMode,
-                onToggleFavorite = viewModel::toggleFavorite,
-                onAddToPlaylist = { trackForPlaylistPicker = it },
                 onSetSpeed = viewModel::setPlaybackSpeed,
                 onSelectEqPreset = viewModel::selectEqPreset,
                 onSetSleepTimer = viewModel::setSleepTimer,
                 onJumpToQueueIndex = viewModel::jumpToQueueIndex,
                 onRemoveFromQueue = viewModel::removeFromQueue,
-                onOpenVoiceDj = { showVoiceDj = true }
             )
         }
     }
 
     if (showSettingsHub) {
         SettingsHubSheet(
-            hub=hub,openHub=openHub,useSearch={showSettingsHub=false;searchModalTab=SearchModalTab.AI_SEARCH},
+            hub=hub,openHub=openHub,useSearch={showSettingsHub=false;searchTab=SearchModalTab.AI_SEARCH},
             selectedPaletteId = selectedPaletteId,
             activePalette = activePalette,
             isScanningDevice = isScanningDevice,
@@ -529,35 +524,11 @@ private fun TometoPlayerApp(
             roaming=roam,onRoaming={roam=it;profile.edit().putBoolean("roam",it).apply()},
             showPet=showPet,onPet={showPet=it;profile.edit().putBoolean("pet",it).apply()},
             onOpenVoiceDj = { showVoiceDj = true },
-            onOpenSearchOnline = { showSettingsHub = false; searchModalTab = SearchModalTab.ONLINE },
+            onOpenSearchOnline = { showSettingsHub = false; searchTab = SearchModalTab.ONLINE },
             onOpenNowPlayingTools = { showNowPlayingTools = true },
             onScanDeviceMusic = triggerScanDevice,
             onImportAudioFiles = triggerImportFiles,
             onDismiss = { showSettingsHub = false }
-        )
-    }
-
-    searchModalTab?.let { tab ->
-        TometoSearchSheet(
-            hub=hub,configureHub={searchModalTab=null;openHub=true;showSettingsHub=true},
-            startSearch=autoQuery==modalQuery, handleAction=viewModel::typedAction,playRequest=viewModel::playRequest, findSong=viewModel::searchSong,
-            activeTab = tab,
-            query = modalQuery,
-            tracks = allTracks,
-            playbackState = playbackState,
-            onSelectTab = { searchModalTab = it },
-            onQueryChange = { autoQuery=null; modalQuery = it },
-            onPlayTrack = { track, queue ->
-                viewModel.playTrack(track, queue)
-                go(AppDestination.PLAYER)
-            },
-            onToggleFavorite = viewModel::toggleFavorite,
-            onAddToQueue = viewModel::addToQueueNext,
-            onAddToPlaylist = { trackForPlaylistPicker = it },
-            onOpenVoiceDj = { showVoiceDj = true },
-            recent = recent,
-            onExternalPlayback = viewModel::pauseForHandoff,
-            onDismiss = { autoQuery=null; searchModalTab = null; modalQuery = "" }
         )
     }
 
@@ -594,7 +565,7 @@ private fun TometoPlayerApp(
             keyboard = {
                 viewModel.stopVoiceDj()
                 showVoiceDj=false
-                searchModalTab=SearchModalTab.AI_SEARCH
+                searchTab=SearchModalTab.AI_SEARCH
             },
             sessionState = voiceSessionState,
             eventLogs = voiceEventLogs,

@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.unit.*
+import androidx.compose.runtime.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -73,15 +78,11 @@ enum class SearchModalTab(val label: String) {
     AI_SEARCH("Tometo")
 }
 
-/**
- * Search Dialog matching `.switcher` (`Library | Online | Tometo`), `#query`, `#results`, and Tometo launch.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TometoSearchSheet(
+fun SearchScreen(
     playRequest:suspend (String)->String, startSearch:Boolean, handleAction:(String)->String, findSong:(String)->Unit,
     hub: MusicAI,
-    configureHub:()->Unit,
+
     activeTab: SearchModalTab,
     query: String,
     tracks: List<Track>,
@@ -97,181 +98,58 @@ fun TometoSearchSheet(
     onExternalPlayback: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    BackHandler(onBack = onDismiss)
-    val palette = LocalTometoPalette.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    val matchingTracks = androidx.compose.runtime.remember(tracks, query) {
-        localQueue(tracks).filter { it.matchesMusic(query) }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.surfaceElevated.copy(alpha = .955f),
-        contentColor = palette.text15
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (activeTab == SearchModalTab.AI_SEARCH) "Tometo" else "Search",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = palette.text15
-                )
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("search_modal_close_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close Search",
-                        tint = palette.textMuted
-                    )
+    BackHandler(onBack=onDismiss)
+    val p=LocalTometoPalette.current
+    val ai=activeTab==SearchModalTab.AI_SEARCH
+    val library=activeTab==SearchModalTab.LIBRARY
+    val local=remember(tracks){localQueue(tracks)}
+    var language by remember(activeTab) { mutableStateOf("All") }
+    val pool=if(library) local else tracks.filter { it.id in com.example.sources.OpenCatalog.byId }
+    val matches=pool.filter {it.matchesMusic(query)}
+    val filter=language.takeIf {key->matches.any {it.genre==key}} ?: "All"
+    val results=matches.filter {filter=="All" || it.genre==filter}
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(if(ai)"🍅 Tometo AI" else "Search",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,
+                fontSize=if(ai) 19.sp else 24.sp,color=p.text15)
+            if(ai) com.example.recognition.Identify(findSong,true)
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(p.hoverWash).padding(4.dp)) {
+            SearchModalTab.entries.forEach { tab ->
+                val active=activeTab==tab
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(24.dp))
+                    .background(if(active)p.accent5 else Color.Transparent)
+                    .clickable {onSelectTab(tab)}.heightIn(min=44.dp).testTag("search_tab_"+tab.name.lowercase()),
+                    contentAlignment=Alignment.Center) {
+                    Text(tab.label,color=if(active)p.onAccent else p.text15)
                 }
             }
-
-            // Segmented Switcher (.switcher)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(27.dp))
-                    .background(palette.hoverWash)
-                    .border(1.dp, palette.outlineSubtle, RoundedCornerShape(27.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                SearchModalTab.entries.forEach { tab ->
-                    val selected = tab == activeTab
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = if (selected) palette.text15 else Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .clickable { onSelectTab(tab) }
-                            .testTag("search_tab_${tab.name.lowercase()}")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selected) palette.blackSurface else palette.textSecondary,
-                                maxLines = 1
-                            )
-                        }
+        }
+        if(ai) {
+            TometoChat(hub,handleAction,playRequest,findSong,onOpenVoiceDj)
+        } else {
+            OutlinedTextField(query,{language="All";onQueryChange(it)},singleLine=true,shape=RoundedCornerShape(24.dp),
+                modifier=Modifier.fillMaxWidth().testTag(if(library)"library_query" else "online_query"),
+                placeholder={Text("Song or artist")},leadingIcon={Icon(Icons.Rounded.Search,null)},
+                trailingIcon={Row {
+                    if(query.isNotEmpty()) IconButton({onQueryChange("")}) {Icon(Icons.Rounded.Close,"Clear")}
+                    com.example.recognition.Identify(findSong)
+                }})
+            com.example.ui.screens.LanguagePills(matches,filter){language=it}
+            if(library) {
+                LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(results.isEmpty()) item {Text(if(local.isEmpty()) "Scan or import music in My Files." else "No matches",color=p.textMuted)}
+                    items(results,key={it.id}) { song ->
+                        TrackRowItem(song,false,false,{onPlayTrack(song,results)},{onToggleFavorite(song)},
+                            {onAddToQueue(song)},{onAddToPlaylist(song)})
                     }
                 }
-            }
-
-            when (activeTab) {
-                SearchModalTab.LIBRARY -> {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        placeholder = {
-                            Text("Song or artist", color = palette.textMuted)
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Search, contentDescription = null, tint = palette.accent5)
-                        },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { onQueryChange("") }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = palette.textMuted)
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = palette.blackSurface,
-                            unfocusedContainerColor = palette.blackSurface,
-                            focusedBorderColor = palette.accent5,
-                            unfocusedBorderColor = palette.textMuted,
-                            focusedTextColor = palette.text15,
-                            unfocusedTextColor = palette.text15
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("modal_search_input")
-                    )
-
-                    if (matchingTracks.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 28.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No matching tracks",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.textMuted
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(320.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(matchingTracks, key = { "search_${it.id}" }) { track ->
-                                TrackRowItem(
-                                    track = track,
-                                    isCurrent = playbackState.currentTrack?.id == track.id,
-                                    isPlaying = playbackState.isPlaying,
-                                    onPlay = {
-                                        onPlayTrack(track, matchingTracks)
-                                        onDismiss()
-                                    },
-                                    onToggleFavorite = { onToggleFavorite(track) },
-                                    onAddToQueue = { onAddToQueue(track) },
-                                    onAddToPlaylist = { onAddToPlaylist(track) }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                SearchModalTab.ONLINE -> OnlineBrowser(
-                    query, tracks, recent, playbackState, onQueryChange,
-                    onPlay = { track, queue -> onPlayTrack(track, queue); onDismiss() },
-                    onFavorite = onToggleFavorite, onQueue = onAddToQueue,
-                    onPlaylist = { onDismiss(); onAddToPlaylist(it) },
-                    onLocal = { onSelectTab(SearchModalTab.LIBRARY) },
-                    startSearch=startSearch,
-                    onLeavePlayer = {
-                        // Leaving this sheet cancels any pending in-app audio lookup.
-                        onExternalPlayback()
-                        onDismiss()
-                    }
-                )
-
-                SearchModalTab.AI_SEARCH -> {
-                    TometoChat(hub,configureHub,handleAction,playRequest,findSong) { onDismiss();onOpenVoiceDj() }
-                }
-            }
+            } else OnlineBrowser(query,tracks,recent,playbackState,filter,onPlayTrack,onToggleFavorite,
+                onAddToQueue,onAddToPlaylist,{onSelectTab(SearchModalTab.LIBRARY)},startSearch,onExternalPlayback)
         }
     }
 }
 
-/**
- * Cover Art Lightbox Dialog matching `dialog[data-screen=art]` and `.bigArt`.
- */
 @Composable
 fun CoverArtLightboxDialog(
     track: Track,
@@ -289,7 +167,6 @@ fun CoverArtLightboxDialog(
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(26.dp))
                 .background(palette.blackSurface)
-                .border(1.dp, palette.glassStroke, RoundedCornerShape(26.dp))
                 .testTag("cover_art_lightbox")
         ) {
             when {
@@ -365,50 +242,7 @@ fun TrackOptionsSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "Now playing",
-                style = MaterialTheme.typography.headlineSmall,
-                color = palette.text15
-            )
-
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color.Transparent,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.linearGradient(colors = palette.deckColors))
-                    .border(1.dp, palette.glassStroke, RoundedCornerShape(18.dp))
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AlbumArtwork(track = track, cornerRadius = 12.dp, modifier = Modifier.size(54.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = track.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = palette.text15,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = track.artist,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textMuted,
-                            maxLines = 1
-                        )
-                    }
-                    Text(
-                        text = formatDuration(track.durationMs),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.textMuted
-                    )
-                }
-            }
-
+            if(track.fallbackCoverRes!=null || !track.artworkUriString.isNullOrBlank())
             OptionMenuRow(
                 icon = Icons.Rounded.Image,
                 label = "Cover art",
@@ -435,7 +269,7 @@ fun TrackOptionsSheet(
             )
             OptionMenuRow(
                 icon = Icons.Rounded.Tune,
-                label = "Equalizer, Speed & Sleep Timer",
+                label = "Audio tools",
                 onClick = {
                     onDismiss()
                     onOpenAudioTools()

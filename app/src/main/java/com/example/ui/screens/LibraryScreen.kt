@@ -107,7 +107,6 @@ fun LibraryScreen(
                     .padding(top = 6.dp)
                     .clip(RoundedCornerShape(27.dp))
                     .background(palette.hoverWash)
-                    .border(1.dp, palette.glassStroke, RoundedCornerShape(27.dp))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -235,11 +234,6 @@ fun LibraryScreen(
                             color = if (active) palette.accent5 else palette.surfaceElevated.copy(alpha = 0.65f),
                             modifier = Modifier
                                 .height(48.dp)
-                                .border(
-                                    1.dp,
-                                    if (active) palette.accent5 else palette.glassStroke,
-                                    CircleShape
-                                )
                                 .clip(CircleShape)
                                 .clickable { onSelectFilter(filter) }
                                 .testTag("library_filter_${filter.name.lowercase()}")

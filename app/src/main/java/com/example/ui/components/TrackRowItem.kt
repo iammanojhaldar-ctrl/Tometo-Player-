@@ -77,11 +77,6 @@ fun TrackRowItem(
                     Brush.linearGradient(colors = palette.deckColors)
                 }
             )
-            .border(
-                width = 1.dp,
-                color = if (isCurrent) palette.accent5.copy(alpha = 0.78f) else palette.glassStroke,
-                shape = RoundedCornerShape(16.dp)
-            )
             .clickable(onClick = onPlay)
             .testTag("track_row_${track.id}")
     ) {

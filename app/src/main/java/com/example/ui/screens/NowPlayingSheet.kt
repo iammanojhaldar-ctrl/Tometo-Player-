@@ -1,4 +1,6 @@
 package com.example.ui.screens
+import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -82,269 +84,33 @@ import com.example.ui.components.AlbumArtwork
 import com.example.ui.components.WaveformVisualizer
 import com.example.ui.theme.LocalTometoPalette
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowPlayingScreen(
+fun AudioToolsSheet(
     playbackState: PlaybackUiState,
     onDismiss: () -> Unit,
-    onTogglePlayPause: () -> Unit,
-    onSkipNext: () -> Unit,
-    onSkipPrevious: () -> Unit,
-    onSeekTo: (Long) -> Unit,
-    onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit,
-    onToggleFavorite: (Track) -> Unit,
-    onAddToPlaylist: (Track) -> Unit,
     onSetSpeed: (Float) -> Unit,
     onSelectEqPreset: (EqPreset) -> Unit,
     onSetSleepTimer: (Int?) -> Unit,
     onJumpToQueueIndex: (Int) -> Unit,
     onRemoveFromQueue: (Int) -> Unit,
-    onOpenVoiceDj: () -> Unit,
-    modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onDismiss)
     val palette = LocalTometoPalette.current
-    val track = playbackState.currentTrack
 
     var showEqSheet by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
-    var isScrubbing by remember { mutableStateOf(false) }
-    var scrubPositionFraction by remember { mutableFloatStateOf(0f) }
-
-    val durationMs = playbackState.durationMs.coerceAtLeast(1L)
-    val liveFraction = (playbackState.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-    val displayedFraction = if (isScrubbing) scrubPositionFraction else liveFraction
-    val displayedPositionMs = (displayedFraction * durationMs).toLong()
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Brush.linearGradient(colors = palette.canvasColors))
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        palette.accent5.copy(alpha = if (palette.isDark) 0.14f else 0.08f),
-                        Color.Transparent
-                    )
-                )
-            )
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .testTag("now_playing_screen")
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isWide = maxWidth >= 640.dp
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Top Bar
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.testTag("now_playing_collapse_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Collapse player",
-                            tint = palette.text15,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "NOW PLAYING",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.accent5
-                        )
-                        if (track != null && track.album.isNotBlank()) {
-                            Text(
-                                text = track.album,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = onOpenVoiceDj,
-                        modifier = Modifier.testTag("now_playing_voice_dj_button")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(palette.primary20.copy(alpha = 0.35f))
-                                .border(1.dp, palette.accent5, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.GraphicEq,
-                                contentDescription = stringResource(R.string.action_voice_dj),
-                                tint = palette.accent5,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                if (isWide) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(28.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AlbumArtwork(
-                                track = track,
-                                isSpinningVinyl = true,
-                                isPlaying = playbackState.isPlaying,
-                                modifier = Modifier.size(260.dp)
-                            )
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1.2f)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            TrackMetadataRow(
-                                track = track,
-                                onToggleFavorite = { track?.let(onToggleFavorite) },
-                                onAddToPlaylist = { track?.let(onAddToPlaylist) }
-                            )
-                            WaveformAndScrubber(
-                                playbackState = playbackState,
-                                displayedFraction = displayedFraction,
-                                displayedPositionMs = displayedPositionMs,
-                                onScrubChange = { frac ->
-                                    isScrubbing = true
-                                    scrubPositionFraction = frac
-                                },
-                                onScrubFinished = {
-                                    onSeekTo((scrubPositionFraction * durationMs).toLong())
-                                    isScrubbing = false
-                                }
-                            )
-                            TransportControlsRow(
-                                playbackState = playbackState,
-                                onToggleShuffle = onToggleShuffle,
-                                onSkipPrevious = onSkipPrevious,
-                                onTogglePlayPause = onTogglePlayPause,
-                                onSkipNext = onSkipNext,
-                                onCycleRepeat = onCycleRepeat
-                            )
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        AlbumArtwork(
-                            track = track,
-                            isSpinningVinyl = true,
-                            isPlaying = playbackState.isPlaying,
-                            modifier = Modifier
-                                .padding(vertical = 12.dp)
-                                .size(240.dp)
-                        )
-
-                        TrackMetadataRow(
-                            track = track,
-                            onToggleFavorite = { track?.let(onToggleFavorite) },
-                            onAddToPlaylist = { track?.let(onAddToPlaylist) }
-                        )
-
-                        WaveformAndScrubber(
-                            playbackState = playbackState,
-                            displayedFraction = displayedFraction,
-                            displayedPositionMs = displayedPositionMs,
-                            onScrubChange = { frac ->
-                                isScrubbing = true
-                                scrubPositionFraction = frac
-                            },
-                            onScrubFinished = {
-                                onSeekTo((scrubPositionFraction * durationMs).toLong())
-                                isScrubbing = false
-                            }
-                        )
-
-                        TransportControlsRow(
-                            playbackState = playbackState,
-                            onToggleShuffle = onToggleShuffle,
-                            onSkipPrevious = onSkipPrevious,
-                            onTogglePlayPause = onTogglePlayPause,
-                            onSkipNext = onSkipNext,
-                            onCycleRepeat = onCycleRepeat
-                        )
-                    }
-                }
-
-                // Bottom Utility Bar (Speed, EQ, Sleep Timer, Queue)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f)
-                    val nextSpeed = speeds[(speeds.indexOfFirst { it == playbackState.playbackSpeed } + 1) % speeds.size]
-                    UtilityPillButton(
-                        icon = Icons.Rounded.Speed,
-                        label = "${playbackState.playbackSpeed}x",
-                        isActive = playbackState.playbackSpeed != 1.0f,
-                        onClick = { onSetSpeed(nextSpeed) },
-                        testTag = "speed_button"
-                    )
-                    UtilityPillButton(
-                        icon = Icons.Rounded.Equalizer,
-                        label = playbackState.eqPreset.label,
-                        isActive = playbackState.eqPreset != EqPreset.FLAT,
-                        onClick = { showEqSheet = true },
-                        testTag = "equalizer_button"
-                    )
-                    val timerText = playbackState.sleepTimerRemainingMs?.let {
-                        val mins = ((it + 59_999L) / 60_000L).toInt()
-                        "${mins}m"
-                    } ?: "Timer"
-                    UtilityPillButton(
-                        icon = Icons.Rounded.Bedtime,
-                        label = timerText,
-                        isActive = playbackState.sleepTimerRemainingMs != null,
-                        onClick = { showSleepDialog = true },
-                        testTag = "sleep_timer_button"
-                    )
-                    UtilityPillButton(
-                        icon = Icons.Rounded.QueueMusic,
-                        label = "Queue (${playbackState.queue.size})",
-                        isActive = false,
-                        onClick = { showQueueSheet = true },
-                        testTag = "queue_button"
-                    )
-                }
+    ModalBottomSheet(onDismissRequest=onDismiss,containerColor=palette.surfaceElevated) {
+        Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Text("Audio tools",style=MaterialTheme.typography.headlineSmall,color=palette.text15)
+            val speeds=listOf(.75f,1f,1.25f,1.5f)
+            TextButton({onSetSpeed(speeds[(speeds.indexOf(playbackState.playbackSpeed)+1)%speeds.size])}) {
+                Text("Playback speed · ${playbackState.playbackSpeed}×")
             }
+            if(playbackState.eqSupported) TextButton({showEqSheet=true}) {Text("Equalizer · ${playbackState.eqPreset.label}")}
+            TextButton({showSleepDialog=true}) { Text("Sleep Timer") }
+            if(playbackState.queue.isNotEmpty()) TextButton({showQueueSheet=true}) { Text("Queue") }
         }
     }
 
@@ -375,241 +141,6 @@ fun NowPlayingScreen(
             },
             onDismiss = { showSleepDialog = false }
         )
-    }
-}
-
-@Composable
-private fun TrackMetadataRow(
-    track: Track?,
-    onToggleFavorite: () -> Unit,
-    onAddToPlaylist: () -> Unit
-) {
-    val palette = LocalTometoPalette.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = track?.title ?: "Select a Track",
-                style = MaterialTheme.typography.headlineSmall,
-                color = palette.text15,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = track?.let { "${it.artist} · ${it.genre}" } ?: "Tometo Music",
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        IconButton(onClick = onToggleFavorite, modifier = Modifier.testTag("now_playing_favorite")) {
-            Icon(
-                imageVector = if (track?.isFavorite == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = stringResource(R.string.action_favorite),
-                tint = if (track?.isFavorite == true) palette.heart else palette.rail
-            )
-        }
-        IconButton(onClick = onAddToPlaylist, modifier = Modifier.testTag("now_playing_add_playlist")) {
-            Icon(
-                imageVector = Icons.Rounded.PlaylistAdd,
-                contentDescription = "Add to playlist",
-                tint = palette.text15
-            )
-        }
-    }
-}
-
-@Composable
-private fun WaveformAndScrubber(
-    playbackState: PlaybackUiState,
-    displayedFraction: Float,
-    displayedPositionMs: Long,
-    onScrubChange: (Float) -> Unit,
-    onScrubFinished: () -> Unit
-) {
-    val palette = LocalTometoPalette.current
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        WaveformVisualizer(
-            progress = displayedFraction,
-            isPlaying = playbackState.isPlaying,
-            seedKey = playbackState.currentTrack?.id ?: "tometo",
-            waveform = playbackState.currentTrack?.waveform.orEmpty()
-        )
-        Slider(
-            value = displayedFraction,
-            onValueChange = onScrubChange,
-            onValueChangeFinished = onScrubFinished,
-            colors = SliderDefaults.colors(
-                thumbColor = palette.accent5,
-                activeTrackColor = palette.accent5,
-                inactiveTrackColor = palette.waveformRest
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("now_playing_seek_slider")
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = formatDuration(displayedPositionMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.textMuted
-            )
-            Text(
-                text = formatDuration(playbackState.durationMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.textMuted
-            )
-        }
-    }
-}
-
-@Composable
-private fun TransportControlsRow(
-    playbackState: PlaybackUiState,
-    onToggleShuffle: () -> Unit,
-    onSkipPrevious: () -> Unit,
-    onTogglePlayPause: () -> Unit,
-    onSkipNext: () -> Unit,
-    onCycleRepeat: () -> Unit
-) {
-    val palette = LocalTometoPalette.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onToggleShuffle, modifier = Modifier.testTag("shuffle_button")) {
-            Icon(
-                imageVector = Icons.Rounded.Shuffle,
-                contentDescription = stringResource(R.string.action_shuffle),
-                tint = if (playbackState.shuffleEnabled) palette.accent5 else palette.textMuted,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-        IconButton(onClick = onSkipPrevious, modifier = Modifier.testTag("previous_button")) {
-            Icon(
-                imageVector = Icons.Rounded.SkipPrevious,
-                contentDescription = stringResource(R.string.action_previous),
-                tint = palette.text15,
-                modifier = Modifier.size(34.dp)
-            )
-        }
-        Surface(
-            shape = CircleShape,
-            color = palette.accent5,
-            modifier = Modifier
-                .size(70.dp)
-                .clip(CircleShape)
-                .background(palette.accent5)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.30f),
-                            Color.Transparent
-                        )
-                    )
-                )
-                .clickable(onClick = onTogglePlayPause)
-                .testTag("now_playing_play_pause_button")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (playbackState.isPlaying) {
-                        stringResource(R.string.action_pause)
-                    } else {
-                        stringResource(R.string.action_play)
-                    },
-                    tint = palette.onAccent,
-                    modifier = Modifier.size(36.dp)
-                )
-            }
-        }
-        IconButton(onClick = onSkipNext, modifier = Modifier.testTag("next_button")) {
-            Icon(
-                imageVector = Icons.Rounded.SkipNext,
-                contentDescription = stringResource(R.string.action_next),
-                tint = palette.text15,
-                modifier = Modifier.size(34.dp)
-            )
-        }
-        IconButton(onClick = onCycleRepeat, modifier = Modifier.testTag("repeat_button")) {
-            Icon(
-                imageVector = if (playbackState.repeatMode == RepeatMode.ONE) {
-                    Icons.Rounded.RepeatOne
-                } else {
-                    Icons.Rounded.Repeat
-                },
-                contentDescription = stringResource(R.string.action_repeat),
-                tint = if (playbackState.repeatMode != RepeatMode.OFF) palette.accent5 else palette.textMuted,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun UtilityPillButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    testTag: String
-) {
-    val palette = LocalTometoPalette.current
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color.Transparent,
-        modifier = Modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                if (isActive) {
-                    Brush.linearGradient(
-                        colors = listOf(
-                            palette.accent5.copy(alpha = 0.22f),
-                            palette.deckColors.last()
-                        )
-                    )
-                } else {
-                    Brush.linearGradient(colors = palette.deckColors)
-                }
-            )
-            .border(
-                1.dp,
-                if (isActive) palette.accent5 else palette.glassStroke,
-                RoundedCornerShape(14.dp)
-            )
-            .clickable(onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (isActive) palette.accent5 else palette.textMuted,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.text15,
-                maxLines = 1
-            )
-        }
     }
 }
 
@@ -656,7 +187,6 @@ private fun EqualizerBottomSheet(
                     .height(110.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(palette.background50)
-                    .border(1.dp, palette.outlineSubtle, RoundedCornerShape(16.dp))
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.Bottom
@@ -697,7 +227,6 @@ private fun EqualizerBottomSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
-                            .border(1.dp, palette.outlineSubtle, RoundedCornerShape(14.dp))
                             .clip(RoundedCornerShape(14.dp))
                             .clickable { onSelectPreset(preset) }
                     ) {
@@ -760,11 +289,6 @@ fun QueueBottomSheet(
                         color = if (isCurrent) palette.primary20.copy(alpha = 0.25f) else palette.background50,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(
-                                1.dp,
-                                if (isCurrent) palette.accent5 else palette.outlineSubtle,
-                                RoundedCornerShape(14.dp)
-                            )
                             .clip(RoundedCornerShape(14.dp))
                             .clickable { onJumpToIndex(index) }
                     ) {
@@ -807,7 +331,7 @@ fun QueueBottomSheet(
 }
 
 @Composable
-private fun SleepTimerDialog(
+internal fun SleepTimerDialog(
     currentRemainingMs: Long?,
     onSelectMinutes: (Int?) -> Unit,
     onDismiss: () -> Unit

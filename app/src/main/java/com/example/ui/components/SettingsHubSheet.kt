@@ -205,11 +205,6 @@ fun SettingsHubSheet(
                         color = palette.hoverWash,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(
-                                width = if (isAutoSelected) 1.5.dp else 1.dp,
-                                color = if (isAutoSelected) palette.accent5 else palette.outlineSubtle,
-                                shape = RoundedCornerShape(16.dp)
-                            )
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { onSelectPalette(TometoPalettes.SYSTEM_AUTO_PALETTE_ID) }
                             .testTag("palette_option_system_auto")
@@ -257,7 +252,7 @@ fun SettingsHubSheet(
                     }
 
                     Text("Tometo",style=MaterialTheme.typography.titleMedium,color=palette.text15)
-                    PreferenceSwitch("Show Tometo","Tap for a music suggestion or drag to move.",showPet,onPet)
+                    PreferenceSwitch("Show Tometo","Tap to chat or drag to move.",showPet,onPet)
                     if(showPet) PreferenceSwitch("Roam freely","Rest in place when turned off.",roaming,onRoaming)
                     Text("Guest · On this device",style=MaterialTheme.typography.titleMedium,color=palette.text15)
                     PreferenceSwitch("Private listening","Skip play history and recent picks on this phone.",privateMode,onPrivate)
@@ -279,7 +274,6 @@ fun SettingsHubSheet(
                         color = palette.hoverWash,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, palette.outlineSubtle, RoundedCornerShape(18.dp))
                             .clip(RoundedCornerShape(18.dp))
                             .clickable { page = SettingsModalPage.MULTI_AI_HUB }
                             .testTag("settings_multi_ai_hub_button")
@@ -293,8 +287,7 @@ fun SettingsHubSheet(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(palette.accent5.copy(alpha = 0.14f))
-                                    .border(1.dp, palette.outlineSubtle, CircleShape),
+                                    .background(palette.accent5.copy(alpha = 0.14f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -434,7 +427,7 @@ fun SettingsHubSheet(
                 SettingsModalPage.MULTI_AI_HUB -> {
                     GeminiKeyEditor(hub)
                     if(hub.key.isNotBlank()) Button(onClick=useSearch,modifier=Modifier.fillMaxWidth()) { Text("Open Tometo") }
-                    TextButton(onClick={onDismiss();onOpenVoiceDj()}) {Text("Talk to Tometo")}
+                    if(hub.key.isNotBlank()) TextButton(onClick={onDismiss();onOpenVoiceDj()}) {Text("Talk to Tometo")}
                 }
             }
         }
@@ -475,12 +468,7 @@ private fun ThemeModeCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(swatchBg)
-                    .border(
-                        width = if (isDarkCard) 0.dp else 1.dp,
-                        color = Color(0x3011522E),
-                        shape = CircleShape
-                    ),
+                    .background(swatchBg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

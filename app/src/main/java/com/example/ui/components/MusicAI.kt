@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import android.content.Context
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import com.example.ai.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -177,17 +179,17 @@ internal fun simpleCommand(text:String):String? = when(text.trim().lowercase()) 
 }
 
 @Composable
-fun TometoChat(hub:MusicAI,configure:()->Unit,action:(String)->String,play:suspend(String)->String,find:(String)->Unit,voice:()->Unit) {
+fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,find:(String)->Unit,voice:()->Unit) {
     val scope=rememberCoroutineScope()
     val messages=hub.messages
     var input by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
     val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val scroll=rememberScrollState()
+
     val palette=LocalTometoPalette.current
     val history=rememberScrollState()
     LaunchedEffect(messages.size,history.maxValue){history.scrollTo(history.maxValue)}
-    fun send(request:String,forcePlay:Boolean=false) {
+    fun send(request:String) {
         val q=request.trim()
         if(job!=null || q.isBlank()) return
         keyboard?.hide()
@@ -199,10 +201,9 @@ fun TometoChat(hub:MusicAI,configure:()->Unit,action:(String)->String,play:suspe
                 val command=simpleCommand(q)
                 val title=directPlay(q)
                 when {
-                    forcePlay -> play(q)
                     command!=null -> action(command)
                     title!=null -> play(title)
-                    key.isBlank() -> "চ্যাটের জন্য Google AI Studio key যোগ করো। গান চালাতে Play চাপো।"
+                    key.isBlank() -> "Home → Settings → Gemini API key-তে নিজের Key দাও। সরাসরি গান চালাতে লেখো Play আর গানের নাম।"
                     else -> {
                         val status=action("help")
                         val response=withContext(Dispatchers.IO){GeminiApi.suggest(key,q,status,prior)}
@@ -227,9 +228,9 @@ fun TometoChat(hub:MusicAI,configure:()->Unit,action:(String)->String,play:suspe
         lookup.invokeOnCompletion {job=null}
         lookup.start()
     }
-    Column(Modifier.fillMaxWidth().imePadding().verticalScroll(scroll).testTag("pet_chat"),
+    Column(Modifier.fillMaxSize().testTag("pet_chat"),
         verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        if(messages.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max=165.dp).verticalScroll(history),
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(history),
             verticalArrangement=Arrangement.spacedBy(6.dp)) {
             messages.forEachIndexed { i,(question,reply) ->
                 Text(question,Modifier.align(Alignment.End).background(palette.accent5.copy(.14f),RoundedCornerShape(16.dp)).padding(10.dp))
@@ -237,26 +238,17 @@ fun TometoChat(hub:MusicAI,configure:()->Unit,action:(String)->String,play:suspe
                     .liquid(palette,16.dp).padding(11.dp),color=palette.text15)
             }
         }
-        OutlinedTextField(input,{input=it.take(500)},placeholder={Text("গান চালাও বা প্রশ্ন করো…")},
-            maxLines=3,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().testTag("tometo_chat"),
-            keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),
-            keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={send(input)}))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-            if(job==null) Button(onClick={send(input)},enabled=input.isNotBlank(),modifier=Modifier.testTag("chat_send")){Text("Send")}
-            else TextButton(onClick={job?.cancel()}) {Text("Cancel")}
-            TextButton(onClick={send(input,true)},enabled=input.isNotBlank() && job==null,modifier=Modifier.testTag("chat_play")){Text("Play")}
-            TextButton(onClick={find(input.trim())},enabled=input.isNotBlank() && job==null){Text("Search")}
-            TextButton(onClick=voice,modifier=Modifier.testTag("search_modal_ai_action_button")){Text("Voice")}
+        Row(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
+            OutlinedTextField(input,{input=it.take(500)},placeholder={Text("Ask Tometo…")},singleLine=true,
+                shape=RoundedCornerShape(22.dp),modifier=Modifier.weight(1f).testTag("tometo_chat"),
+                keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),
+                keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={send(input)}))
+            if(hub.key.isNotBlank() && job==null) IconButton(voice,Modifier.testTag("search_modal_ai_action_button")) {
+                Icon(Icons.Rounded.Mic,"Voice",tint=palette.accent5)
+            }
+            if(job==null) IconButton({send(input)},Modifier.testTag("chat_send"),enabled=input.isNotBlank()) {
+                Icon(Icons.Rounded.Send,"Send")
+            } else IconButton({job?.cancel()}) {Icon(Icons.Rounded.Close,"Cancel")}
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick={send("কি সমস্যা")},enabled=job==null,modifier=Modifier.testTag("diagnose")){Text("সমস্যা দেখো")}
-            OutlinedButton(onClick={action("settings")}){Text("Settings")}
-            OutlinedButton(onClick={action("reset_pet")}){Text("Reset Tometo")}
-            TextButton(onClick={messages.clear()}){Text("Clear chat")}
-        }
-        if(hub.key.isBlank()) TextButton(onClick=configure){Text("Connect Google AI Studio")}
-        else Text("Send shares your request, recent chat and app status with Gemini. Play tries the title directly.",
-            style=MaterialTheme.typography.bodySmall)
-        com.example.recognition.Identify(find)
     }
 }

@@ -32,49 +32,36 @@ import android.os.Build
 
 @Composable
 fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Unit,
-              onTheme: () -> Unit, onSettings: () -> Unit, onVoice: () -> Unit, petAtStart: Boolean = false) {
-    val p = LocalTometoPalette.current
-    val expanded = destination == AppDestination.PLAYER
-    val narrow = LocalConfiguration.current.screenWidthDp < 372 || LocalDensity.current.fontScale > 1.12f
-    Row(Modifier.fillMaxWidth().statusBarsPadding().height(66.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (expanded) {
-            IconButton(onClick = onBack,modifier = Modifier.testTag("collapse_player")) {
-                Icon(Icons.Rounded.KeyboardArrowDown, "Close player",tint=p.text15)
+              onSettings: () -> Unit, find:(String)->Unit, track:Track?, options:(Track)->Unit) {
+    val p=LocalTometoPalette.current
+    Row(Modifier.fillMaxWidth().statusBarsPadding().height(66.dp).padding(horizontal=12.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        if(destination==AppDestination.PLAYER) {
+            IconButton(onBack,Modifier.testTag("collapse_player")) {Icon(Icons.Rounded.KeyboardArrowDown,"Close player",tint=p.text15)}
+            val source=when(track?.sourceType) {
+                AudioSourceType.ONLINE -> if(track.id in com.example.sources.OpenCatalog.byId) "Online" else "YouTube"
+                AudioSourceType.IMPORTED_DOCUMENT -> "Imports"
+                else -> "My Files"
             }
-        }
-        Row(Modifier.weight(1f).clickable(onClick=if(expanded) onBack else onHome)
-            .testTag("brand_home_button"),verticalAlignment = Alignment.CenterVertically) {
-            if(petAtStart) {
-                Spacer(Modifier.width(51.dp))
-            } else if(!expanded) {
+            Text("Playing from $source",Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Center,color=p.text15)
+            if(track!=null) IconButton({options(track)}) {Icon(Icons.Rounded.MoreVert,"More options",tint=p.text15)}
+        } else {
+            Row(Modifier.weight(1f).clickable(onClick=onHome),verticalAlignment=Alignment.CenterVertically) {
                 TometoBrandLogo(tint=p.accent5,modifier=Modifier.size(31.dp))
                 Spacer(Modifier.width(7.dp))
+                Text(when(destination) {
+                    AppDestination.FILES -> "My Files"
+                    AppDestination.LIBRARY -> "Library"
+                    else -> "Tometo Music"
+                },fontSize=if(LocalConfiguration.current.screenWidthDp<372) 17.sp else 20.sp,
+                    fontWeight=FontWeight.Bold,color=p.text15,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
-            Text(when(destination){
-                AppDestination.FILES -> "My Files"
-                AppDestination.LIBRARY -> "Library"
-                AppDestination.PLAYER -> "Now playing"
-                else -> "Tometo Music"
-            }, style=MaterialTheme.typography.headlineSmall, fontSize=if(narrow) 17.sp else 20.sp,
-                fontWeight=FontWeight.Bold, color=p.text15, maxLines=1,overflow=TextOverflow.Ellipsis)
-        }
-        Row(Modifier.liquid(p,28.dp)) {
-            if (!narrow || !petAtStart && !expanded && LocalConfiguration.current.screenWidthDp >= 350) IconButton(onClick=onVoice,modifier=Modifier.testTag("voice_dj")) {
-                Icon(Icons.Rounded.GraphicEq,"Tometo", tint=p.accent5)
-            }
-            IconButton(onClick=onTheme,modifier=Modifier.testTag("top_bar_theme_toggle")) {
-                Icon(if(p.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                    if(p.isDark) "Use light mode" else "Use dark mode", tint=p.text15, modifier=Modifier.size(21.dp))
-            }
-            IconButton(onClick=onSettings,modifier=Modifier.testTag("top_bar_settings_button")) {
-                Icon(Icons.Rounded.Settings,"Settings",tint=p.text15,modifier=Modifier.size(21.dp))
-            }
+            com.example.recognition.Identify(find)
+            IconButton(onSettings,Modifier.testTag("top_bar_settings_button")) {Icon(Icons.Rounded.Settings,"Settings",tint=p.text15)}
         }
     }
 }
 
-/** The backdrop is recorded once below the dock. Blur a cropped portion, never the text. */
 @Composable
 private fun BoxScope.RefractedLayer(backdrop: GraphicsLayer) {
     val surface = LocalTometoPalette.current.surfaceElevated
@@ -95,11 +82,11 @@ private fun BoxScope.RefractedLayer(backdrop: GraphicsLayer) {
 }
 
 @Composable
-fun FloatingDock(destination: AppDestination, backdrop: GraphicsLayer, state:PlaybackUiState,
+fun FloatingDock(destination: AppDestination?, backdrop: GraphicsLayer, state:PlaybackUiState,
                  onNavigate:(AppDestination)->Unit, onSearch:()->Unit,
                  onToggle:()->Unit,onNext:()->Unit,onLike:(Track)->Unit) {
     val p=LocalTometoPalette.current
-    val track=state.currentTrack
+    val track=state.currentTrack.takeIf {destination==AppDestination.HOME}
     val shape=RoundedCornerShape(30.dp)
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=13.dp, vertical=8.dp),
         contentAlignment=Alignment.Center) {

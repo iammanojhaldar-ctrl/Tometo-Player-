@@ -17,8 +17,8 @@ android {
     minSdk = 24
     targetSdk = 36
     val isPreview = providers.gradleProperty("tometoPreview").orNull == "true"
-    versionCode = if (isPreview) 6 else 1
-    versionName = if (isPreview) "1.5" else "1.0"
+    versionCode = if (isPreview) 7 else 1
+    versionName = if (isPreview) "1.6" else "1.0"
     manifestPlaceholders["launcherName"] = "@string/app_name"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -37,12 +37,10 @@ fun TometoOceanBackdrop(modifier: Modifier = Modifier) {
 
 fun Modifier.liquid(p: TometoPalette, radius: Dp = 24.dp, dense: Boolean = false): Modifier {
     val shape = RoundedCornerShape(radius)
-    val rim = Brush.linearGradient(listOf(p.glint, p.glassStroke, Color.White.copy(.05f), p.glassStroke))
     return shadow(if (dense) 12.dp else 5.dp, shape, clip = false, ambientColor = p.shadeShadow,
         spotColor = p.shadeShadow)
         .clip(shape).background(Brush.linearGradient(if (dense) p.dockColors else p.deckColors))
         .background(Brush.verticalGradient(listOf(Color.White.copy(if(p.isDark) .055f else .25f),Color.Transparent)))
-        .border(1.dp, rim, shape)
 }
 
 /** Original artwork, drawn at the size of each sleeve. A new seed changes the skyline. */

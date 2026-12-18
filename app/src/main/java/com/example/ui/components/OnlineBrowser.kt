@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.widget.Toast
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,7 +60,7 @@ internal fun OnlineBrowser(
     tracks: List<Track>,
     recent: List<Track>,
     playback: PlaybackUiState,
-    onQuery: (String) -> Unit,
+    filter: String,
     onPlay: (Track, List<Track>) -> Unit,
     onFavorite: (Track) -> Unit,
     onQueue: (Track) -> Unit,
@@ -74,138 +76,44 @@ internal fun OnlineBrowser(
     val invalid = parsed == null && MusicLinks.looksLikeLink(query)
     val canOpen = !invalid && query.isNotBlank()
     var message by remember(query) { mutableStateOf("") }
-    var missing by remember(query) { mutableStateOf(false) }
-    var filter by rememberSaveable(query) { mutableStateOf("") }
+
+
     val online = remember(tracks, query, recent, filter, playback.currentTrack?.id) {
         val ranked = listeningOrder(tracks, recent, playback.currentTrack?.id)
         ranked.filter { it.id in OpenCatalog.byId &&
-            (filter.isBlank() || it.genre == filter) && it.matchesMusic(query) }
+            (filter=="All" || it.genre == filter) && it.matchesMusic(query) }
     }
 
     fun launch(service: Service?) {
-        missing = false
+
         val ok = if (service == null) ExternalPlayers.openNewPipe(context, query)
             else ExternalPlayers.open(context, query, service)
         if (ok) {
             message = ""
             onLeavePlayer()
         } else if (service == null) {
-            missing = true
+
             message = "NewPipe isn't installed or can't handle this request. Try YouTube Music."
         } else {
             message = "No compatible app or browser is available."
         }
     }
 
-    OutlinedTextField(
-        value = query, onValueChange = { onQuery(it.take(4096)) },
-        modifier = Modifier.fillMaxWidth().testTag("online_query"),
-        shape = RoundedCornerShape(20.dp), singleLine = true,
-        placeholder = { Text("Song, artist or shared link", color = palette.textMuted) },
-        leadingIcon = { Icon(Icons.Rounded.Search, "Search", tint = palette.accent5) },
-        trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) {
-                Icon(Icons.Rounded.Close, "Clear", tint = palette.textMuted)
-            }
-        },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = palette.text15, unfocusedTextColor = palette.text15,
-            focusedContainerColor = palette.hoverWash, unfocusedContainerColor = palette.hoverWash,
-            focusedBorderColor = palette.accent5, unfocusedBorderColor = palette.glassStroke
-        )
-    )
     val provider = youtubeProvider
     val video = remember(query) { YouTubeAudio.idForLink(query) }
     val showPlayer = canOpen && (video != null || parsed == null)
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 470.dp).testTag("online_scroll"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            val shape = RoundedCornerShape(22.dp)
-            Column(
-                Modifier.fillMaxWidth().clip(shape)
-                    .background(Brush.linearGradient(palette.sheetColors))
-                    .border(1.dp, palette.glassStroke, shape).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (showPlayer && provider == null) Text(com.example.sources.SOURCE_DOWN,color=palette.text15)
-                if (showPlayer && provider != null) {
-                    key(query) {
-                        YouTubePanel(query, video, provider, startSearch=startSearch, onPlay = { onPlay(it, listOf(it)) })
-                    }
-                    HorizontalDivider(color = palette.glassStroke)
-                }
-                Text(if (parsed != null) "Open link in" else "Search in another app",
-                    fontWeight = FontWeight.Bold, color = palette.text15)
-                if (invalid) {
-                    Text("Use a YouTube video or playlist, a full Spotify link, or a song name.",
-                        color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
-                } else {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (parsed?.service != Service.SPOTIFY) {
-                            SourceButton("YouTube Music", canOpen, Modifier.weight(1f), "open_youtube") {
-                                launch(Service.YOUTUBE)
-                            }
-                        }
-                        if (parsed?.service != Service.YOUTUBE) {
-                            SourceButton("Spotify", canOpen, Modifier.weight(1f), "open_spotify") {
-                                launch(Service.SPOTIFY)
-                            }
-                        }
-                    }
-                    if (parsed?.service != Service.SPOTIFY) {
-                        SourceButton("Open in NewPipe", canOpen, Modifier.fillMaxWidth(), "open_newpipe") {
-                            launch(null)
-                        }
-                    }
-                    val info = when {
-                        !canOpen -> "Enter a name or paste a link. Only the app you choose receives it."
-                        parsed?.service == Service.SPOTIFY -> "Spotify handles playback under your account."
-                        video == null && parsed?.service == Service.YOUTUBE -> "For in-app audio, share one video from the playlist."
-                        else -> "These apps handle playback separately. YouTube Music may require Premium."
-                    }
-                    Text(message.ifEmpty { info }, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-                    if (missing) TextButton(onClick = {
-                        if (!ExternalPlayers.showProject(context)) message = "No browser available."
-                    }) { Text("NewPipe on GitHub", color = palette.accent5) }
-                }
-            }
+    var expanded by remember(query) { mutableStateOf(false) }
+    val pipe=remember(query) {ExternalPlayers.newPipeIntent(query)?.resolveActivity(context.packageManager)!=null}
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("online_scroll"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        if(showPlayer && provider!=null) key(query,filter) {
+            YouTubePanel(if(filter=="All" || video!=null) query else "$query $filter",video,provider,startSearch,
+                tracks,onFavorite,onQueue,onPlaylist) {onPlay(it,listOf(it))}
         }
-        if (parsed == null && !invalid) {
-            item {
-                Text(if (query.isBlank()) "Play here · Indian selections" else "Play here · ${online.size} matches",
-                    style = MaterialTheme.typography.titleMedium, color = palette.text15,
-                    fontWeight = FontWeight.Bold)
-                Text("Online recordings · Credits below each track",
-                    style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
-            }
-            if (query.isBlank()) item {
-                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf("") + OpenCatalog.recordings.map { it.language }.distinct()) { lang ->
-                        FilterChip(
-                            selected = filter == lang, onClick = { filter = lang },
-                            label = { Text(lang.ifBlank { "All" }) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                labelColor = palette.text15, selectedContainerColor = palette.accent5,
-                                selectedLabelColor = palette.onAccent
-                            )
-                        )
-                    }
-                }
-            }
-            if (online.isEmpty()) item {
-                Text("No matching recording in this collection. Try another app above or search your files.",
-                    style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
-            }
-            item {
-                TextButton(onClick = onLocal, modifier = Modifier.testTag("online_local")) {
-                    Icon(Icons.Rounded.LibraryMusic, null, tint = palette.accent5)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Search offline library", color = palette.accent5)
-                }
-            }
-            items(online, key = { it.id }) { track ->
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            if(invalid) Text("Enter a song name or a supported music link.",color=palette.textSecondary)
+            if(online.isEmpty() && !showPlayer && parsed==null && !invalid) Text("No matches",color=palette.textSecondary)
+            if(showPlayer && provider==null) Text("Online search unavailable",color=palette.textSecondary)
+            online.forEach { track ->
                 val info = OpenCatalog.byId.getValue(track.id)
                 Column {
                     TrackRowItem(
@@ -239,6 +147,22 @@ internal fun OnlineBrowser(
                 }
             }
         }
+        if(canOpen) {
+            TextButton({expanded=!expanded},Modifier.fillMaxWidth().testTag("external_toggle")) {
+                val services=listOfNotNull(
+                    "YouTube Music".takeIf {parsed?.service!=Service.SPOTIFY},
+                    "Spotify".takeIf {parsed?.service!=Service.YOUTUBE},
+                    "NewPipe".takeIf {pipe && parsed?.service!=Service.SPOTIFY})
+                Text("Search in another app ("+services.joinToString()+")",Modifier.weight(1f),color=palette.text15)
+                Icon(if(expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,"External search")
+            }
+            if(expanded) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                if(parsed?.service!=Service.SPOTIFY) SourceButton("YouTube Music",true,Modifier.weight(1.4f),"open_youtube"){launch(Service.YOUTUBE)}
+                if(parsed?.service!=Service.YOUTUBE) SourceButton("Spotify",true,Modifier.weight(1f),"open_spotify"){launch(Service.SPOTIFY)}
+                if(pipe && parsed?.service!=Service.SPOTIFY) SourceButton("NewPipe",true,Modifier.weight(1f),"open_newpipe"){launch(null)}
+            }
+            if(message.isNotEmpty()) Text(message,color=palette.textSecondary)
+        }
     }
 }
 
@@ -262,6 +186,7 @@ internal fun YouTubePanel(
     video: String?,
     provider: YouTubeProvider,
     startSearch:Boolean=false,
+    tracks:List<Track>,favorite:(Track)->Unit,queue:(Track)->Unit,playlist:(Track)->Unit,
     onPlay: (Track) -> Unit
 ) {
     val palette = LocalTometoPalette.current
@@ -300,7 +225,7 @@ internal fun YouTubePanel(
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         LaunchedEffect(startSearch) { if(startSearch && video==null && results.isEmpty() && message.isEmpty()) request(null) }
-        Text("Play in Tometo", color = palette.text15, fontWeight = FontWeight.Bold)
+
         SourceButton(
             if (video == null) "Search ${provider.label}" else "Play ${provider.label} audio",
             !busy, Modifier.fillMaxWidth(), if (video == null) "yt_search" else "yt_play"
@@ -309,23 +234,11 @@ internal fun YouTubePanel(
         Text(message.ifBlank { "Experimental · NewPipeExtractor · Only play content you have permission to stream." },
             style = MaterialTheme.typography.bodySmall, color = palette.textSecondary,
             modifier = Modifier.testTag("yt_status"))
-        results.forEach { track ->
-            val id = YouTubeAudio.idForMedia(track.uriString) ?: return@forEach
-            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .background(palette.hoverWash)
-                .clickable(enabled = !busy, onClickLabel = "Play audio") { request(id) }
-                .testTag("yt_result_$id").padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.PlayArrow, null, tint = palette.accent5)
-                Column(Modifier.weight(1f)) {
-                    Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.text15,
-                        style = MaterialTheme.typography.titleSmall)
-                    Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
-                }
-                Text(formatDuration(track.durationMs), style = MaterialTheme.typography.labelSmall,
-                    color = palette.textMuted)
+        if(results.isNotEmpty()) Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            results.distinctBy {it.id}.forEach { hit ->
+                val id=YouTubeAudio.idForMedia(hit.uriString) ?: return@forEach
+                val song=tracks.firstOrNull {it.id==hit.id} ?: hit
+                TrackRowItem(song,false,false,{request(id)},{favorite(song)},{queue(song)},{playlist(song)},Modifier.testTag("yt_result_$id"))
             }
         }
     }

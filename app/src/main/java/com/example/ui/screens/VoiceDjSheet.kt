@@ -223,7 +223,6 @@ fun VoiceDjSheet(
                         color = palette.primary20.copy(alpha = 0.25f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, palette.accent5, RoundedCornerShape(14.dp))
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
@@ -271,7 +270,6 @@ fun VoiceDjSheet(
                 color = palette.background50.copy(alpha = 0.72f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, palette.outlineSubtle, RoundedCornerShape(16.dp))
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),

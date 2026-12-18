@@ -428,6 +428,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             val id = repository.createPlaylist(name)
             if (initialTrack != null) {
+                repository.rememberYouTube(initialTrack)
                 repository.addTrackToPlaylist(id, initialTrack.id)
             }
             _statusBanner.value = "Playlist \"${name.trim().ifBlank { "Untitled Mix" }}\" created"
@@ -444,6 +445,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
 
     fun addTrackToPlaylist(playlistId: Long, track: Track) {
         viewModelScope.launch {
+            repository.rememberYouTube(track)
             repository.addTrackToPlaylist(playlistId, track.id)
             _statusBanner.value = "Added \"${track.title}\" to playlist"
         }

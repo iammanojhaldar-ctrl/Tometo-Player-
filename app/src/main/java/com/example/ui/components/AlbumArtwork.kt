@@ -165,7 +165,6 @@ fun AlbumArtwork(
 fun TometoVinylSleeve(
     track: Track?,
     isPlaying: Boolean,
-    onCoverClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalTometoPalette.current
@@ -337,8 +336,7 @@ fun TometoVinylSleeve(
                         alpha = arriveAlpha.value
                     }
                     .background(palette.surfaceElevated)
-                    .clickable(onClick = onCoverClick)
-                    .testTag("hero_cover_zoom_button")
+
             ) {
                 TrackCoverImage(track = track, tintFallback = palette.text15)
 
@@ -349,23 +347,6 @@ fun TometoVinylSleeve(
                         .border(1.dp, Color.White.copy(alpha = 0.34f), sleeveShape)
                 )
 
-                // Zoom badge at bottom right
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(10.dp)
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xCC080808)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ZoomIn,
-                        contentDescription = "View cover art",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
             }
         }
     }

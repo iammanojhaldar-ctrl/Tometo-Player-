@@ -87,345 +87,53 @@ import com.example.ui.theme.LocalTometoPalette
 import kotlin.math.PI
 import kotlin.math.sin
 
-/**
- * Tometo Music Hero Stage + Glass Deck + Up Next grid.
- * Faithfully ports `<section class="stage">` and `<section class="upcoming">` from Tometo_Player.html.
- */
+import androidx.compose.runtime.key
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.rounded.*
+
 @Composable
-fun HomeScreen(
-    allTracks: List<Track>,
+fun NowPlayingScreen(
     playbackState: PlaybackUiState,
-    isFocusMode: Boolean,
     bottomInsetPadding: PaddingValues,
-    onPlayTrack: (Track, List<Track>) -> Unit,
     onTogglePlayPause: () -> Unit,
     onSkipPrevious: () -> Unit,
     onSkipNext: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
-    onSetVolume: (Float) -> Unit,
-    onToggleMute: () -> Unit,
     onToggleFavorite: (Track) -> Unit,
-    onToggleFocusMode: () -> Unit,
-    onOpenCoverZoom: (Track) -> Unit,
-    onOpenTrackOptions: (Track) -> Unit,
+    onTimer:(Int?)->Unit,
     onOpenAiSearch: () -> Unit,
     onOpenQueue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val track=playbackState.currentTrack ?: return
+    var timer by remember { mutableStateOf(false) }
+    if(timer) SleepTimerDialog(playbackState.sleepTimerRemainingMs,{onTimer(it);timer=false},{timer=false})
+    BoxWithConstraints(modifier.fillMaxSize().padding(bottomInsetPadding),contentAlignment=Alignment.TopCenter) {
+        val art=(maxHeight-345.dp).coerceIn(150.dp,420.dp)
+        Column(Modifier.widthIn(max=520.dp).fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal=16.dp,vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            TometoVinylSleeve(track,playbackState.isPlaying,Modifier.widthIn(max=art).fillMaxWidth())
+            Spacer(Modifier.height(12.dp))
+            key(track.id) {
     val palette = LocalTometoPalette.current
-    val currentTrack = playbackState.currentTrack ?: allTracks.firstOrNull()
-
-    val upNextTracks = remember(allTracks, currentTrack?.id) {
-        if (allTracks.isEmpty()) {
-            emptyList()
-        } else {
-            val currentIdx = allTracks.indexOfFirst { it.id == currentTrack?.id }.coerceAtLeast(0)
-            (1 until allTracks.size).map { offset ->
-                allTracks[(currentIdx + offset) % allTracks.size]
-            }
-        }
-    }
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("player_stage_screen")
-    ) {
-        val isWide = maxWidth >= 740.dp
-        val isFourCol = maxWidth >= 980.dp
-        val scrollState = rememberScrollState()
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(
-                    start = if (isWide) 32.dp else 18.dp,
-                    end = if (isWide) 32.dp else 18.dp,
-                    top = if (isWide) 20.dp else 10.dp,
-                    bottom = bottomInsetPadding.calculateBottomPadding() + 28.dp
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 1200.dp)
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(if (isWide) 28.dp else 22.dp)
-                ) {
-                    // Hero Stage: Vinyl + Glass Deck
-                    if (isWide) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = if (isFocusMode) 36.dp else 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(42.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier.weight(1f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                TometoVinylSleeve(
-                                    track = currentTrack,
-                                    isPlaying = playbackState.isPlaying,
-                                    onCoverClick = { currentTrack?.let(onOpenCoverZoom) },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
-                            TometoGlassDeck(
-                                track = currentTrack,
-                                playbackState = playbackState,
-                                isFocusMode = isFocusMode,
-                                onTogglePlayPause = onTogglePlayPause,
-                                onSkipPrevious = onSkipPrevious,
-                                onSkipNext = onSkipNext,
-                                onSeekTo = onSeekTo,
-                                onToggleShuffle = onToggleShuffle,
-                                onCycleRepeat = onCycleRepeat,
-                                onSetVolume = onSetVolume,
-                                onToggleMute = onToggleMute,
-                                onToggleFavorite = { currentTrack?.let(onToggleFavorite) },
-                                onOpenOptions = { currentTrack?.let(onOpenTrackOptions) },
-                                onOpenAiSearch = onOpenAiSearch,
-                                onToggleFocusMode = onToggleFocusMode,
-                                modifier = Modifier.weight(1.06f)
-                            )
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = if (isFocusMode) 18.dp else 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(20.dp)
-                        ) {
-                            TometoVinylSleeve(
-                                track = currentTrack,
-                                isPlaying = playbackState.isPlaying,
-                                onCoverClick = { currentTrack?.let(onOpenCoverZoom) },
-                                modifier = Modifier
-                                    .fillMaxWidth(0.92f)
-                            )
-
-                            TometoGlassDeck(
-                                track = currentTrack,
-                                playbackState = playbackState,
-                                isFocusMode = isFocusMode,
-                                onTogglePlayPause = onTogglePlayPause,
-                                onSkipPrevious = onSkipPrevious,
-                                onSkipNext = onSkipNext,
-                                onSeekTo = onSeekTo,
-                                onToggleShuffle = onToggleShuffle,
-                                onCycleRepeat = onCycleRepeat,
-                                onSetVolume = onSetVolume,
-                                onToggleMute = onToggleMute,
-                                onToggleFavorite = { currentTrack?.let(onToggleFavorite) },
-                                onOpenOptions = { currentTrack?.let(onOpenTrackOptions) },
-                                onOpenAiSearch = onOpenAiSearch,
-                                onToggleFocusMode = onToggleFocusMode,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-
-                    // Up next section (hidden in Focus Mode)
-                    AnimatedVisibility(
-                        visible = !isFocusMode && upNextTracks.isNotEmpty(),
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Up next",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = palette.text15
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(26.dp),
-                                    color = Color.Transparent,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(26.dp))
-                                        .background(Brush.linearGradient(colors = palette.dockColors))
-                                        .border(1.dp, palette.glassStroke, RoundedCornerShape(26.dp))
-                                        .clickable(onClick = onOpenQueue)
-                                        .testTag("stage_view_queue_button")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.QueueMusic,
-                                            contentDescription = null,
-                                            tint = palette.textSecondary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.action_queue),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = palette.text15
-                                        )
-                                    }
-                                }
-                            }
-
-                            val columns = when {
-                                isFourCol -> 4
-                                isWide -> 2
-                                else -> 1
-                            }
-                            if (columns == 1) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    upNextTracks.forEach { track ->
-                                        UpNextGlassTile(
-                                            track = track,
-                                            onClick = { onPlayTrack(track, allTracks) }
-                                        )
-                                    }
-                                }
-                            } else {
-                                val rows = upNextTracks.chunked(columns)
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    rows.forEach { rowItems ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                        ) {
-                                            rowItems.forEach { track ->
-                                                UpNextGlassTile(
-                                                    track = track,
-                                                    onClick = { onPlayTrack(track, allTracks) },
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
-                                            repeat(columns - rowItems.size) {
-                                                Spacer(modifier = Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TometoGlassDeck(
-    track: Track?,
-    playbackState: PlaybackUiState,
-    isFocusMode: Boolean,
-    onTogglePlayPause: () -> Unit,
-    onSkipPrevious: () -> Unit,
-    onSkipNext: () -> Unit,
-    onSeekTo: (Long) -> Unit,
-    onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit,
-    onSetVolume: (Float) -> Unit,
-    onToggleMute: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onOpenOptions: () -> Unit,
-    onOpenAiSearch: () -> Unit,
-    onToggleFocusMode: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalTometoPalette.current
-    val durationMs = playbackState.durationMs.takeIf { it > 0L } ?: track?.durationMs ?: 1L
+    val durationMs = playbackState.durationMs.takeIf { it > 0L } ?: track.durationMs.coerceAtLeast(1L)
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
 
     val liveFraction = (playbackState.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     val displayedFraction = if (isScrubbing) scrubFraction else liveFraction
     val displayedPosMs = (displayedFraction * durationMs).toLong()
-
-    val deckShape = RoundedCornerShape(28.dp)
-    val specularBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (palette.isDark) 0.55f else 0.90f),
-            Color.White.copy(alpha = 0.08f),
-            Color.Transparent,
-            palette.accent5.copy(alpha = if (palette.isDark) 0.40f else 0.25f)
-        )
-    )
-
-    Box(
-        modifier = modifier
-            .shadow(
-                elevation = 18.dp,
-                shape = deckShape,
-                ambientColor = palette.shadeShadow,
-                spotColor = palette.shadeShadow
-            )
-            .clip(deckShape)
-            .background(Brush.linearGradient(colors = palette.deckColors))
-            .border(1.dp, specularBrush, deckShape)
-            .padding(horizontal = 22.dp, vertical = 20.dp)
-    ) {
-        Column {
-            // Topline: 5-bar animated equalizer + NOW PLAYING
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MiniEqualizerBars(
-                        isPlaying = playbackState.isPlaying && !playbackState.isBuffering,
-                        barColor = palette.accent5
-                    )
-                    Text(
-                        text = when {
-                            playbackState.isBuffering -> "BUFFERING"
-                            else -> "NOW PLAYING"
-                        },
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            letterSpacing = 2.1.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = palette.text15
-                    )
-                }
-
-                playbackState.sleepTimerRemainingMs?.let { rem ->
-                    val mins = ((rem + 59_999L) / 60_000L).toInt()
-                    Text(
-                        text = "${mins}m timer",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.accent5
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Track Title & Artist + Blue Heart & More actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    val titleText = track?.title ?: "Afterglow"
+                    val titleText = track.title
                     Text(
                         text = titleText,
                         style = if (titleText.length > 16) {
@@ -439,7 +147,7 @@ private fun TometoGlassDeck(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = track?.artist ?: "Aren Vale",
+                        text = track.artist,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
                         color = palette.textSecondary,
                         maxLines = 1,
@@ -449,15 +157,14 @@ private fun TometoGlassDeck(
 
                 // Electric Blue Heart (#0066FF inside --heartBed circle)
                 IconButton(
-                    onClick = onToggleFavorite,
+                    onClick = {onToggleFavorite(track)},
                     modifier = Modifier.testTag("deck_favorite_button")
                 ) {
                     Box(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(palette.heartBed)
-                            .border(1.dp, palette.outlineSubtle, CircleShape),
+                            .background(palette.heartBed),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -472,38 +179,15 @@ private fun TometoGlassDeck(
                         )
                     }
                 }
-
-                // More options (•••)
-                IconButton(
-                    onClick = onOpenOptions,
-                    modifier = Modifier.testTag("deck_more_button")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = if (palette.isDark) 0.10f else 0.35f))
-                            .border(1.dp, palette.outlineSubtle, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = "More options",
-                            tint = palette.text15,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
             }
-
             Spacer(modifier = Modifier.height(20.dp))
 
             // 92-Bar Interactive Waveform + Timestamps
             WaveformVisualizer(
                 progress = displayedFraction,
                 isPlaying = playbackState.isPlaying,
-                seedKey = track?.id ?: "afterglow",
-                waveform = track?.waveform.orEmpty(),
+                seedKey = track.id,
+                waveform = track.waveform.orEmpty(),
                 barHeight = 52.dp,
                 showCursor = true,
                 onSeekFraction = { frac ->
@@ -627,97 +311,11 @@ private fun TometoGlassDeck(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = palette.outlineSubtle)
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Aux bar: Mute + Volume slider, Tometo pill, Focus expand/collapse
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                IconButton(
-                    onClick = onToggleMute,
-                    modifier = Modifier.testTag("stage_mute_button")
-                ) {
-                    Icon(
-                        imageVector = if (playbackState.isMuted || playbackState.volume <= 0.01f) {
-                            Icons.AutoMirrored.Rounded.VolumeOff
-                        } else {
-                            Icons.AutoMirrored.Rounded.VolumeUp
-                        },
-                        contentDescription = if (playbackState.isMuted) "Unmute" else "Mute",
-                        tint = palette.textSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Slider(
-                    value = if (playbackState.isMuted) 0f else playbackState.volume,
-                    onValueChange = onSetVolume,
-                    colors = SliderDefaults.colors(
-                        thumbColor = palette.text15,
-                        activeTrackColor = palette.text15,
-                        inactiveTrackColor = palette.rail
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("stage_volume_slider")
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.55f),
-                                    Color.White.copy(alpha = if (palette.isDark) 0.03f else 0.25f)
-                                )
-                            )
-                        )
-                        .border(1.dp, palette.glassStroke, RoundedCornerShape(24.dp))
-                        .clickable(onClick = onOpenAiSearch)
-                        .testTag("stage_ai_search_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = null,
-                            tint = palette.accent5,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.action_ai_search),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
-                            color = palette.text15,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onToggleFocusMode,
-                    modifier = Modifier.testTag("stage_focus_button")
-                ) {
-                    Icon(
-                        imageVector = if (isFocusMode) {
-                            Icons.Rounded.CloseFullscreen
-                        } else {
-                            Icons.Rounded.OpenInFull
-                        },
-                        contentDescription = if (isFocusMode) "Collapse player" else "Expand player",
-                        tint = palette.textSecondary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                if(playbackState.queue.isNotEmpty()) TextButton(onOpenQueue){Text("Queue")}
+                TextButton({timer=true}){Text(playbackState.sleepTimerRemainingMs?.let { "${(it+59999)/60000}m" } ?: "Sleep Timer")}
+                TextButton(onOpenAiSearch){Text("Tometo AI")}
+            }
             }
         }
     }
@@ -751,108 +349,6 @@ private fun ModeToggleButton(
                     .size(5.dp)
                     .clip(CircleShape)
                     .background(palette.accent5)
-            )
-        }
-    }
-}
-
-@Composable
-private fun MiniEqualizerBars(
-    isPlaying: Boolean,
-    barColor: Color
-) {
-    val baseHeights = remember { listOf(8f, 16f, 11f, 19f, 7f) }
-    val delays = remember { listOf(0f, -0.49f, -0.21f, -0.41f, -0.38f) }
-    var elapsedSec by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
-        var lastNanos = 0L
-        while (true) {
-            withFrameNanos { frameNanos ->
-                if (lastNanos != 0L) {
-                    elapsedSec += (frameNanos - lastNanos) / 1_000_000_000f
-                }
-                lastNanos = frameNanos
-            }
-        }
-    }
-
-    Canvas(modifier = Modifier.size(width = 27.dp, height = 20.dp)) {
-        val barWidth = 3.dp.toPx()
-        val gap = 3.dp.toPx()
-        val maxH = size.height
-        for (i in baseHeights.indices) {
-            val scaleY = if (isPlaying) {
-                val wave = sin(((elapsedSec + delays[i]) / 0.86f) * (2.0 * PI)).toFloat()
-                0.79f + 0.35f * wave
-            } else {
-                0.85f
-            }
-            val barH = ((baseHeights[i] / 20f) * maxH * scaleY).coerceIn(3.dp.toPx(), maxH)
-            val x = i * (barWidth + gap)
-            drawRoundRect(
-                color = barColor,
-                topLeft = Offset(x, (maxH - barH) / 2f),
-                size = Size(barWidth, barH),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun UpNextGlassTile(
-    track: Track,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalTometoPalette.current
-    val shape = RoundedCornerShape(19.dp)
-
-    Surface(
-        shape = shape,
-        color = Color.Transparent,
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(colors = palette.dockColors))
-            .border(1.dp, palette.glassStroke, shape)
-            .clickable(onClick = onClick)
-            .testTag("upcoming_tile_${track.id}")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            AlbumArtwork(
-                track = track,
-                cornerRadius = 12.dp,
-                modifier = Modifier.size(52.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = palette.text15,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = track.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text(
-                text = formatDuration(track.durationMs),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                color = palette.textMuted
             )
         }
     }

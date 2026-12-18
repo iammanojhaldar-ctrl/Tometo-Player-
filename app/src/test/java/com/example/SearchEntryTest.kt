@@ -43,8 +43,11 @@ class SearchEntryTest {
         screen.onNodeWithTag("nav_home_button").performClick()
         screen.onNodeWithTag("tomato_mascot_button").performClick()
         screen.onNodeWithTag("tometo_chat").assertIsDisplayed()
-        screen.onNodeWithTag("search_modal_close_button").performClick()
+        screen.onNodeWithTag("nav_home_button").performClick()
+        screen.onNodeWithTag("identify_music").assertIsDisplayed()
         screen.onNodeWithTag("top_bar_settings_button").performClick()
+        screen.onNodeWithTag("settings_theme_light").performScrollTo().performClick()
+        screen.onNodeWithTag("settings_theme_dark").performScrollTo().performClick()
         screen.onNodeWithTag("settings_multi_ai_hub_button").performScrollTo().performClick()
         screen.onNodeWithTag("gemini_key").performScrollTo().assertIsDisplayed()
         screen.onNodeWithTag("save_provider").performScrollTo().assertIsDisplayed()
@@ -53,10 +56,13 @@ class SearchEntryTest {
     @Test fun keyboardAndRecognitionAreReachable() {
         screen.onNodeWithTag("nav_search_button").performClick()
         screen.onNodeWithTag("search_tab_ai_search").performClick()
+        screen.onNodeWithTag("diagnose").assertDoesNotExist()
+        screen.onNodeWithTag("chat_play").assertDoesNotExist()
+        screen.onNodeWithTag("search_modal_ai_action_button").assertDoesNotExist()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("পরের গান")
         screen.onNodeWithTag("chat_send").performClick()
         screen.onNodeWithTag("chat_reply").assertIsDisplayed()
-        screen.onNodeWithTag("identify_music").performScrollTo().assertIsEnabled()
+        screen.onNodeWithTag("identify_music").assertIsDisplayed().assertIsEnabled()
     }
 
     @Test fun receivingYouTubeLinkShowsOnlyCompatibleDestinations() {
@@ -68,14 +74,17 @@ class SearchEntryTest {
         if (com.example.sources.youtubeProvider != null) {
             screen.onNodeWithTag("yt_play").assertIsDisplayed().assertIsEnabled()
         }
+        screen.onNodeWithTag("open_youtube").assertDoesNotExist()
+        screen.onNodeWithTag("external_toggle").performClick()
         screen.onNodeWithTag("open_youtube").assertIsEnabled()
-        screen.onNodeWithTag("open_newpipe").assertIsEnabled()
+        screen.onNodeWithTag("open_newpipe").assertDoesNotExist()
         screen.onNodeWithTag("open_spotify").assertDoesNotExist()
         screen.onNodeWithTag("online_query").performTextReplacement("বাংলা গান")
         if (com.example.sources.youtubeProvider != null) {
             screen.onNodeWithTag("yt_search").assertIsEnabled()
             screen.onNodeWithTag("yt_play").assertDoesNotExist()
         }
+        screen.onNodeWithTag("external_toggle").performClick()
         screen.onNodeWithTag("open_spotify").assertIsEnabled()
     }
 }

@@ -285,6 +285,9 @@ class MusicPlayerController(
     }
 
     fun addToQueueNext(track: Track) {
+        if (YouTubeAudio.idForMedia(track.uriString) != null) {
+            trackCatalogById = trackCatalogById + (track.id to track)
+        }
         val controller = mediaController ?: return
         if (controller.mediaItemCount == 0) {
             playTrack(track, listOf(track))
