@@ -3,7 +3,6 @@ package com.example
 import android.net.Uri
 import androidx.room.Room
 import com.example.data.*
-import com.example.sources.OpenCatalog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -26,7 +25,7 @@ class LibraryTransferTest {
         val temp=File.createTempFile("library", ".json", context.cacheDir)
         val file=Uri.fromFile(temp)
         try {
-            val song=OpenCatalog.tracks.first().copy(isFavorite=true)
+            val song=testSongs.first().copy(isFavorite=true)
             val privateTrack=song.copy(id="recording",sourceType=AudioSourceType.IMPORTED_DOCUMENT,
                 uriString="content://private/voice")
             val all=listOf(song,privateTrack)

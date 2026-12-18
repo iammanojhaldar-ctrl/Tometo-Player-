@@ -264,30 +264,6 @@ fun VoiceDjSheet(
                 }
             }
 
-            // Helpful Prompt Suggestions
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = palette.background50.copy(alpha = 0.72f),
-                modifier = Modifier
-                    .fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Try saying in English or Bengali:",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.text15
-                    )
-                    Text(
-                        text = "\"Play a Bengali song\" · \"Next track please\" · \"Set a 15 minute sleep timer\" · \"Switch theme to Light Mint\"",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textMuted
-                    )
-                }
-            }
-
             // Tool Execution Log
             if (eventLogs.isNotEmpty()) {
                 LazyColumn(

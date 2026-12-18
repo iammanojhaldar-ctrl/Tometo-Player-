@@ -9,7 +9,6 @@ import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.example.R
-import com.example.sources.OpenCatalog
 import com.example.sources.YouTubeAudio
 import com.example.sources.youtubeProvider
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +49,7 @@ class MusicRepository(
                 sourceType = AudioSourceType.IMPORTED_DOCUMENT
             )
         }
-        (importedTracks + deviceTracks + OpenCatalog.tracks)
+        (importedTracks + deviceTracks)
             .distinctBy { it.id }
             .map { track -> track.copy(isFavorite = track.id in favoriteSet) }
     }

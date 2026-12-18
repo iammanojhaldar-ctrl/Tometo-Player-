@@ -55,6 +55,15 @@ class SearchEntryTest {
         screen.onNodeWithTag("save_provider").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun onlineSearchHasNoLanguagePickerOrPresetTracks() {
+        screen.onNodeWithTag("nav_search_button").performClick()
+        screen.onNodeWithTag("search_tab_online").performClick()
+        screen.onNodeWithTag("online_query").assertIsDisplayed()
+        screen.onNodeWithTag("language_Bengali").assertDoesNotExist()
+        screen.onNodeWithTag("language_All").assertDoesNotExist()
+        screen.onNodeWithTag("track_row_web_ggbn").assertDoesNotExist()
+    }
+
     @Test fun keyboardAndRecognitionAreReachable() {
         screen.onNodeWithTag("nav_search_button").performClick()
         screen.onNodeWithTag("search_tab_ai_search").performClick()

@@ -9,7 +9,7 @@ private fun String.normalized() = Normalizer.normalize(trim(), Normalizer.Form.N
 
 fun Track.matchesMusic(query: String): Boolean {
     if (query.isBlank()) return true
-    val haystack = listOf(title, artist, album, genre, OpenCatalog.byId[id]?.aliases.orEmpty())
+    val haystack = listOf(title, artist, album, genre)
         .joinToString(" ").normalized()
     return query.normalized().split(Regex("\\s+")).all { haystack.contains(it) }
 }

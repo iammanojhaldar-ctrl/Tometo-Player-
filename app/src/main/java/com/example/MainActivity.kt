@@ -202,7 +202,6 @@ private fun TometoPlayerApp(
     val history by viewModel.recentTracks.collectAsStateWithLifecycle()
     val recent=if(privateMode) emptyList() else history
     val profile = remember { context.getSharedPreferences("tometo_profile",android.content.Context.MODE_PRIVATE) }
-    var language by remember { mutableStateOf(profile.getString("language","All") ?: "All") }
     var showPet by remember { mutableStateOf(profile.getBoolean("pet",true)) }
     var roam by remember { mutableStateOf(profile.getBoolean("roam",true)) }
     var resetPet by rememberSaveable { mutableIntStateOf(0) }
@@ -438,7 +437,7 @@ private fun TometoPlayerApp(
 
                     } else when (destination) {
                 AppDestination.HOME -> Discover(allTracks,recent,if(privateMode) emptyList() else counts,playbackState,
-                    online,language,{ language=it;profile.edit().putString("language",it).apply() },
+                    online,{ search("") },
                     homeList,bottom,viewModel::playTrack,
                     { go(AppDestination.FILES) },Modifier.padding(top=top))
                 AppDestination.FILES -> MyFiles(allTracks,playbackState,isScanningDevice,bottom,

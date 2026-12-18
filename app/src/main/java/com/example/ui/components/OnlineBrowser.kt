@@ -33,7 +33,6 @@ import com.example.data.Track
 import com.example.sources.ExternalPlayers
 import com.example.sources.MusicLinks
 import com.example.sources.MusicLinks.Service
-import com.example.sources.OpenCatalog
 import com.example.sources.YouTubeAudio
 import com.example.sources.YouTubeProvider
 import com.example.sources.youtubeProvider
@@ -44,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.sources.listeningOrder
-import com.example.sources.matchesMusic
+import com.example.sources.isSavedYouTube
 import com.example.ui.theme.LocalTometoPalette
 
 fun hasConnection(context: Context): Boolean {
@@ -60,7 +59,6 @@ internal fun OnlineBrowser(
     tracks: List<Track>,
     recent: List<Track>,
     playback: PlaybackUiState,
-    filter: String,
     onPlay: (Track, List<Track>) -> Unit,
     onFavorite: (Track) -> Unit,
     onQueue: (Track) -> Unit,
@@ -71,17 +69,15 @@ internal fun OnlineBrowser(
 ) {
     val palette = LocalTometoPalette.current
     val context = LocalContext.current
-    val links = LocalUriHandler.current
     val parsed = remember(query) { MusicLinks.fromShare(query) }
     val invalid = parsed == null && MusicLinks.looksLikeLink(query)
     val canOpen = !invalid && query.isNotBlank()
     var message by remember(query) { mutableStateOf("") }
 
 
-    val online = remember(tracks, query, recent, filter, playback.currentTrack?.id) {
+    val online = remember(tracks, recent, playback.currentTrack?.id) {
         val ranked = listeningOrder(tracks, recent, playback.currentTrack?.id)
-        ranked.filter { it.id in OpenCatalog.byId &&
-            (filter=="All" || it.genre == filter) && it.matchesMusic(query) }
+        ranked.filter { it.isSavedYouTube() }
     }
 
     fun launch(service: Service?) {
@@ -105,17 +101,15 @@ internal fun OnlineBrowser(
     var expanded by remember(query) { mutableStateOf(false) }
     val pipe=remember(query) {ExternalPlayers.newPipeIntent(query)?.resolveActivity(context.packageManager)!=null}
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("online_scroll"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        if(showPlayer && provider!=null) key(query,filter) {
-            YouTubePanel(if(filter=="All" || video!=null) query else "$query $filter",video,provider,startSearch,
+        if(showPlayer && provider!=null) key(query) {
+            YouTubePanel(query,video,provider,startSearch,
                 tracks,onFavorite,onQueue,onPlaylist) {onPlay(it,listOf(it))}
         }
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             if(invalid) Text("Enter a song name or a supported music link.",color=palette.textSecondary)
-            if(online.isEmpty() && !showPlayer && parsed==null && !invalid) Text("No matches",color=palette.textSecondary)
+            if(query.isBlank() && online.isEmpty()) Text("Search YouTube by song or artist",color=palette.textSecondary)
             if(showPlayer && provider==null) Text("Online search unavailable",color=palette.textSecondary)
-            online.forEach { track ->
-                val info = OpenCatalog.byId.getValue(track.id)
-                Column {
+            if(query.isBlank()) online.forEach { track ->
                     TrackRowItem(
                         track = track, isCurrent = playback.currentTrack?.id == track.id,
                         isPlaying = playback.isPlaying,
@@ -131,20 +125,6 @@ internal fun OnlineBrowser(
                         onAddToQueue = { onQueue(track) },
                         onAddToPlaylist = { onPlaylist(track) }
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        listOf("${info.language} · Source" to info.source, info.license to info.licenseUrl)
-                            .forEach { (label, url) ->
-                                Text(label, color = palette.accent5, style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                                        .clickable {
-                                            runCatching { links.openUri(url) }.onFailure {
-                                                Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }.padding(12.dp))
-                            }
-                    }
-                }
             }
         }
         if(canOpen) {

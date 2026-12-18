@@ -103,11 +103,7 @@ fun SearchScreen(
     val ai=activeTab==SearchModalTab.AI_SEARCH
     val library=activeTab==SearchModalTab.LIBRARY
     val local=remember(tracks){localQueue(tracks)}
-    var language by remember(activeTab) { mutableStateOf("All") }
-    val pool=if(library) local else tracks.filter { it.id in com.example.sources.OpenCatalog.byId }
-    val matches=pool.filter {it.matchesMusic(query)}
-    val filter=language.takeIf {key->matches.any {it.genre==key}} ?: "All"
-    val results=matches.filter {filter=="All" || it.genre==filter}
+    val results=local.filter {it.matchesMusic(query)}
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
             Text(if(ai)"🍅 Tometo AI" else "Search",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,
@@ -128,14 +124,13 @@ fun SearchScreen(
         if(ai) {
             TometoChat(hub,handleAction,playRequest,findSong,onOpenVoiceDj)
         } else {
-            OutlinedTextField(query,{language="All";onQueryChange(it)},singleLine=true,shape=RoundedCornerShape(24.dp),
+            OutlinedTextField(query,onQueryChange,singleLine=true,shape=RoundedCornerShape(24.dp),
                 modifier=Modifier.fillMaxWidth().testTag(if(library)"library_query" else "online_query"),
                 placeholder={Text("Song or artist")},leadingIcon={Icon(Icons.Rounded.Search,null)},
                 trailingIcon={Row {
                     if(query.isNotEmpty()) IconButton({onQueryChange("")}) {Icon(Icons.Rounded.Close,"Clear")}
                     com.example.recognition.Identify(findSong)
                 }})
-            com.example.ui.screens.LanguagePills(matches,filter){language=it}
             if(library) {
                 LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     if(results.isEmpty()) item {Text(if(local.isEmpty()) "Scan or import music in My Files." else "No matches",color=p.textMuted)}
@@ -144,7 +139,7 @@ fun SearchScreen(
                             {onAddToQueue(song)},{onAddToPlaylist(song)})
                     }
                 }
-            } else OnlineBrowser(query,tracks,recent,playbackState,filter,onPlayTrack,onToggleFavorite,
+            } else OnlineBrowser(query,tracks,recent,playbackState,onPlayTrack,onToggleFavorite,
                 onAddToQueue,onAddToPlaylist,{onSelectTab(SearchModalTab.LIBRARY)},startSearch,onExternalPlayback)
         }
     }

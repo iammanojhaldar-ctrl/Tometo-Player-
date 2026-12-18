@@ -27,8 +27,9 @@ class AudioPlaybackTest {
     @get:Rule val screen = createComposeRule()
     private val video = "abcD1234_-5"
     private val track = YouTubeAudio.track(video, "বাংলা গান", "Artist", 56000)
+    private val searched = AtomicReference<String>()
     private val source = object : YouTubeProvider {
-        override fun search(query: String) = listOf(track)
+        override fun search(query: String) = listOf(track).also { searched.set(query) }
         override fun resolve(id: String): AudioResult {
             if (id != video) throw IOException()
             return AudioResult(track, "https://rr1.googlevideo.com/videoplayback?itag=140")
@@ -64,6 +65,7 @@ class AudioPlaybackTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         assertNull(chosen.get())
+        assertEquals("বাংলা গান",searched.get())
         screen.onNodeWithTag("yt_result_$video").performClick()
         screen.waitUntil(5000) { chosen.get() != null }
         assertEquals(track, chosen.get())

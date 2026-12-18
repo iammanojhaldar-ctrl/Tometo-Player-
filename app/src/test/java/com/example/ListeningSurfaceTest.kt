@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.example.data.*
-import com.example.sources.OpenCatalog
 import com.example.ui.components.*
 import com.example.ui.screens.Discover
 import com.example.ui.theme.*
@@ -34,11 +33,10 @@ class ListeningSurfaceTest {
 
     private lateinit var root: android.view.View
 
-    @Test fun themesLanguageAndPlayer() {
+    @Test fun themesAndPlayerWithoutLanguageSelector() {
         var isDark by mutableStateOf(true)
-        var language by mutableStateOf("All")
         var chosen: Track?=null
-        val state=PlaybackUiState(currentTrack=OpenCatalog.tracks.first().copy(isFavorite=true),
+        val state=PlaybackUiState(currentTrack=testSongs.first().copy(isFavorite=true),
             durationMs=245310,positionMs=62000)
         screen.setContent {
             root=androidx.compose.ui.platform.LocalView.current
@@ -54,7 +52,7 @@ class ListeningSurfaceTest {
                         drawLayer(layer)
                     }) {
                         TometoOceanBackdrop()
-                        Discover(OpenCatalog.tracks,emptyList(),emptyList(),state,true,language,{language=it},
+                        Discover(testSongs,emptyList(),emptyList(),state,true,{},
                             rememberLazyListState(),150.dp,{t,_->chosen=t},{},Modifier.padding(top=66.dp))
                     }
                     AppHeader(AppDestination.HOME,{}, {}, {},{},state.currentTrack,{})
@@ -75,9 +73,9 @@ class ListeningSurfaceTest {
         val oldX = friend.fetchSemanticsNode().boundsInRoot.left
         friend.performTouchInput { swipeLeft() }
         assertTrue(friend.fetchSemanticsNode().boundsInRoot.left < oldX - 20)
-        screen.onNodeWithTag("language_Hindi").performClick()
+        screen.onNodeWithTag("language_Hindi").assertDoesNotExist()
         screen.onNodeWithTag("play_daily_mix").performClick()
-        screen.runOnIdle { assertFalse(isDark); assertEquals("Hindi",chosen?.genre) }
+        screen.runOnIdle { assertFalse(isDark); assertTrue(testSongs.any { it == chosen }) }
     }
 
     private fun capture(theme:String) {

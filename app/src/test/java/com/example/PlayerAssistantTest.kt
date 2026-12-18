@@ -9,13 +9,13 @@ import java.io.IOException
 
 class PlayerAssistantTest {
     @Test fun commandsAndLanguageMatching() {
-        assertEquals("Poojya Janani",directPlay("Play Poojya Janani"))
+        assertEquals("Test 0",directPlay("Play Test 0"))
         assertEquals("বাংলা গান",directPlay("বাংলা গান চালাও"))
         assertNull(directPlay("Why is my song not playing?"))
-        assertEquals("Bengali",catalogMatch(OpenCatalog.tracks,"একটা বাংলা গান",true)?.genre)
-        assertEquals("web_ggma",catalogMatch(OpenCatalog.tracks,"Poojya Janani GeetGanga",true)?.id)
-        assertNull(catalogMatch(OpenCatalog.tracks,"Poojya Janani",false))
-        val local=OpenCatalog.tracks.first().copy(sourceType=AudioSourceType.DEVICE_MEDIA_STORE)
+        assertNull(catalogMatch(testSongs,"একটা বাংলা গান",true))
+        assertEquals(testSongs.first().id,catalogMatch(testSongs,"Test 0",true)?.id)
+        assertNull(catalogMatch(testSongs,"Test 0",false))
+        val local=testSongs.first().copy(sourceType=AudioSourceType.DEVICE_MEDIA_STORE)
         assertEquals(local,catalogMatch(listOf(local),local.title,false))
         assertNull(catalogMatch(listOf(local.copy(sourceType=AudioSourceType.IMPORTED_DOCUMENT)),local.title,true))
     }

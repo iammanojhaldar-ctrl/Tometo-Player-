@@ -14,23 +14,12 @@ internal fun directPlay(text:String):String? {
     val after=Regex("^(.+?)\\s+(?:চালাও|বাজাও|চালিয়ে দাও|শোনাও|bajao|chalao|bajie dao|play koro)$",RegexOption.IGNORE_CASE)
     return (before.matchEntire(q) ?: after.matchEntire(q))?.groupValues?.get(1)?.trim()
 }
-internal fun songQuery(q:String):String {
-    val clean=q.trim().lowercase().replace(Regex("[?!।]+$"),"")
-    return when(clean) {
-        "বাংলা গান","একটা বাংলা গান","bangla gaan","a bengali song","bengali song","bangla song" -> "Bengali"
-        "হিন্দি গান","একটা হিন্দি গান","hindi song","hindi gaan","a hindi song" -> "Hindi"
-        else -> q.trim()
-    }
-}
-
 internal fun catalogMatch(tracks:List<Track>,query:String,online:Boolean):Track? {
     val allowed=tracks.filter { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE ||
         (online && it.sourceType==AudioSourceType.ONLINE) }
-    val q=songQuery(query)
+    val q=query.trim()
     if (q.isBlank()) return null
-    return voiceMatch(allowed,q) ?: allowed.firstOrNull {
-        it.id in OpenCatalog.byId && q.contains(it.title,ignoreCase=true)
-    }
+    return voiceMatch(allowed,q)
 }
 
 internal class SourceIssue(val stage:String):IOException(stage)
@@ -60,7 +49,7 @@ internal fun resolveSong(provider:YouTubeProvider?,query:String):Track {
 internal fun explanation(stage:String):String = when(stage) {
     "offline" -> "ইন্টারনেট নেই। ১. ডেটা বা Wi-Fi চালু করো। ২. আবার চেষ্টা করো। অফলাইনে My Files থেকে গান চালাতে পারো।"
     "controller" -> "প্লেয়ার এখনও প্রস্তুত হয়নি। ১. একটু অপেক্ষা করো। ২. না হলে অ্যাপ আবার খোলো।"
-    "disabled" -> "এই বিল্ডে YouTube বন্ধ আছে। ১. Home থেকে Play mix চাপো। ২. অথবা My Files খোলো।"
+    "disabled" -> "এই বিল্ডে YouTube বন্ধ আছে। ১. ফোনের গান চালাও। ২. অথবা My Files খোলো।"
     "search" -> "YouTube সার্চে সংযোগ ব্যর্থ। ১. অন্য নেটওয়ার্কে চেষ্টা করো। ২. Search → Online থেকে আবার খোঁজো।"
     "empty" -> "মিল পাইনি। ১. গান ও শিল্পীর নাম একসঙ্গে লেখো। ২. Search দিয়ে ফলগুলো দেখো।"
     "resolve" -> "সার্চের ফল থেকে বাজানোর উপযোগী অডিও পাইনি। ১. Search চাপো। ২. অন্য রেকর্ডিং বাছো অথবা YouTube Music খোলো।"

@@ -39,7 +39,7 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
         if(destination==AppDestination.PLAYER) {
             IconButton(onBack,Modifier.testTag("collapse_player")) {Icon(Icons.Rounded.KeyboardArrowDown,"Close player",tint=p.text15)}
             val source=when(track?.sourceType) {
-                AudioSourceType.ONLINE -> if(track.id in com.example.sources.OpenCatalog.byId) "Online" else "YouTube"
+                AudioSourceType.ONLINE -> "YouTube"
                 AudioSourceType.IMPORTED_DOCUMENT -> "Imports"
                 else -> "My Files"
             }

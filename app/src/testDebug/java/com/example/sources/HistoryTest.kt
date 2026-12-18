@@ -31,6 +31,7 @@ class HistoryTest {
         val db = open()
         try {
             val history = YouTubeHistory(context, db)
+            runBlocking(Dispatchers.IO) { assertTrue(MusicRepository(context,db.musicDao()).allTracks.first().isEmpty()) }
             assertNull(history.started(item, song.durationMs, false))
             prefs.edit().putBoolean("private",true).commit()
             assertNull(history.started(item, song.durationMs, true))

@@ -242,24 +242,11 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private val voiceBridge = object : VoiceDjActionBridge {
         override fun getLibrarySummary(): JsonObject {
             val state = playbackState.value
-            val tracks = if(privateMode.value) emptyList() else allTracks.value.filter {
-                it.id in com.example.sources.OpenCatalog.byId
-            }
-            val visible = tracks.firstOrNull { it.id == state.currentTrack?.id }
             return buildJsonObject {
                 put("isPlaying", state.isPlaying)
                 put("diagnostics",diagnostic())
-                put("currentTrack", visible?.title ?: "Private or idle")
-                put("currentArtist", visible?.artist ?: "None")
-                put("availableTracks", buildJsonArray {
-                    tracks.take(15).forEach { track ->
-                        add(buildJsonObject {
-                            put("title", track.title)
-                            put("artist", track.artist)
-                            put("genre", track.genre)
-                        })
-                    }
-                })
+                put("currentTrack", "Private or idle")
+                put("availableTracks", buildJsonArray { })
             }
         }
 

@@ -69,24 +69,12 @@ class ListeningTest {
         assertTrue(DeviceSongPolicy.include("Music/", "Call Me Maybe.mp3", "Call Me Maybe", "Carly", 187000))
     }
     @Test fun localAndOnlineAreSeparateAndSearchDoesNotGuess() {
-        val sample = OpenCatalog.tracks.first()
+        val sample = testSongs.first()
         val local = sample.copy(id = "local", sourceType = AudioSourceType.DEVICE_MEDIA_STORE)
-        assertEquals(listOf(local), localQueue(OpenCatalog.tracks + local))
-        assertNull(voiceMatch(OpenCatalog.tracks, "Unmatched 98426"))
-        assertNull(voiceMatch(OpenCatalog.tracks, ""))
-        assertEquals("web_piano", voiceMatch(OpenCatalog.tracks,"phule piano")?.id)
-        assertEquals("web_ggbn", voiceMatch(OpenCatalog.tracks,"ধনধান্য")?.id)
-    }
-    @Test fun openingAStreamRequiresACreditedCatalogEntry() {
-        assertEquals(7, OpenCatalog.tracks.map { it.genre }.distinct().size)
-        assertEquals(8, OpenCatalog.byId.size)
-        OpenCatalog.recordings.forEach {
-            assertTrue(it.audio.startsWith("https://"))
-            assertTrue(it.source.startsWith("https://"))
-            assertTrue(it.licenseUrl.startsWith("https://creativecommons.org/"))
-            assertTrue(it.durationMs > 30000L)
-            assertTrue(it.by.isNotBlank())
-        }
+        assertEquals(listOf(local), localQueue(testSongs + local))
+        assertNull(voiceMatch(testSongs, "Unmatched 98426"))
+        assertNull(voiceMatch(testSongs, ""))
+        assertEquals(testSongs.first(),voiceMatch(testSongs,"Test 0"))
     }
     @Test fun angularSimilarityHandlesColdStartAndRounding() {
         assertEquals(2.0, angularDistanceSquared(0.0, 0.0, 1.0), 0.0001)
@@ -96,9 +84,9 @@ class ListeningTest {
     }
 
     @Test fun familiarArtistsRiseWhileCurrentSongGoesLast() {
-        val now = OpenCatalog.tracks.first().copy(artist="Alice")
-        val similar = OpenCatalog.tracks[1].copy(artist="Alice")
-        val other = OpenCatalog.tracks[2]
+        val now = testSongs.first().copy(artist="Alice")
+        val similar = testSongs[1].copy(artist="Alice")
+        val other = testSongs[2]
         val got = listeningOrder(listOf(other,now,similar), listOf(now), now.id)
         assertEquals(listOf(similar,other,now), got)
     }

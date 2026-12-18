@@ -7,7 +7,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.example.data.*
-import com.example.sources.OpenCatalog
 import com.example.ui.screens.*
 import com.example.ui.theme.TometoMusicTheme
 import org.junit.Assert.*
@@ -21,7 +20,7 @@ import org.robolectric.annotation.Config
 @Config(sdk=[36], qualifiers="w320dp-h640dp-mdpi")
 class LayoutTest {
     @get:Rule val screen=createComposeRule()
-    private val song=OpenCatalog.tracks.first().copy(durationMs=100000)
+    private val song=testSongs.first().copy(durationMs=100000)
     private val state=PlaybackUiState(currentTrack=song,queue=listOf(song),durationMs=100000)
 
     @Test fun seekAndTransport() {
@@ -50,7 +49,7 @@ class LayoutTest {
         var chosen:Track?=null
         screen.setContent {
             TometoMusicTheme {
-                Discover(OpenCatalog.tracks,listOf(song),listOf(song),state,true,"All",{},
+                Discover(testSongs,listOf(song),listOf(song),state,true,{},
                     rememberLazyListState(),0.dp,{t,_->chosen=t},{},Modifier)
             }
         }

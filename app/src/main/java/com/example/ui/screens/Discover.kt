@@ -52,26 +52,9 @@ fun onlineState(): Boolean {
     return updates.collectAsState(initial=hasConnection(context)).value
 }
 
-@Composable
-internal fun LanguagePills(tracks:List<Track>, language:String, select:(String)->Unit) {
-    val p=LocalTometoPalette.current
-    val available=OpenCatalog.recordings.map { it.language }.distinct().filter { key -> tracks.any { it.genre==key } }
-    if(available.isEmpty()) return
-    LazyRow(contentPadding=PaddingValues(horizontal=17.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        items(listOf("All")+available) { key ->
-            val active=language==key
-            Box(Modifier.clip(CircleShape).background(if(active)p.accent5 else p.hoverWash)
-                .clickable {select(key)}.testTag("language_"+key).heightIn(min=44.dp)
-                .padding(horizontal=17.dp,vertical=6.dp),contentAlignment=Alignment.Center) {
-                Text(key,style=MaterialTheme.typography.labelLarge,color=if(active)p.onAccent else p.text15,fontWeight=FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-internal fun homePool(all: List<Track>, online: Boolean, language: String): List<Track> {
+internal fun homePool(all: List<Track>, online: Boolean): List<Track> {
     if (online) {
-        val streams = all.filter { it.sourceType == AudioSourceType.ONLINE && (language=="All" || it.genre==language) }
+        val streams = all.filter { it.isSavedYouTube() }
         if (streams.isNotEmpty()) return streams
     }
     val local = localQueue(all).filter { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE }
@@ -84,20 +67,20 @@ internal fun dailyQueue(pool:List<Track>, day:Int, recent:List<Track>) =
 @Composable
 fun Discover(
     tracks: List<Track>, recent: List<Track>, popular: List<Track>, state: PlaybackUiState,
-    online: Boolean, language: String, selected: (String)->Unit,
+    online: Boolean, openOnline:()->Unit,
     list: LazyListState, bottom: Dp, onPlay: (Track,List<Track>)->Unit,
-    onFiles:()->Unit,  modifier:Modifier=Modifier
+    onFiles:()->Unit, modifier:Modifier=Modifier
 ) {
     val p = LocalTometoPalette.current
     val day = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
-    val pool = remember(tracks,online,language) { homePool(tracks,online,language) }
+    val pool = remember(tracks,online) { homePool(tracks,online) }
     val mix = remember(pool,day,recent) { dailyQueue(pool,day,recent) }
     val local = remember(tracks) { localQueue(tracks).filter { it.sourceType==AudioSourceType.DEVICE_MEDIA_STORE } }
-    val library = local.filter { it.id!=state.currentTrack?.id && (!online || language=="All" || it.genre==language) }
+    val library = local.filter { it.id!=state.currentTrack?.id }
     val byId=library.associateBy {it.id}
     val previous=recent.firstOrNull { song ->
         song.id!=state.currentTrack?.id && tracks.any {it.id==song.id} &&
-        (song.id in byId || online && song.sourceType==AudioSourceType.ONLINE && (language=="All" || song.genre==language))
+        (song.id in byId || online && song.isSavedYouTube())
     }
     val trending=popular.mapNotNull {byId[it.id]}.filterNot {it.id==previous?.id}.distinctBy {it.id}.take(12)
     val personal=library.filterNot {it.id==previous?.id || it in trending}
@@ -125,10 +108,11 @@ fun Discover(
                         Text(when{
                             emptyDevice -> "Scan your phone for music"
                             !online -> "${pool.size} on this device"
-                            language!="All" -> language+"  ·  "+pool.size+" tracks"
-                            else -> "Across seven languages"
+                            mix.isEmpty() -> "Find music on YouTube"
+                            else -> "From your library"
                         },color=p.textSecondary,style=MaterialTheme.typography.bodyMedium,maxLines=2)
                         Spacer(Modifier.height(19.dp))
+                        if(online && mix.isEmpty()) Button(openOnline) {Text("Search YouTube")}
                         if(mix.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically) {
                         Button(onClick={onPlay(mix.first(),mix)},
                             modifier=Modifier.heightIn(min=46.dp).testTag("play_daily_mix"),
@@ -148,7 +132,6 @@ fun Discover(
                     }
                 }
             }
-            if(online) item("languages") {LanguagePills(tracks.filter {it.id in OpenCatalog.byId},language,selected)}
             if(emptyDevice) item { TextButton(onFiles) {Text("Find songs on this phone")} }
             if(previous!=null) item("continue") {
                 ShelfTitle("Pick up where you left off")

@@ -29,7 +29,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Tune
@@ -336,13 +336,13 @@ fun SettingsHubSheet(
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Language,
+                                imageVector = Icons.Rounded.Search,
                                 contentDescription = null,
                                 tint = palette.textSecondary,
                                 modifier = Modifier.size(22.dp)
                             )
                             Text(
-                                text = "Online search",
+                                text = "Search YouTube",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = palette.text15
                             )

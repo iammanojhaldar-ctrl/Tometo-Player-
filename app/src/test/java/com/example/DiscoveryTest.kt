@@ -1,27 +1,22 @@
 package com.example
 
 import com.example.data.AudioSourceType.*
-import com.example.sources.OpenCatalog
 import com.example.ui.screens.*
 import com.example.ui.components.safePosition
 import org.junit.Test
 import org.junit.Assert.*
 
 class DiscoveryTest {
-    private val web = OpenCatalog.tracks
+    private val web = testSongs
     private val device = web[0].copy(id = "phone", sourceType = DEVICE_MEDIA_STORE)
     private val sample = device.copy(id = "demo", sourceType = BUNDLED)
     private val voice = device.copy(id = "private", sourceType = IMPORTED_DOCUMENT)
     private val tracks = web + listOf(sample,voice,device)
 
-    @Test fun discoveryUsesRequestedLanguageAndSwitchesOffline() {
-        assertEquals(web,homePool(tracks,true,"All"))
-        for(lang in web.map { it.genre }.distinct()) {
-            val chosen=homePool(tracks,true,lang)
-            assertTrue(chosen.isNotEmpty() && chosen.all { it.genre==lang })
-        }
-        assertEquals(listOf(device),homePool(tracks,false,"Bengali"))
-        assertTrue(homePool(web+listOf(sample,voice),false,"All").isEmpty())
+    @Test fun discoveryUsesSavedYouTubeAndSwitchesOffline() {
+        assertEquals(web,homePool(tracks,true))
+        assertEquals(listOf(device),homePool(tracks,false))
+        assertTrue(homePool(web+listOf(sample,voice),false).isEmpty())
     }
 
     @Test fun mixOrderIsStableWithoutHistoryChanges() {
