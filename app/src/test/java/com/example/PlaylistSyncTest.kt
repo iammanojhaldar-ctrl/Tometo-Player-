@@ -15,6 +15,27 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[36])
 class PlaylistSyncTest {
+    @Test fun immediateDeleteAndUndoPreserveSyncIdAndEntries() = runBlocking {
+        val ctx = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(ctx,MusicDatabase::class.java).build()
+        try {
+            val dao = db.musicDao()
+            val repo = MusicRepository(ctx,dao)
+            val id = repo.createPlaylist("Night")
+            repo.addTrackToPlaylist(id,"ms_1")
+            repo.addTrackToPlaylist(id,"yt_abcdefghijk")
+            val original = dao.cloudLists().single()
+            val entries = dao.entriesForUndo(id)
+            val snapshot = requireNotNull(repo.deletePlaylist(id))
+            assertTrue(dao.cloudLists().isEmpty())
+            assertTrue(dao.entriesForUndo(id).isEmpty())
+            assertTrue(repo.undoDelete(snapshot))
+            assertFalse(repo.undoDelete(snapshot))
+            assertEquals(original,dao.cloudLists().single())
+            assertEquals(entries,dao.entriesForUndo(id))
+        } finally { db.close() }
+    }
+
     private fun audit(mode:Int)=runBlocking {
         val ctx=RuntimeEnvironment.getApplication()
         fun open()=Room.inMemoryDatabaseBuilder(ctx,MusicDatabase::class.java).build()

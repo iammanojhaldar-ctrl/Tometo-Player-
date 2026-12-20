@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.liquid
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -108,8 +109,7 @@ fun LibraryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 6.dp)
-                    .clip(RoundedCornerShape(27.dp))
-                    .background(palette.hoverWash)
+                    .liquid(palette,27.dp,true)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -117,7 +117,7 @@ fun LibraryScreen(
                     val selected = tab == activeTab
                     Surface(
                         shape = RoundedCornerShape(22.dp),
-                        color = if (selected) palette.text15 else Color.Transparent,
+                        color = if (selected) palette.accent5 else Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -130,7 +130,7 @@ fun LibraryScreen(
                                 text = tab.label,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selected) palette.blackSurface else palette.textSecondary
+                                color = if (selected) palette.onAccent else palette.textSecondary
                             )
                         }
                     }

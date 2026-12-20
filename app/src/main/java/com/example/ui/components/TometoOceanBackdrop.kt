@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.composed
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,12 +40,54 @@ fun TometoOceanBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
+// Only sample the independent ocean layer. The dock records the foreground separately.
+val LocalOcean = staticCompositionLocalOf<GraphicsLayer?> { null }
+
+private fun Modifier.lens(): Modifier = composed {
+    val ocean = LocalOcean.current
+    if (ocean == null || android.os.Build.VERSION.SDK_INT < 31) this
+    else {
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        onGloballyPositioned { origin = it.positionInRoot() }.drawWithContent {
+            if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                scale(1.08f, 1.08f, center) {
+                    translate(-origin.x, -origin.y) { drawLayer(ocean) }
+                }
+            }
+            drawContent()
+        }
+    }
+}
+
+@Composable
+fun Modifier.likePulse(liked: Boolean): Modifier {
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    var previous by remember { mutableStateOf(liked) }
+    LaunchedEffect(liked) {
+        val pulse = !previous && liked
+        previous = liked
+        if (pulse) scale.animateTo(1.32f, androidx.compose.animation.core.tween(105))
+        scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio=.52f))
+    }
+    return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
 fun Modifier.liquid(p: TometoPalette, radius: Dp = 24.dp, dense: Boolean = false): Modifier {
     val shape = RoundedCornerShape(radius)
     return shadow(if (dense) 12.dp else 5.dp, shape, clip = false, ambientColor = p.shadeShadow,
         spotColor = p.shadeShadow)
-        .clip(shape).background(Brush.linearGradient(if (dense) p.dockColors else p.deckColors))
-        .background(Brush.verticalGradient(listOf(Color.White.copy(if(p.isDark) .055f else .25f),Color.Transparent)))
+        .clip(shape).then(if (dense) Modifier.lens() else Modifier)
+        .background(Brush.linearGradient(if (dense) p.dockColors else p.deckColors))
+        .drawWithCache {
+            val glint = Brush.linearGradient(listOf(Color.White.copy(if (p.isDark) .15f else .43f),
+                Color.Transparent, p.accent5.copy(.065f)), Offset.Zero, Offset(size.width, size.height))
+            val edge = Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(.62f),
+                Color.Transparent, p.accent5.copy(.30f), Color.Transparent))
+            onDrawBehind {
+                drawRect(glint)
+                drawLine(edge, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx())
+            }
+        }
 }
 
 /** Original artwork, drawn at the size of each sleeve. A new seed changes the skyline. */
@@ -66,6 +113,22 @@ fun SleeveScene(seed: Int, modifier: Modifier, hero: Boolean=false) {
         val h = size.height
         val rng = Random(seed)
         val (night, haze, dawn, ridge, near) = colors
+        if (hero) {
+            val base = if (p.isDark) near else Color(0xFFE3F6ED)
+            val axis = Offset(w*.84f,h*.38f)
+            val r = min(w*.395f,h*.68f)
+            drawRect(Brush.horizontalGradient(listOf(base,base,haze)))
+            drawCircle(Brush.radialGradient(listOf(haze,dawn,haze.copy(0f)),axis,r*1.45f),r*1.45f,axis)
+            drawCircle(Brush.sweepGradient(listOf(near,ridge,near,haze,near,ridge,near),axis),r,axis)
+            repeat(24) { i ->
+                drawCircle(dawn.copy(if(i%5==0) .44f else .15f),r*(.38f+.026f*i),axis,style=Stroke(.65.dp.toPx()))
+            }
+            drawCircle(dawn,r*.35f,axis)
+            drawCircle(near,r*.067f,axis)
+            drawRect(Brush.horizontalGradient(0f to base,.34f to base.copy(.97f),.7f to base.copy(0f)))
+            drawRect(Brush.verticalGradient(0f to base.copy(0f),.58f to base.copy(0f),1f to base))
+            return@Canvas
+        }
         // Distinct original cover designs for abstract mixes and individual songs.
         if (!hero && Math.floorMod(seed, 3) != 0) {
             val style = Math.floorMod(seed, 3)

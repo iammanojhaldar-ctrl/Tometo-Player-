@@ -49,6 +49,8 @@ class LayoutTest {
         screen.runOnIdle { assertEquals(25000L,position) }
         wave.performTouchInput { click(center) }
         screen.runOnIdle {assertTrue("tap $position",position in 49000L..51000L)}
+        wave.performTouchInput { down(centerLeft); moveTo(centerRight, 250); cancel() }
+        screen.runOnIdle { assertTrue("cancel $position", position in 49000L..51000L) }
         wave.performTouchInput { swipe(centerLeft,centerRight,400) }
         screen.runOnIdle {assertTrue("drag $position",position>90000)}
         listOf("shuffle","previous","play_pause","next","repeat").forEach {

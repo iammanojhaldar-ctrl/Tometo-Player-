@@ -329,9 +329,8 @@ class MusicRepository(
         }
     }
 
-    suspend fun deletePlaylist(playlistId: Long) {
-        dao.deletePlaylist(playlistId)
-    }
+    suspend fun deletePlaylist(playlistId: Long) = dao.takePlaylist(playlistId)
+    suspend fun undoDelete(snapshot: RemovedList) = dao.restorePlaylist(snapshot)
 
     suspend fun addTrackToPlaylist(playlistId: Long, trackId: String) {
         dao.addTrackToPlaylist(PlaylistTrackEntity(playlistId = playlistId, trackId = trackId))

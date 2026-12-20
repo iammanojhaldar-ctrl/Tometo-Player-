@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.height
 import com.example.ui.components.liquid
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Visibility
@@ -42,7 +43,10 @@ fun Welcome(cloud: CloudAccount) {
         Column(Modifier.safeDrawingPadding().imePadding().widthIn(max=440.dp).fillMaxWidth()
             .verticalScroll(rememberScrollState()).padding(12.dp).liquid(palette,28.dp).padding(20.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            TometoBrandLogo(tint=palette.accent5,modifier=Modifier.size(64.dp))
+            Box(Modifier.fillMaxWidth().height(112.dp).liquid(palette,24.dp),contentAlignment=Alignment.CenterStart) {
+                SleeveScene(3,Modifier.matchParentSize(),hero=true)
+                TometoBrandLogo(tint=palette.accent5,modifier=Modifier.padding(start=18.dp).size(76.dp))
+            }
             Text("Tometo Music", style=MaterialTheme.typography.headlineMedium,color=palette.text15)
             Text(if(reset) "Choose a new password" else "Sync your YouTube library across devices.",
                 color=palette.textSecondary,style=MaterialTheme.typography.bodyMedium)

@@ -247,6 +247,14 @@ private fun Resonance(active:Boolean, connecting:Boolean, content:@Composable ()
             val tau=2f*PI.toFloat()
             drawCircle(Brush.radialGradient(listOf(Cyan.copy(.34f),Cyan.copy(.09f),Color.Transparent),
                 center=center,radius=r*1.25f),radius=r*1.25f)
+            // Sweep follows session state, without a second microphone capture.
+            repeat(3) { ring ->
+                val radius=r*(1.04f+ring*.085f)
+                drawArc(Cyan.copy(.55f-ring*.12f),angle*57.296f*(if(ring==1) -1 else 1)+ring*115f,
+                    if(active) 156f else 76f,false,
+                    topLeft=center-androidx.compose.ui.geometry.Offset(radius,radius),
+                    size=androidx.compose.ui.geometry.Size(radius*2,radius*2),style=Stroke(1.5.dp.toPx()))
+            }
             val wave=Path()
             for(i in 0..8) {
                 wave.reset()

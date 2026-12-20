@@ -32,7 +32,7 @@ import android.os.Build
 
 @Composable
 fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Unit,
-              onSettings: () -> Unit, openAssistant:()->Unit, live:Boolean, track:Track?, options:(Track)->Unit, router:Boolean=false) {
+              onSettings: () -> Unit, openAssistant:()->Unit, live:Boolean, track:Track?, options:(Track)->Unit) {
     val p=LocalTometoPalette.current
     Row(Modifier.fillMaxWidth().statusBarsPadding().height(66.dp).padding(horizontal=12.dp),
         verticalAlignment=Alignment.CenterVertically) {
@@ -42,7 +42,6 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
                 when {
                     live && com.example.ai.LiveService.muted -> Icon(Icons.Rounded.MicOff,"Live controls, microphone muted",tint=p.accent5)
                     live -> Icon(Icons.Rounded.GraphicEq,"Live controls",tint=p.accent5)
-                    destination==AppDestination.TOMETO -> Icon(Icons.Rounded.Mic,"Gemini Live",tint=p.accent5)
                     else -> Icon(Icons.Rounded.ChatBubbleOutline,"Tometo AI",tint=p.accent5)
                 }
             }
@@ -69,7 +68,7 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
                 },fontSize=if(LocalConfiguration.current.screenWidthDp<372) 17.sp else 20.sp,
                     fontWeight=FontWeight.Bold,color=p.text15,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
-            if(live || destination!=AppDestination.TOMETO || !router) assistant()
+            if(destination!=AppDestination.TOMETO) assistant()
             IconButton(onSettings,Modifier.testTag("top_bar_settings_button")) {Icon(Icons.Rounded.Settings,"Settings",tint=p.text15)}
         }
     }
@@ -105,7 +104,7 @@ fun FloatingDock(destination: AppDestination, backdrop: GraphicsLayer, state:Pla
         contentAlignment=Alignment.Center) {
         Box(Modifier.widthIn(max=600.dp).fillMaxWidth().shadow(16.dp,shape).clip(shape)) {
             RefractedLayer(backdrop)
-            Column(Modifier.fillMaxWidth().liquid(p,30.dp,true).padding(6.dp)) {
+            Column(Modifier.fillMaxWidth().liquid(p,30.dp).padding(6.dp)) {
                 if(track!=null) {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(p.hoverWash)) {
                         Row(Modifier.height(60.dp).fillMaxWidth().clickable { onNavigate(AppDestination.PLAYER) }
@@ -122,7 +121,7 @@ fun FloatingDock(destination: AppDestination, backdrop: GraphicsLayer, state:Pla
                             IconButton(onClick={onLike(track)},modifier=Modifier.testTag("mini_favourite")) {
                                 Icon(if(track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                     if(track.isFavorite) "Unlike" else "Like",tint=if(track.isFavorite)p.heart else p.text15,
-                                    modifier=Modifier.size(22.dp))
+                                    modifier=Modifier.size(22.dp).likePulse(track.isFavorite))
                             }
                             IconButton(onClick=onToggle,modifier=Modifier.testTag("mini_player_play_pause_button")) {
                                 if(state.isBuffering) CircularProgressIndicator(Modifier.size(24.dp),p.accent5,2.dp)

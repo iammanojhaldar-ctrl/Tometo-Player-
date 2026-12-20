@@ -277,7 +277,7 @@ private fun TometoPlayerApp(
         }
         onConsumed()
     }
-    val pendingDeletes = remember { androidx.compose.runtime.mutableStateListOf<Long>() }
+    val pendingDeletes = viewModel.removedLists
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
         statusBanner?.let { message ->
@@ -400,12 +400,14 @@ private fun TometoPlayerApp(
             onLiveOpened()
         }
     }
+    val ocean = rememberGraphicsLayer()
     val backdrop = rememberGraphicsLayer()
     val search: (String) -> Unit = { q ->
         modalQuery=q
         go(AppDestination.SEARCH)
     }
     Box(modifier = Modifier.fillMaxSize()) {
+        androidx.compose.runtime.CompositionLocalProvider(com.example.ui.components.LocalOcean provides ocean) {
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -417,12 +419,12 @@ private fun TometoPlayerApp(
                         val duration = accessibility?.calculateRecommendedTimeoutMillis(
                             8000L, containsText=true, containsControls=true) ?: 8000L
                         kotlinx.coroutines.delay(duration)
-                        if (pendingDeletes.remove(pending)) viewModel.deletePlaylist(pending)
+                        pendingDeletes.remove(pending)
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).liquid(palette,22.dp,true)
                         .padding(horizontal=16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                         Text("Playlist removed", Modifier.weight(1f),color=palette.text15)
-                        TextButton({pendingDeletes.remove(pending)},Modifier.testTag("undo_playlist")) {
+                        TextButton({viewModel.undoDelete(pending)},Modifier.testTag("undo_playlist")) {
                             Text("Undo", color=palette.accent5)
                         }
                     }
@@ -461,7 +463,12 @@ private fun TometoPlayerApp(
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     val remaining=1f-entrance.value
                     alpha=1f-.28f*remaining
-                    translationY=(if(destination==AppDestination.PLAYER) 18.dp else 7.dp).toPx()*remaining
+                    if (destination == AppDestination.PLAYER) {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, .94f)
+                        scaleX = 1f - .14f * remaining
+                        scaleY = 1f - .34f * remaining
+                    }
+                    translationY=7.dp.toPx()*remaining
                 }.drawWithContent {
                     if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
                         drawContent()
@@ -470,14 +477,19 @@ private fun TometoPlayerApp(
                     backdrop.record { this@drawWithContent.drawContent() }
                     drawLayer(backdrop)
                 }) {
-                    TometoOceanBackdrop()
+                    TometoOceanBackdrop(Modifier.drawWithContent {
+                        if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                            ocean.record { this@drawWithContent.drawContent() }
+                            drawLayer(ocean)
+                        } else drawContent()
+                    })
                     when (destination) {
                 AppDestination.SEARCH, AppDestination.TOMETO -> Box(
                     Modifier.fillMaxSize().padding(top=top,bottom=bottom).consumeWindowInsets(innerPadding)) {
                             SearchScreen(
                                 hub=hub,
                                 startSearch=autoQuery==modalQuery, handleAction=viewModel::typedAction,playRequest=viewModel::playRequest, findSong=viewModel::searchSong,
-                                ai = destination==AppDestination.TOMETO,
+                                ai = destination==AppDestination.TOMETO, openLiveVoice = { showVoiceDj=true },
                                 query = modalQuery,
                                 tracks = allTracks,
                                 playbackState = playbackState,
@@ -527,7 +539,7 @@ private fun TometoPlayerApp(
                         privateMode = privateMode,
                         allTracks = allTracks,
                         tracks = filteredTracks,
-                        playlists = playlists.filterNot { it.id in pendingDeletes },
+                        playlists = playlists,
                         searchQuery = searchQuery,
                         selectedFilter = selectedFilter,
                         playbackState = playbackState,
@@ -543,7 +555,7 @@ private fun TometoPlayerApp(
                         onCreatePlaylist = { name -> viewModel.createPlaylist(name) },
                         onRenamePlaylist = viewModel::renamePlaylist,
                         onDeletePlaylist = { id ->
-                            pendingDeletes.add(id)
+                            viewModel.deletePlaylist(id)
                         },
                         onRemoveTrackFromPlaylist = viewModel::removeTrackFromPlaylist,
                         onScanDeviceMusic = {
@@ -564,12 +576,13 @@ private fun TometoPlayerApp(
                         {openHub=false;showSettingsHub=true}, {
                             if (live || destination == AppDestination.TOMETO) showVoiceDj=true
                             else go(AppDestination.TOMETO)
-                        },live,playbackState.currentTrack,{optionsTrack=it},hub.activeProvider=="openrouter")
+                        },live,playbackState.currentTrack,{optionsTrack=it})
                     if(showPet && onCover && !showNowPlayingTools) {
                         PetLayer(playbackState,true,roam,top,bottom,resetPet,false)
                     }
                 }
             }
+        }
         }
         if (showNowPlayingTools) {
             AudioToolsSheet(
@@ -653,7 +666,7 @@ private fun TometoPlayerApp(
     trackForPlaylistPicker?.let { track ->
         AddToPlaylistSheet(
             track = track,
-            playlists = playlists.filterNot { it.id in pendingDeletes },
+            playlists = playlists,
             onSelectPlaylist = { playlistId ->
                 viewModel.addTrackToPlaylist(playlistId, track)
                 trackForPlaylistPicker = null

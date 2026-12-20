@@ -551,8 +551,25 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch { repository.renamePlaylist(playlistId, newName) }
     }
 
+    val removedLists = androidx.compose.runtime.mutableStateListOf<com.example.data.RemovedList>()
+
     fun deletePlaylist(playlistId: Long) {
-        viewModelScope.launch { repository.deletePlaylist(playlistId) }
+        viewModelScope.launch {
+            try {
+                repository.deletePlaylist(playlistId)?.let { removedLists.add(it) }
+            } catch (e: android.database.SQLException) {
+                _statusBanner.value = "Could not delete playlist."
+            }
+        }
+    }
+
+    fun undoDelete(snapshot: com.example.data.RemovedList) {
+        if (!removedLists.remove(snapshot)) return
+        viewModelScope.launch {
+            val restored = try { repository.undoDelete(snapshot) }
+                catch (e: android.database.SQLException) { false }
+            if (!restored) _statusBanner.value = "Could not restore playlist. Check your library."
+        }
     }
 
     fun addTrackToPlaylist(playlistId: Long, track: Track) {

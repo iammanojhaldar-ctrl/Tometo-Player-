@@ -31,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Button
@@ -85,9 +84,7 @@ fun PlaylistsScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalTometoPalette.current
-    val favoriteTracks = allTracks.filter { it.isFavorite }
     var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
-    var showFavoritesDetail by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
 
     var rename by remember { mutableStateOf<PlaylistWithTracks?>(null) }
@@ -113,27 +110,6 @@ fun PlaylistsScreen(
         }
     }
     val activePlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
-
-    if (showFavoritesDetail) {
-        BackHandler { showFavoritesDetail = false }
-        PlaylistDetailContent(
-            title = "Favorites",
-            subtitle = "${favoriteTracks.size} saved tracks",
-            tracks = favoriteTracks,
-            playbackState = playbackState,
-            bottomInsetPadding = bottomInsetPadding,
-            onBack = { showFavoritesDetail = false },
-            onPlayAll = {
-                favoriteTracks.firstOrNull()?.let { onPlayTrack(it, favoriteTracks) }
-            },
-            onPlayTrack = { track -> onPlayTrack(track, favoriteTracks) },
-            onToggleFavorite = onToggleFavorite,
-            onAddToQueue = onAddToQueue,
-            onAddToPlaylist = onAddToPlaylist,
-            onRemoveFromList = { track -> onToggleFavorite(track) }
-        )
-        return
-    }
 
     if (activePlaylist != null) {
         BackHandler { selectedPlaylistId = null }
@@ -194,64 +170,6 @@ fun PlaylistsScreen(
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(stringResource(R.string.action_create_playlist))
-                }
-            }
-        }
-
-        // Favorites Collection Card (5-045 Electric Blue #0066FF heart in both themes)
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color.Transparent,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.linearGradient(colors = palette.deckColors))
-                    .clickable { showFavoritesDetail = true }
-                    .testTag("favorites_collection_card")
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.heartBed),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Favorite,
-                            contentDescription = null,
-                            tint = palette.heart,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Liked Songs",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = palette.text15
-                        )
-                        Text(
-                            text = "${favoriteTracks.size} favorite tracks",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textMuted
-                        )
-                    }
-                    if (favoriteTracks.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onPlayTrack(favoriteTracks.first(), favoriteTracks) }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Play favorites",
-                                tint = palette.accent5
-                            )
-                        }
-                    }
                 }
             }
         }

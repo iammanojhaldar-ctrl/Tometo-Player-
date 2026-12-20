@@ -74,6 +74,8 @@ data class ImportedTrackEntity(
     val addedAt: Long = System.currentTimeMillis()
 )
 
+data class RemovedList(val list: PlaylistEntity, val entries: List<PlaylistTrackEntity>)
+
 @Dao
 interface MusicDao {
     @Query("DELETE FROM favorite_tracks WHERE trackId GLOB 'yt_*'")
@@ -130,6 +132,29 @@ interface MusicDao {
 
     @Query("DELETE FROM playlists WHERE id = :id AND NOT EXISTS (SELECT 1 FROM playlist_tracks WHERE playlistId = :id)")
     suspend fun deleteIfEmpty(id: Long)
+
+    @Query("SELECT * FROM playlists WHERE id = :id")
+    suspend fun playlistForUndo(id: Long): PlaylistEntity?
+
+    @Query("SELECT * FROM playlist_tracks WHERE playlistId = :id")
+    suspend fun entriesForUndo(id: Long): List<PlaylistTrackEntity>
+
+    @Transaction
+    suspend fun takePlaylist(id: Long): RemovedList? {
+        val snapshot = RemovedList(playlistForUndo(id) ?: return null, entriesForUndo(id))
+        deletePlaylist(id)
+        return snapshot
+    }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restoreList(list: PlaylistEntity): Long
+
+    @Transaction
+    suspend fun restorePlaylist(snapshot: RemovedList): Boolean {
+        if (restoreList(snapshot.list) == -1L) return false
+        snapshot.entries.forEach { addTrackToPlaylist(it) }
+        return true
+    }
 
     @Query("DELETE FROM playlists WHERE id = :playlistId")
     suspend fun deletePlaylist(playlistId: Long)

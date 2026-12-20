@@ -126,7 +126,15 @@ internal fun OnlineBrowser(
     } else LazyColumn(Modifier.fillMaxSize().testTag("online_scroll"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item {
             if (invalid) Text("Enter a song name or a supported music link.", color = palette.textSecondary)
-            if (query.isBlank() && online.isEmpty()) Text("Search YouTube by song or artist", color = palette.textSecondary)
+            if (query.isBlank() && online.isEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(top=14.dp).liquid(palette,28.dp).padding(22.dp),
+                    verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Rounded.GraphicEq,null,Modifier.size(44.dp),tint=palette.accent5)
+                    Text("Find your next song",style=MaterialTheme.typography.headlineSmall,color=palette.text15)
+                    Text("Type a song or artist, paste a link, or tap the waveform to identify music.",
+                        color=palette.textSecondary)
+                }
+            } else if(query.isBlank()) Text("Recently played",style=MaterialTheme.typography.titleLarge,color=palette.text15)
             if (showPlayer && provider == null) Text("Online search unavailable", color = palette.textSecondary)
         }
         if(query.isBlank()) items(online.distinctBy { it.id },key={it.id}) { track ->
@@ -248,6 +256,10 @@ internal fun YouTubePanel(
             if(message.isNotBlank()) Text(message,style=MaterialTheme.typography.bodySmall,color=palette.textSecondary,modifier=Modifier.testTag("yt_status"))
             if(!busy && video==null && message.isNotBlank() && results.isEmpty())
                 TextButton({request(null)},Modifier.testTag("yt_retry")) { Text("Retry") }
+        }
+        if(results.isNotEmpty()) item {
+            Text("YouTube results",style=MaterialTheme.typography.titleLarge,color=palette.text15,
+                modifier=Modifier.padding(start=6.dp,top=10.dp))
         }
         items(results.distinctBy { it.id },key={it.id}) { hit ->
             val id=YouTubeAudio.idForMedia(hit.uriString) ?: return@items

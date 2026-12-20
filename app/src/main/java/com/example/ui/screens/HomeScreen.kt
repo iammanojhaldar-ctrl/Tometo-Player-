@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.liquid
+import com.example.ui.components.likePulse
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.AnimatedVisibility
@@ -114,7 +116,7 @@ fun NowPlayingScreen(
     var timer by remember { mutableStateOf(false) }
     if(timer) SleepTimerDialog(playbackState.sleepTimerRemainingMs,{onTimer(it);timer=false},{timer=false})
     BoxWithConstraints(modifier.fillMaxSize().padding(bottomInsetPadding),contentAlignment=Alignment.TopCenter) {
-        val art=(maxHeight-345.dp).coerceIn(150.dp,420.dp)
+        val art=(maxHeight-320.dp).coerceIn(180.dp,460.dp)
         Column(Modifier.widthIn(max=520.dp).fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal=16.dp,vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             TometoVinylSleeve(track,playbackState.isPlaying,Modifier.widthIn(max=art).fillMaxWidth())
@@ -128,6 +130,7 @@ fun NowPlayingScreen(
                 val liveFraction = (playbackState.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
                 val displayedFraction = if (isScrubbing) scrubFraction else liveFraction
                 val displayedPosMs = (displayedFraction * durationMs).toLong()
+                Column(Modifier.fillMaxWidth().liquid(palette,32.dp,true).padding(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -176,7 +179,7 @@ fun NowPlayingScreen(
                                 },
                                 contentDescription = if(track.isFavorite) "Unlike" else "Like",
                                 tint = palette.heart,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(21.dp).likePulse(track.isFavorite)
                             )
                         }
                     }
@@ -195,6 +198,7 @@ fun NowPlayingScreen(
                         isScrubbing = true
                         scrubFraction = frac
                     },
+                    onSeekCancelled = { isScrubbing = false },
                     onSeekFinished = {
                         onSeekTo((scrubFraction * durationMs).toLong())
                         isScrubbing = false
@@ -312,6 +316,7 @@ fun NowPlayingScreen(
                     )
                 }
 
+                }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                     if(playbackState.queue.isNotEmpty()) TextButton(onOpenQueue){Text("Queue")}
                     TextButton({timer=true}){Text(playbackState.sleepTimerRemainingMs?.let { "${(it+59999)/60000}m" } ?: "Sleep Timer")}

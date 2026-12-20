@@ -130,7 +130,7 @@ fun Discover(
             contentPadding = PaddingValues(top = 6.dp, bottom = bottom + 26.dp),
             verticalArrangement = Arrangement.spacedBy(19.dp)) {
             item("daily") {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 17.dp).heightIn(min = 196.dp)
+                Box(Modifier.fillMaxWidth().padding(horizontal = 17.dp).heightIn(min = 218.dp)
                     .liquid(p, 29.dp).testTag("daily_mix")) {
                     SleeveScene(day, Modifier.matchParentSize(), hero = true)
                     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 19.dp, bottom = 18.dp)) {
@@ -143,16 +143,16 @@ fun Discover(
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(if (online) "Daily Mix" else if (emptyDevice) "Offline Mix" else "My Music",
-                            style = MaterialTheme.typography.displaySmall, color = p.text15, fontSize = 34.sp,
-                            lineHeight = 37.sp, letterSpacing = (-1.25).sp, maxLines = 2)
+                            style = MaterialTheme.typography.displaySmall, color = p.text15, fontSize = 37.sp, fontWeight = FontWeight.Bold,
+                            lineHeight = 42.sp, letterSpacing = (-1.25).sp, maxLines = 2)
                         Text(when {
                             emptyDevice && hasImports -> "Open your imported audio"
                             emptyDevice -> "Scan your phone for music"
                             !online -> "${pool.size} on this device"
                             mix.isEmpty() -> "Find music on YouTube"
-                            else -> "From your library"
+                            else -> "${mix.size} tracks · Your library"
                         }, color = p.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                        Spacer(Modifier.height(19.dp))
+                        Spacer(Modifier.height(30.dp))
                         if (online && mix.isEmpty()) Button(openOnline) { Text("Search YouTube") }
                         if (mix.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             Button(onClick = { onPlay(mix.first(), mix) },
@@ -166,7 +166,7 @@ fun Discover(
                             if (mix.size > 1) TextButton(onClick = {
                                 val song = mix.filterNot { it.id == state.currentTrack?.id }.ifEmpty { mix }.random()
                                 onPlay(song, mix)
-                            }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.heightIn(min=48.dp).testTag("surprise")) {
+                            }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.heightIn(min=48.dp).liquid(p,24.dp).testTag("surprise")) {
                                 Text("Surprise me", color = p.text15)
                             }
                         }
@@ -197,7 +197,7 @@ fun Discover(
             }
             if (personal.isNotEmpty()) item("made_for_you") {
                 ShelfTitle("Made for you")
-                SongRail(personal, onPlay)
+                SongRail(personal, onPlay, featured = true)
             }
             if (trending.isNotEmpty()) item("top") {
                 ShelfTitle("Trending in your library")
@@ -224,12 +224,13 @@ fun Discover(
         color = p.textMuted)
 }
 
-@Composable private fun SongRail(songs: List<Track>, onPlay: (Track, List<Track>) -> Unit) {
+@Composable private fun SongRail(songs: List<Track>, onPlay: (Track, List<Track>) -> Unit, featured: Boolean = false) {
+    val edge = if (featured) 165.dp else 132.dp
     LazyRow(contentPadding = PaddingValues(horizontal = 17.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         items(songs.take(16), key = { it.id }) { song ->
-            Column(Modifier.width(141.dp).clickable { onPlay(song, songs) }.testTag("mix_" + song.id)) {
+            Column(Modifier.width(edge).clickable { onPlay(song, songs) }.testTag("mix_" + song.id)) {
                 Box {
-                    AlbumArtwork(song, Modifier.size(141.dp), 19.dp)
+                    AlbumArtwork(song, Modifier.size(edge), 19.dp)
                     Box(Modifier.align(Alignment.BottomEnd).padding(9.dp).size(33.dp)
                         .clip(CircleShape).background(Color(0xB4111A23)),
                         contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp), tint = Color.White) }

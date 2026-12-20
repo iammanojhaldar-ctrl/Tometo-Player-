@@ -1,5 +1,15 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -475,7 +485,7 @@ internal fun localChat(q:String,previous:String?,find:(String)->Unit):String? {
 
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,find:(String)->Unit) {
+fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,find:(String)->Unit,live:Boolean,openVoice:()->Unit) {
     val messages=hub.messages
     var input by remember { mutableStateOf("") }
     val job=hub.job
@@ -543,28 +553,33 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
             else speechError="No speech was recognized. Try again."
         }
     }
-    val blue=Color(0xFF20309A)
-    val white=Color.White
-    val red=Color(0xFFE0212B)
-    val ink=if(palette.isDark) white else blue
-    val field=if(palette.isDark) blue else white
-    Column(Modifier.fillMaxSize().testTag("pet_chat").liquid(palette,26.dp)
-        .background(Brush.verticalGradient(listOf(field.copy(.78f),field.copy(.62f),field.copy(.84f))))
-        .padding(12.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected=hub.activeProvider=="gemini",onClick={hub.selectProvider("gemini")},label={Text("Gemini")},enabled=job==null)
-            FilterChip(selected=hub.activeProvider=="openrouter",onClick={hub.selectProvider("openrouter")},label={Text("OpenRouter")},enabled=job==null)
+    val blue=palette.text15
+    val red=palette.accent5
+    val ink=palette.text15
+    val field=palette.onAccent
+    Column(Modifier.fillMaxSize().testTag("pet_chat").padding(vertical=6.dp),
+        verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth().liquid(palette,28.dp,true).padding(4.dp)) {
+            listOf("gemini" to "Gemini","openrouter" to "OpenRouter").forEach { (id,label) ->
+                val selected=hub.activeProvider==id
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(24.dp))
+                    .background(if(selected) palette.accent5 else Color.Transparent)
+                    .selectable(selected,enabled=job==null && !live,role=Role.Tab) { hub.selectProvider(id) }
+                    .heightIn(min=48.dp),contentAlignment=Alignment.Center) {
+                    Text(label,color=if(selected) palette.onAccent else ink,fontWeight=FontWeight.SemiBold)
+                }
+            }
         }
+        if(live) Text(if(com.example.ai.LiveService.muted) "Live muted · Tap the mic for controls"
+            else "Live active · Tap the mic for controls",color=ink,style=MaterialTheme.typography.bodySmall)
         if(job!=null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(),color=ink)
         if(speechError.isNotBlank()) Text(speechError,color=ink,style=MaterialTheme.typography.bodySmall)
         if(hub.historyError) Text("Could not save or read chat history on this phone.",color=ink)
         if(messages.isEmpty()) Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
             Spacer(Modifier.height(18.dp))
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                listOf(12,24,43,28,54,33,20,38,16).forEachIndexed { i,h ->
-                    Box(Modifier.width(5.dp).height(h.dp).background(ink.copy(if(i%2==0) .95f else .54f),RoundedCornerShape(4.dp)))
-                }
+            Box(Modifier.size(112.dp).liquid(palette,56.dp,true),contentAlignment=Alignment.Center) {
+                TometoBrandLogo(tint=palette.accent5,modifier=Modifier.size(74.dp))
             }
             Spacer(Modifier.height(20.dp))
             Text("What’s on your mind?",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
@@ -576,22 +591,27 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
             itemsIndexed(messages) { i,(question,reply) ->
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(question,Modifier.align(Alignment.End).widthIn(max=290.dp)
-                    .background(ink,RoundedCornerShape(20.dp,20.dp,4.dp,20.dp)).padding(13.dp),color=field)
+                    .background(palette.accent5,RoundedCornerShape(20.dp,20.dp,4.dp,20.dp)).padding(13.dp),color=field)
                 Text(reply,Modifier.then(if(i==messages.lastIndex) Modifier.testTag("chat_reply") else Modifier)
-                    .background(ink.copy(.08f),RoundedCornerShape(20.dp,20.dp,20.dp,4.dp)).padding(13.dp),color=ink)
+                    .liquid(palette,20.dp).padding(13.dp),color=ink)
             }
         }
         }
-        Row(Modifier.fillMaxWidth().background(white,RoundedCornerShape(28.dp)).padding(horizontal=4.dp),
+        Row(Modifier.fillMaxWidth().liquid(palette,28.dp,true).padding(horizontal=4.dp),
             verticalAlignment=Alignment.CenterVertically) {
-            TextField(input,{input=it.take(500)},placeholder={Text("Ask Tometo…",color=blue)},singleLine=true,
+            TextField(input,{input=it.take(500)},placeholder={Text("Ask Tometo…",color=palette.textSecondary)},minLines=1,maxLines=4,
                 colors=TextFieldDefaults.colors(focusedTextColor=blue,unfocusedTextColor=blue,cursorColor=blue,
                     focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent,
                     focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent),
                 modifier=Modifier.weight(1f).testTag("tometo_chat"),
                 keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),
                 keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={send(input)}))
-            if(hub.activeProvider=="openrouter" && job==null) IconButton({
+            if(live || hub.activeProvider=="gemini") IconButton({
+                keyboard?.hide()
+                openVoice()
+            },Modifier.testTag("top_bar_tometo"),enabled=live || job==null) {
+                Icon(Icons.Rounded.Mic,if(live) "Live controls" else "Gemini Live",tint=palette.accent5)
+            } else if(job==null) IconButton({
                 speechError=""
                 try { voiceLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -604,7 +624,7 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
             if(job==null) IconButton({send(input)},Modifier.testTag("chat_send")
                 .background(if(input.isBlank()) blue.copy(.08f) else red, RoundedCornerShape(24.dp)),
                 enabled=hub.ready && input.isNotBlank()) {
-                Icon(Icons.Rounded.Send,"Send",tint=if(input.isBlank()) blue else white)
+                Icon(Icons.Rounded.Send,"Send",tint=if(input.isBlank()) palette.textMuted else palette.onAccent)
             } else IconButton({job.cancel()}) {Icon(Icons.Rounded.Close,"Cancel",tint=red)}
         }
     }

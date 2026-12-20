@@ -39,7 +39,8 @@ fun WaveformVisualizer(
     barHeight: Dp = 56.dp,
     showCursor: Boolean = true,
     onSeekFraction: ((Float) -> Unit)? = null,
-    onSeekFinished: (() -> Unit)? = null
+    onSeekFinished: (() -> Unit)? = null,
+    onSeekCancelled: (() -> Unit)? = null
 ) {
     val palette = LocalTometoPalette.current
 
@@ -75,6 +76,7 @@ fun WaveformVisualizer(
     val clampedProgress = progress.coerceIn(0f, 1f)
 
     val seekNow = rememberUpdatedState(onSeekFraction)
+    val cancelNow = rememberUpdatedState(onSeekCancelled)
     val finishNow = rememberUpdatedState(onSeekFinished)
     val interactiveModifier = if (onSeekFraction != null) {
         modifier.semantics {
@@ -96,7 +98,7 @@ fun WaveformVisualizer(
             .pointerInput(seedKey) {
                 detectHorizontalDragGestures(
                     onDragEnd = { finishNow.value?.invoke() },
-                    onDragCancel = { finishNow.value?.invoke() }
+                    onDragCancel = { cancelNow.value?.invoke() }
                 ) { change, _ ->
                     change.consume()
                     val frac = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)

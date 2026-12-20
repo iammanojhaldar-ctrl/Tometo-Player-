@@ -78,6 +78,7 @@ fun SearchScreen(
     findSong: (String) -> Unit,
     hub: MusicAI,
     ai: Boolean,
+    openLiveVoice: () -> Unit,
     query: String,
     tracks: List<Track>,
     playbackState: PlaybackUiState,
@@ -96,10 +97,12 @@ fun SearchScreen(
     val p = LocalTometoPalette.current
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (ai) {
-            TometoChat(hub, handleAction, playRequest, findSong)
+            TometoChat(hub, handleAction, playRequest, findSong, live, openLiveVoice)
         } else {
-            OutlinedTextField(query, onQueryChange, singleLine = true, shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth().liquid(p,24.dp).testTag("online_query"),
+            OutlinedTextField(query, onQueryChange, singleLine = true, shape = RoundedCornerShape(28.dp),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor=androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor=p.accent5),
+                modifier = Modifier.fillMaxWidth().liquid(p,28.dp,true).testTag("online_query"),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
                     if (query.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(query)) findSong(query)
