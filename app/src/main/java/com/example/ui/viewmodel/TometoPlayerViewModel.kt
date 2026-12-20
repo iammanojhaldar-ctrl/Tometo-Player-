@@ -607,6 +607,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     private var scan: Job? = null
     fun clearDeviceAccess() {
         scan?.cancel()
+        _isScanningDevice.value = false
         repository.clearDeviceTracks()
     }
 
@@ -622,7 +623,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
                     else -> "No songs found. You can still import files manually."
                 }
             } finally {
-                _isScanningDevice.value = false
+                if (scan == coroutineContext[kotlinx.coroutines.Job]) _isScanningDevice.value = false
             }
         }
     }

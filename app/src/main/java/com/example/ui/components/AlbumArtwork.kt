@@ -27,6 +27,11 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.asImageBitmap
+import com.example.data.AudioSourceType
+import com.example.sources.isSavedYouTube
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -353,40 +358,28 @@ fun TometoVinylSleeve(
 }
 
 @Composable
-private fun TrackCoverImage(track: Track?, tintFallback: Color) {
-    when {
-        track?.sourceType == com.example.data.AudioSourceType.ONLINE -> {
-            SleeveScene(track.id.hashCode(), Modifier.fillMaxSize())
-        }
-        track?.artworkUriString != null -> {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(track.artworkUriString)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = "${track.title} artwork",
-                contentScale = ContentScale.Crop,
-                error = track.fallbackCoverRes?.let { painterResource(id = it) },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-        track?.fallbackCoverRes != null -> {
-            Image(
-                painter = painterResource(id = track.fallbackCoverRes),
-                contentDescription = "${track.title} artwork",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-        else -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.MusicNote,
-                    contentDescription = null,
-                    tint = tintFallback,
-                    modifier = Modifier.size(36.dp)
-                )
+internal fun TrackCoverImage(track: Track?, tintFallback: Color) {
+    if (track == null) {
+        Icon(Icons.Rounded.MusicNote,null,Modifier.size(36.dp),tint=tintFallback)
+        return
+    }
+    key(track.uriString) {
+        val context = LocalContext.current
+        val embedded by produceState<android.graphics.Bitmap?>(null) {
+            if (track.sourceType == AudioSourceType.DEVICE_MEDIA_STORE ||
+                track.sourceType == AudioSourceType.IMPORTED_DOCUMENT) {
+                value = EmbeddedCover.read(context.applicationContext,track.uriString)
             }
+        }
+        val image = embedded
+        if (image != null) {
+            Image(image.asImageBitmap(),track.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        } else {
+            SleeveScene(track.id.hashCode(),Modifier.fillMaxSize())
+            val uri = if (track.isSavedYouTube())
+                "https://i.ytimg.com/vi/${track.id.drop(3)}/hqdefault.jpg" else track.artworkUriString
+            if (uri != null) AsyncImage(model=uri,contentDescription=track.title,
+                modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         }
     }
 }

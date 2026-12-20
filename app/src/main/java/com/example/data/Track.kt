@@ -43,7 +43,9 @@ data class Track(
     val sourceType: AudioSourceType = AudioSourceType.DEVICE_MEDIA_STORE,
     val isFavorite: Boolean = false,
     val waveform: List<Int> = emptyList(),
-    val lastPositionMs: Long = 0L
+    val lastPositionMs: Long = 0L,
+    // Keep local export identities stable when display tags are cleaned up.
+    val originalTags: Pair<String,String>? = null
 )
 
 data class PlaylistWithTracks(

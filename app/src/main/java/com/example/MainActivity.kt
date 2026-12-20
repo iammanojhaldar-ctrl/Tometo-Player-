@@ -569,9 +569,8 @@ private fun TometoPlayerApp(
 
     optionsTrack?.let { track ->
         TrackOptionsSheet(
-            track = track,
             onViewCoverArt = { lightboxTrack = track },
-            onViewQueue = { showQueueSheet = true },
+            onViewQueue = if (playbackState.queue.isEmpty()) null else ({ showQueueSheet = true }),
             onAddToPlaylist = { trackForPlaylistPicker = track },
             onOpenAudioTools = { showNowPlayingTools = true },
             onDismiss = { optionsTrack = null }

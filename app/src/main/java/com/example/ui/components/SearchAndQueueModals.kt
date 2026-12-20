@@ -149,29 +149,7 @@ fun CoverArtLightboxDialog(
                 .background(palette.blackSurface)
                 .testTag("cover_art_lightbox")
         ) {
-            when {
-                track.artworkUriString != null -> {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(track.artworkUriString)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = track.title,
-                        contentScale = ContentScale.Crop,
-                        error = track.fallbackCoverRes?.let { painterResource(id = it) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                track.fallbackCoverRes != null -> {
-                    Image(
-                        painter = painterResource(id = track.fallbackCoverRes),
-                        contentDescription = track.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-
+            TrackCoverImage(track,palette.text15)
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
@@ -197,9 +175,8 @@ fun CoverArtLightboxDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackOptionsSheet(
-    track: Track,
     onViewCoverArt: () -> Unit,
-    onViewQueue: () -> Unit,
+    onViewQueue: (() -> Unit)?,
     onAddToPlaylist: () -> Unit,
     onOpenAudioTools: () -> Unit,
     onDismiss: () -> Unit
@@ -222,8 +199,7 @@ fun TrackOptionsSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (track.fallbackCoverRes != null || !track.artworkUriString.isNullOrBlank())
-                OptionMenuRow(
+            OptionMenuRow(
                     icon = Icons.Rounded.Image,
                     label = "Cover art",
                     onClick = {
@@ -231,7 +207,7 @@ fun TrackOptionsSheet(
                         onViewCoverArt()
                     }
                 )
-            OptionMenuRow(
+            if (onViewQueue != null) OptionMenuRow(
                 icon = Icons.Rounded.QueueMusic,
                 label = "View queue",
                 onClick = {

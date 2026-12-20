@@ -97,6 +97,7 @@ class PlaybackService : MediaSessionService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var sleepTimerJob: Job? = null
+    private var checkpointJob: Job? = null
     private var mediaSession: MediaSession? = null
     private lateinit var history: YouTubeHistory
     private val account by lazy { getSharedPreferences("gemini_secret", Context.MODE_PRIVATE) }
@@ -139,6 +140,17 @@ class PlaybackService : MediaSessionService() {
                 }
             }
 
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                checkpointJob?.cancel()
+                checkpointJob = if (!isPlaying) null else serviceScope.launch {
+                    while (isActive && player.isPlaying) {
+                        delay(5000)
+                        if (player.isPlaying) history.checkpoint(player.currentMediaItem?.mediaId,
+                            player.currentPosition,player.duration)
+                    }
+                }
+            }
+
             override fun onEvents(player: Player, events: Player.Events) {
                 val changed = events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)
                 if (changed) history.transition()
@@ -155,14 +167,6 @@ class PlaybackService : MediaSessionService() {
                 }
             }
         })
-        serviceScope.launch {
-            while (isActive) {
-                delay(5000)
-                if (player.isPlaying) history.checkpoint(player.currentMediaItem?.mediaId,
-                    player.currentPosition, player.duration)
-            }
-        }
-
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
         }

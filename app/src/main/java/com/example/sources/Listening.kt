@@ -15,8 +15,8 @@ fun Track.matchesMusic(query: String): Boolean {
 }
 
 private fun Track.signals() = buildMap {
-    if (artist.isNotBlank() && artist != "Unknown Artist") put("artist/" + artist.normalized(), 1.5)
-    if (genre !in listOf("Local", "Imported", "Audio", "")) put("style/" + genre.normalized(), 1.0)
+    if (com.example.data.knownTag(artist) && artist != "YouTube") put("artist/" + artist.normalized(), 1.5)
+    if (genre !in listOf("Local", "Imported", "Audio", "YouTube", "")) put("style/" + genre.normalized(), 1.0)
     if (album.isNotBlank() && album !in listOf("Device Library", "<unknown>") &&
         sourceType == AudioSourceType.DEVICE_MEDIA_STORE) put("album/" + album.normalized(), 0.75)
 }

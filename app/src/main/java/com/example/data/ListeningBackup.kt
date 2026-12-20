@@ -15,7 +15,8 @@ internal object ListeningBackup {
     fun key(song:Track):String? = when(song.sourceType) {
         AudioSourceType.IMPORTED_DOCUMENT -> null
         AudioSourceType.DEVICE_MEDIA_STORE -> {
-            val text=listOf(song.title,song.artist,song.durationMs.toString()).joinToString("\u0000")
+            val (title, artist) = song.originalTags ?: (song.title to song.artist)
+            val text=listOf(title,artist,song.durationMs.toString()).joinToString("\u0000")
             "device-"+MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
         }
         else -> song.id

@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import com.example.R
 import androidx.room.withTransaction
 import com.example.sources.YouTubeAudio
 import com.example.sources.youtubeProvider
@@ -42,15 +41,16 @@ class MusicRepository(
                 if (entity.trackId != "yt_$id") return@mapNotNull null
                 return@mapNotNull YouTubeAudio.track(id, entity.title, entity.artist, entity.durationMs)
             }
+            val labels = if (knownTag(entity.artist)) entity.title to entity.artist
+                else songLabels(entity.title,entity.artist,entity.title,true)
             Track(
                 id = entity.trackId,
-                title = entity.title,
-                artist = entity.artist,
+                title = labels.first,
+                artist = labels.second,
                 album = entity.album,
                 genre = "Imported",
                 durationMs = entity.durationMs,
                 uriString = entity.uriString,
-                fallbackCoverRes = R.drawable.img_cover_slow_burn,
                 sourceType = AudioSourceType.IMPORTED_DOCUMENT
             )
         }
@@ -146,34 +146,36 @@ class MusicRepository(
                     val mediaId = cursor.getLong(idCol)
                     val durationMs = cursor.getLong(durationCol)
                     val path = cursor.getString(pathCol).orEmpty()
+                    val file = cursor.getString(fileCol).orEmpty()
+                    val title = cursor.getString(titleCol).orEmpty()
+                    val artist = cursor.getString(artistCol).orEmpty()
                     if (!DeviceSongPolicy.include(
                         if (Build.VERSION.SDK_INT >= 29) path else path.substringBeforeLast('/', ""),
-                        cursor.getString(fileCol).orEmpty(), cursor.getString(titleCol).orEmpty(),
-                        cursor.getString(artistCol).orEmpty(), durationMs
+                        file, title, artist, durationMs
                     )) continue
 
                     val contentUri = ContentUris.withAppendedId(collection, mediaId)
                     val albumId = cursor.getLong(albumIdCol)
-                    val artworkUri = ContentUris.withAppendedId(
-                        Uri.parse("content://media/external/audio/albumart"),
-                        albumId
-                    )
-                    val rawTitle = cursor.getString(titleCol).orEmpty().ifBlank { "Untitled Track" }
-                    val rawArtist = cursor.getString(artistCol).orEmpty()
-                        .let { if (it == "<unknown>" || it.isBlank()) "Unknown Artist" else it }
-                    val rawAlbum = cursor.getString(albumCol).orEmpty().ifBlank { "Device Library" }
+                    val (songTitle, songArtist) = songLabels(title, artist, file)
+                    val oldTitle = title.ifBlank { "Untitled Track" }
+                    val oldArtist = if (artist.isBlank() || artist == "<unknown>") "Unknown Artist" else artist
+                    val rawAlbum = cursor.getString(albumCol).orEmpty().trim().takeIf(::knownTag)
+                    val artworkUri = if (rawAlbum != null && albumId > 0)
+                        ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"),albumId)
+                        else null
 
                     scanned.add(
                         Track(
                             id = "ms_$mediaId",
-                            title = rawTitle,
-                            artist = rawArtist,
-                            album = rawAlbum,
+                            title = songTitle,
+                            artist = songArtist,
+                            originalTags = if (oldTitle != songTitle || oldArtist != songArtist)
+                                oldTitle to oldArtist else null,
+                            album = rawAlbum ?: "Device Library",
                             genre = "Local",
                             durationMs = durationMs,
                             uriString = contentUri.toString(),
-                            artworkUriString = artworkUri.toString(),
-                            fallbackCoverRes = R.drawable.img_cover_afterglow,
+                            artworkUriString = artworkUri?.toString(),
                             sourceType = AudioSourceType.DEVICE_MEDIA_STORE
                         )
                     )
@@ -266,7 +268,8 @@ class MusicRepository(
             val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: 0L
             val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)
-            DocumentAudioMetadata(title, artist, album, if (hasAudio == "yes") durationMs else 0L)
+            val labels = songLabels(title,artist,displayName,true)
+            DocumentAudioMetadata(labels.first, labels.second, album, if (hasAudio == "yes") durationMs else 0L)
         } catch (_: Exception) {
             DocumentAudioMetadata(displayName, "Local File", "Imported", 0L)
         } finally {

@@ -8,7 +8,7 @@ object DeviceSongPolicy {
         """(?:^|/)(?:call(?:s|record(?:ings?|s|er)?)?|record(?:ings?|s|er)|recordedaudio|recordedcalls?|""" +
             """voicenotes?|voicememos?|voicerecord(?:ings?|er|s)?|soundrecorder|audiorecorder|""" +
             """whatsapp(?:business)?voicenotes?|telegramvoice|com\.android\.soundrecorder|""" +
-            """dialer|phonerecord(?:ings?|er)|miui/soundrecorder|ringtones?|alarms?|notifications?|""" +
+            """callrec|callaudio|recorderaudio|voicerecorder|voicemessages?|soundrecordings?|recorderfiles|dialer|phonerecord(?:ings?|er)|miui/soundrecorder|ringtones?|alarms?|notifications?|""" +
             """podcasts?|audiobooks?|কলরেকর্ডিং|রেকর্ডিং)(?:/|$)"""
     )
     private val privateNames = Regex(
@@ -17,13 +17,22 @@ object DeviceSongPolicy {
             """কল[ _-]*রেকর্ড|রেকর্ডিং|कॉल[ _-]*रिकॉर्डिंग)(?:[ _.\d-]|$)|\+?\d{9,}[_ -]\d{6,})"""
     )
 
+    private val phoneAndDate = Regex(
+        """(?:^|[ (\[_-])\+?\d(?:[ ()-]?\d){8,14}[ _)-]+(?:19|20)\d\d[-_. ]?\d{2}[-_. ]?\d{2}(?:[ T_.-]|$)"""
+    )
+    private val timestamp = Regex("""^20\d{2}[-_.]?\d{2}[-_.]?\d{2}[ _-]\d{2}[-_:]?\d{2}[-_:]?\d{2}(?:\.|$)""")
+
     fun include(path: String, file: String, title: String, artist: String, duration: Long): Boolean {
         val folder = "/" + path.lowercase(Locale.ROOT).replace('\\', '/')
             .replace(" ", "").replace("-", "").replace("_", "").trim('/') + "/"
         if (duration < 2_000 || privateFolders.containsMatchIn(folder)) return false
-        if (listOf(file, title).any { privateNames.containsMatchIn(it.trim().lowercase(Locale.ROOT)) }) return false
+        for (value in listOf(file,title)) {
+            val name=value.trim().lowercase(Locale.ROOT)
+            if (privateNames.containsMatchIn(name) || phoneAndDate.containsMatchIn(name)) return false
+            if (!knownTag(artist) && timestamp.containsMatchIn(name)) return false
+        }
         val musicFolder = folder.contains("/music/") || folder.contains("/songs/")
-        val tagged = artist.isNotBlank() && artist != "<unknown>"
+        val tagged = knownTag(artist)
         if (file.endsWith(".amr", true) || (file.endsWith(".opus", true) && !tagged && !musicFolder)) return false
         return duration >= 30_000 || tagged || musicFolder
     }

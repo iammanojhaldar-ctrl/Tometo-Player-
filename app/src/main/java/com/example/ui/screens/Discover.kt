@@ -62,8 +62,39 @@ internal fun homePool(all: List<Track>, online: Boolean): List<Track> {
     return localQueue(all).filter(::isUserOfflineTrack)
 }
 
-internal fun dailyQueue(pool: List<Track>, day: Int, recent: List<Track>) =
-    listeningOrder(pool.shuffled(Random(day)), recent, null)
+internal fun dailyQueue(pool: List<Track>, day: Int, recent: List<Track>, current: String? = null): List<Track> {
+    val ranked = listeningOrder(pool.distinctBy { it.id }.shuffled(Random(day)), recent, current)
+    // Interleave repeated artists within a short window, preserving preference order elsewhere.
+    val result = ranked.toMutableList()
+    for (i in 1 until result.size) {
+        val last = result[i-1].artist
+        if (!knownTag(last) || !result[i].artist.equals(last,true)) continue
+        val next = (i+1 until minOf(result.size,i+7)).firstOrNull {
+            result[it].id != current && !result[it].artist.equals(last,true)
+        } ?: continue
+        java.util.Collections.swap(result,i,next)
+    }
+    return result
+}
+
+internal data class Shelves(val library: List<Track>, val previous: Track?,
+    val trending: List<Track>, val personal: List<Track>)
+
+internal fun shelves(tracks: List<Track>, recent: List<Track>, popular: List<Track>,
+                     online: Boolean, current: String?, day: Int): Shelves {
+    val played = (recent + popular).mapTo(hashSetOf()) { it.id }
+    val library = tracks.filter { it.id != current && (isUserOfflineTrack(it) ||
+        online && it.isSavedYouTube() && (it.isFavorite || it.id in played)) }.distinctBy { it.id }
+    val byId = library.associateBy { it.id }
+    val previous = recent.firstOrNull { it.id in byId }
+    val trending = popular.mapNotNull { byId[it.id] }.filterNot { it.id == previous?.id }
+        .distinctBy { it.id }.take(minOf(12, maxOf(1,library.size / 2)))
+    val used = trending.mapTo(hashSetOf()) { it.id }
+    previous?.let { used.add(it.id) }
+    val personal = if (played.isEmpty() && library.none { it.isFavorite }) emptyList()
+        else dailyQueue(library,day,recent).filterNot { it.id in used }
+    return Shelves(library,previous,trending,personal)
+}
 
 @Composable
 fun Discover(
@@ -84,18 +115,13 @@ fun Discover(
     val p = LocalTometoPalette.current
     val day = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
     val pool = remember(tracks, online) { homePool(tracks, online) }
-    val mix = remember(pool, day, recent) { dailyQueue(pool, day, recent) }
-    val local = remember(tracks) { localQueue(tracks).filter(::isUserOfflineTrack) }
-    val library = local.filter { it.id != state.currentTrack?.id }
-    val byId = library.associateBy { it.id }
-    val previous = recent.firstOrNull { song ->
-        song.id != state.currentTrack?.id && tracks.any { it.id == song.id } &&
-            (song.id in byId || online && song.isSavedYouTube())
+    val current = state.currentTrack?.id
+    val mix = remember(pool,day,recent,current) { dailyQueue(pool,day,recent,current) }
+    val (library,previous,trending,personal) = remember(tracks,recent,popular,online,current,day) {
+        shelves(tracks,recent,popular,online,current,day)
     }
-    val trending = popular.mapNotNull { byId[it.id] }.filterNot { it.id == previous?.id }.distinctBy { it.id }.take(12)
-    val personal = library.filterNot { it.id == previous?.id || it in trending }
-    val hasImports = tracks.any { it.sourceType == AudioSourceType.IMPORTED_DOCUMENT }
-    val emptyDevice = !online && local.isEmpty()
+    val hasImports = remember(tracks) { tracks.any { it.sourceType == AudioSourceType.IMPORTED_DOCUMENT } }
+    val emptyDevice = !online && pool.isEmpty()
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = 820.dp).fillMaxSize().testTag("discover"), state = list,
             contentPadding = PaddingValues(top = 6.dp, bottom = bottom + 26.dp),
@@ -147,7 +173,10 @@ fun Discover(
             if (emptyDevice) item { TextButton(onFiles) { Text("Find songs on this phone") } }
             if (mix.isEmpty() && hasImports) item { TextButton(onBrowseImports) { Text("Browse imported audio") } }
             if (previous != null) item("continue") {
-                val resumeQueue = (listOf(previous) + library.filter { it.id != previous.id }).distinctBy { it.id }
+                val resumeQueue = remember(previous,library) {
+                    listOf(previous) + library.filter { it.id != previous.id &&
+                        it.isSavedYouTube() == previous.isSavedYouTube() }
+                }
                 ShelfTitle("Pick up where you left off")
                 Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp).liquid(p, 20.dp)
                     .clickable { onResume(previous, resumeQueue) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,7 +194,7 @@ fun Discover(
             }
             if (personal.isNotEmpty()) item("made_for_you") {
                 ShelfTitle("Made for you")
-                SongRail(dailyQueue(personal, day, recent), onPlay)
+                SongRail(personal, onPlay)
             }
             if (trending.isNotEmpty()) item("top") {
                 ShelfTitle("Trending in your library")

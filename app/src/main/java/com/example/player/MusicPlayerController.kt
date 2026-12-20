@@ -121,6 +121,7 @@ class MusicPlayerController(
             .buildAsync()
         controllerFuture = future
         future.addListener({
+            if (controllerFuture !== future) return@addListener
             runCatching {
                 val controller = future.get()
                 mediaController = controller
@@ -128,11 +129,7 @@ class MusicPlayerController(
                 controller.volume = if (_state.value.isMuted) 0f else _state.value.volume
                 _state.update { it.copy(isControllerReady = true) }
                 syncSleepTimerFromExtras(controller.sessionExtras)
-                if (controller.mediaItemCount == 0 && lastOrderedTracks.isNotEmpty()) {
-                    prepareInitialQueue(lastOrderedTracks)
-                } else {
-                    syncFromPlayer()
-                }
+                syncFromPlayer()
                 if (controller.isPlaying) {
                     startPositionPolling()
                 }
@@ -146,25 +143,12 @@ class MusicPlayerController(
         lastOrderedTracks = localQueue(tracks).filter { it.isAutomaticMusic() }
         val merged = trackCatalogById.toMutableMap()
         tracks.forEach { merged[it.id] = it }
-        // Remove stale imported tracks that are no longer in the repository catalog
+        // Refresh the catalog without queuing the first file or preparing an idle player.
         val currentIds = tracks.mapTo(mutableSetOf()) { it.id }
         merged.keys.removeAll { id ->
-            id.startsWith("saf_") && id !in currentIds
+            (id.startsWith("saf_") || id.startsWith("ms_")) && id !in currentIds
         }
         trackCatalogById = merged
-        val controller = mediaController
-        if (controller != null && controller.mediaItemCount == 0 && lastOrderedTracks.isNotEmpty()) {
-            prepareInitialQueue(lastOrderedTracks)
-        } else {
-            syncFromPlayer()
-        }
-    }
-
-    private fun prepareInitialQueue(tracks: List<Track>) {
-        val controller = mediaController ?: return
-        if (tracks.isEmpty()) return
-        controller.setMediaItems(tracks.map { it.toMediaItem() }, 0, 0L)
-        controller.prepare()
         syncFromPlayer()
     }
 
