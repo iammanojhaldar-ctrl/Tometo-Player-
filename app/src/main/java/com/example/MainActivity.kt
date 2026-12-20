@@ -115,10 +115,12 @@ import com.example.ui.viewmodel.AppDestination
 import com.example.ui.viewmodel.TometoPlayerViewModel
 
 class MainActivity : ComponentActivity() {
+    private var callback by mutableStateOf<android.net.Uri?>(null)
     private var share by mutableStateOf<Intent?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if(intent.action == Intent.ACTION_VIEW) callback = intent.data
         if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") share = intent
     }
 
@@ -129,9 +131,11 @@ class MainActivity : ComponentActivity() {
             share = intent
         }
 
+        if(savedInstanceState == null && intent.action == Intent.ACTION_VIEW) callback = intent.data
         enableEdgeToEdge()
         setContent {
             val viewModel: TometoPlayerViewModel = viewModel()
+            LaunchedEffect(callback) { callback?.let { viewModel.cloud.finishLogin(it) }; callback=null }
             val selectedPaletteId by viewModel.selectedPaletteId.collectAsStateWithLifecycle()
             val isSystemDark = isSystemInDarkTheme()
             val activePalette = TometoPalettes.resolve(selectedPaletteId, isSystemDark)
@@ -518,7 +522,7 @@ private fun TometoPlayerApp(
 
     if (showSettingsHub) {
         SettingsHubSheet(
-            hub=hub,openHub=openHub,diagnostic={viewModel.diagnosticsForSettings()},useSearch={showSettingsHub=false;go(AppDestination.TOMETO)},
+            account={ AccountPanel(viewModel.cloud,hub) },hub=hub,openHub=openHub,diagnostic={viewModel.diagnosticsForSettings()},useSearch={showSettingsHub=false;go(AppDestination.TOMETO)},
             selectedPaletteId = selectedPaletteId,
             activePalette = activePalette,
             isScanningDevice = isScanningDevice,
@@ -565,7 +569,11 @@ private fun TometoPlayerApp(
     }
 
     if (showVoiceDj) {
-        LifecycleResumeEffect(Unit) { onPauseOrDispose { viewModel.stopVoiceDj() } }
+        val notifications = androidx.activity.compose.rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()) { allowed ->
+            if (allowed) viewModel.startVoiceDj()
+            else android.widget.Toast.makeText(context,"Allow notifications for background Live controls.",android.widget.Toast.LENGTH_LONG).show()
+        }
         VoiceDjSheet(
             keyboard = {
                 viewModel.stopVoiceDj()
@@ -576,7 +584,11 @@ private fun TometoPlayerApp(
             eventLogs = voiceEventLogs,
             hasKey = hub.key.isNotBlank(),
             configureKey = { showVoiceDj=false; openHub=true; showSettingsHub=true },
-            onStartVoiceSession = viewModel::startVoiceDj,
+            onStartVoiceSession = {
+                if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0)
+                    notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else viewModel.startVoiceDj()
+            },
             onStopVoiceSession = viewModel::stopVoiceDj,
             onDismiss = {
                 viewModel.stopVoiceDj()

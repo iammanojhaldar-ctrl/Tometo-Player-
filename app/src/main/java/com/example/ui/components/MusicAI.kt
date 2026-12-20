@@ -1,6 +1,11 @@
 package com.example.ui.components
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import com.example.ai.*
@@ -43,7 +48,7 @@ import java.util.concurrent.TimeUnit
 internal class GeminiFailure(val status:Int, val reason:String="") : java.io.IOException("AI HTTP $status")
 
 internal fun chatFailure(error:Exception):String {
-    val hint="গান খুঁজতে ‘Search’ লিখে গানের নাম দাও।"
+    val hint="সরাসরি গান খুঁজতে Search ট্যাব ব্যবহার করো।"
     val message=when(error) {
         is GeminiFailure -> when {
             error.reason=="API_KEY_INVALID" || error.status==401 -> "Gemini Key গ্রহণ করেনি। Home → Settings → Gemini API key থেকে নতুন Key সেভ করো।"
@@ -66,7 +71,7 @@ internal object GeminiApi {
     val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .callTimeout(30,TimeUnit.SECONDS).build()
 
-    fun models(key: String, method: String): List<String> {
+    suspend fun models(key: String, method: String): List<String> {
         val names = mutableListOf<String>()
         var page = ""
         repeat(8) {
@@ -86,7 +91,21 @@ internal object GeminiApi {
         return names
     }
 
-    fun json(request: Request): JSONObject = http.newCall(request).execute().use {
+    suspend fun json(request: Request): JSONObject = suspendCancellableCoroutine { continuation ->
+        val call=http.newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call,e: java.io.IOException) {
+                continuation.resumeWith(Result.failure(e))
+            }
+            override fun onResponse(call: Call,response: Response) {
+                continuation.resumeWith(runCatching { response.use { parse(it) } })
+            }
+        })
+    }
+
+    private fun parse(it:Response):JSONObject {
+
         if (!it.isSuccessful) {
             val reason=runCatching {
                 JSONObject(it.peekBody(8192).string()).getJSONObject("error")
@@ -94,7 +113,7 @@ internal object GeminiApi {
             }.getOrDefault("")
             throw GeminiFailure(it.code,reason)
         }
-        JSONObject(requireNotNull(it.body).string())
+        return JSONObject(requireNotNull(it.body).string())
     }
 
     fun selectLive(names: List<String>): String? {
@@ -115,7 +134,7 @@ internal object GeminiApi {
             (if("lite" in model) 0 else 1)
     }
 
-    fun suggest(key:String,prompt:String,state:String,context:String):String {
+    suspend fun suggest(key:String,prompt:String,state:String,context:String):String {
         val instructions = """
             You are Tometo. Understand Bengali, Banglish, Hindi and English. Respond only about this app and music. For greetings or an incomplete song request use HELP and ask for a title. For a bare song title use SEARCH. $GUIDE
             For questions, troubleshooting or how-to, output HELP then a short explanation with numbered steps in the user's language. Use these observed facts: $state. A missing permission is only relevant to the feature that needs it. Do not execute actions for questions.
@@ -163,6 +182,28 @@ internal object GeminiApi {
 
 /** Secret is encrypted using a device-bound Android Keystore key; no plaintext fallback. */
 class MusicAI(context:Context, private val scope:CoroutineScope, initiallyPrivate:Boolean) {
+    companion object {
+        private const val SESSION_ALIAS="tometo.cloud.session"
+        private fun sessionKey():SecretKey {
+            val ks=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            (ks.getKey(SESSION_ALIAS,null) as? SecretKey)?.let { return it }
+            return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply {
+                init(KeyGenParameterSpec.Builder(SESSION_ALIAS,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+            }.generateKey()
+        }
+        fun sealSession(value:String):String {
+            val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE,sessionKey())
+            return Base64.encodeToString(cipher.iv+cipher.doFinal(value.toByteArray()),Base64.NO_WRAP)
+        }
+        fun openSession(value:String):String {
+            val raw=Base64.decode(value,Base64.NO_WRAP)
+            val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE,sessionKey(),GCMParameterSpec(128,raw.copyOfRange(0,12)))
+            return String(cipher.doFinal(raw.copyOfRange(12,raw.size)),Charsets.UTF_8)
+        }
+    }
     val messages = mutableStateListOf<Pair<String,String>>()
     private val store=ChatHistoryStore(ChatHistoryDatabase.get(context).chat())
     private val storageLock=Mutex()
@@ -298,7 +339,7 @@ class MusicAI(context:Context, private val scope:CoroutineScope, initiallyPrivat
     fun forget() {
         key=""
         persistent=false
-        prefs.edit().clear().apply()
+        prefs.edit().remove("cipher").apply()
         runCatching { keystore().deleteEntry(alias) }
     }
 }
@@ -382,15 +423,8 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
         input=""
         val key=hub.key
         hub.submit(q) { prior,previous ->
-                val command=simpleCommand(q)
-                val title=directPlay(q)
-                val local=if(command==null && title==null) localChat(q,previous,find) else null
                 when {
-                    local!=null -> local
-                    command=="ask_title" -> ASK_TITLE
-                    command!=null -> action(command)
-                    title!=null -> play(title)
-                    key.isBlank() -> "Home → Settings → Gemini API key-তে নিজের Key দাও। সরাসরি গান চালাতে লেখো Play আর গানের নাম।"
+                    key.isBlank() -> "Home → Settings → Gemini API key থেকে নিজের Key যোগ করো।"
                     else -> {
                         val status=action("help")
                         val response=withTimeoutOrNull(26000) {
@@ -410,28 +444,54 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
                 }
         }
     }
-    Column(Modifier.fillMaxSize().testTag("pet_chat"),
-        verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        if(hub.historyError) Text("Could not save or read chat history on this phone.",color=palette.textSecondary,style=MaterialTheme.typography.bodySmall)
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(history),
-            verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    val blue=Color(0xFF20309A)
+    val white=Color.White
+    val red=Color(0xFFE0212B)
+    val ink=if(palette.isDark) white else blue
+    val field=if(palette.isDark) blue else white
+    Column(Modifier.fillMaxSize().testTag("pet_chat").clip(RoundedCornerShape(26.dp))
+        .background(Brush.verticalGradient(listOf(field.copy(.92f),field.copy(.78f),field.copy(.96f))))
+        .padding(12.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        if(hub.historyError) Text("Could not save or read chat history on this phone.",color=ink)
+        if(messages.isEmpty()) Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                listOf(12,24,43,28,54,33,20,38,16).forEachIndexed { i,h ->
+                    Box(Modifier.width(5.dp).height(h.dp).background(ink.copy(if(i%2==0) .95f else .54f),RoundedCornerShape(4.dp)))
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text("What’s on your mind?",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
+            Spacer(Modifier.height(8.dp))
+            Text(if(hub.key.isBlank()) "Connect Gemini in Settings to chat." else "Ask for a song or control playback.",color=ink,style=MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(18.dp))
+        } else Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(history),
+            verticalArrangement=Arrangement.spacedBy(10.dp)) {
             messages.forEachIndexed { i,(question,reply) ->
-                Text(question,Modifier.align(Alignment.End).widthIn(max=290.dp).background(palette.accent5.copy(.14f),RoundedCornerShape(16.dp)).padding(10.dp),color=palette.text15)
+                Text(question,Modifier.align(Alignment.End).widthIn(max=290.dp)
+                    .background(ink,RoundedCornerShape(20.dp,20.dp,4.dp,20.dp)).padding(13.dp),color=field)
                 Text(reply,Modifier.then(if(i==messages.lastIndex) Modifier.testTag("chat_reply") else Modifier)
-                    .liquid(palette,16.dp).padding(11.dp),color=palette.text15)
+                    .background(ink.copy(.08f),RoundedCornerShape(20.dp,20.dp,20.dp,4.dp)).padding(13.dp),color=ink)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalAlignment=Alignment.CenterVertically) {
-            OutlinedTextField(input,{input=it.take(500)},placeholder={Text("Ask Tometo…")},singleLine=true,
-                shape=RoundedCornerShape(22.dp),modifier=Modifier.weight(1f).testTag("tometo_chat"),
+        Row(Modifier.fillMaxWidth().background(white,RoundedCornerShape(28.dp)).padding(horizontal=4.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            TextField(input,{input=it.take(500)},placeholder={Text("Ask Tometo…",color=blue)},singleLine=true,
+                colors=TextFieldDefaults.colors(focusedTextColor=blue,unfocusedTextColor=blue,cursorColor=blue,
+                    focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent,
+                    focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent),
+                modifier=Modifier.weight(1f).testTag("tometo_chat"),
                 keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),
                 keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={send(input)}))
             if(hub.key.isNotBlank() && job==null) IconButton(voice,Modifier.testTag("search_modal_ai_action_button")) {
-                Icon(Icons.Rounded.Mic,"Voice",tint=palette.accent5)
+                Icon(Icons.Rounded.Mic,"Voice",tint=blue)
             }
-            if(job==null) IconButton({send(input)},Modifier.testTag("chat_send"),enabled=hub.ready && input.isNotBlank()) {
-                Icon(Icons.Rounded.Send,"Send",tint=if(input.isBlank()) palette.textMuted else palette.accent5)
-            } else IconButton({job?.cancel()}) {Icon(Icons.Rounded.Close,"Cancel")}
+            if(job==null) IconButton({send(input)},Modifier.testTag("chat_send")
+                .background(if(input.isBlank()) blue.copy(.08f) else red, RoundedCornerShape(24.dp)),
+                enabled=hub.ready && input.isNotBlank()) {
+                Icon(Icons.Rounded.Send,"Send",tint=if(input.isBlank()) blue else white)
+            } else IconButton({job.cancel()}) {Icon(Icons.Rounded.Close,"Cancel",tint=red)}
         }
     }
 }

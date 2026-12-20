@@ -375,6 +375,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     val musicAI = com.example.ui.components.MusicAI(application, viewModelScope, privateMode.value)
+    val cloud = com.example.data.CloudAccount(application,database,viewModelScope,privateMode)
     private val voiceDjManager = VoiceDjManager(viewModelScope, voiceBridge)
     val voiceSessionState: StateFlow<VoiceSessionState> = voiceDjManager.sessionState
     val voiceEventLogs: StateFlow<List<VoiceEventLog>> = voiceDjManager.eventLogs
@@ -385,6 +386,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         playerController.connect()
         viewModelScope.launch {
             voiceSessionState.collect { state ->
+                if (state is VoiceSessionState.Error) closeLiveService()
                 if (state is VoiceSessionState.Error && wasPlayingBeforeVoice) {
                     wasPlayingBeforeVoice = false
                     playerController.resume()
@@ -626,10 +628,28 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         if (wasPlayingBeforeVoice) {
             playerController.pause()
         }
-        voiceDjManager.startSession(musicAI.key)
+        val app = getApplication<Application>()
+        LiveService.muted = false
+        LiveService.begin = { voiceDjManager.startSession(musicAI.key) }
+        LiveService.end = { stopVoiceDj() }
+        try {
+            androidx.core.content.ContextCompat.startForegroundService(app,
+                android.content.Intent(app,LiveService::class.java).setAction("start"))
+        } catch (_: Exception) {
+            stopVoiceDj()
+            _statusBanner.value = "Open Tometo and allow microphone access to start Live."
+        }
+    }
+
+    private fun closeLiveService() {
+        LiveService.begin = null
+        LiveService.end = null
+        val app = getApplication<Application>()
+        app.stopService(android.content.Intent(app,LiveService::class.java))
     }
 
     fun stopVoiceDj() {
+        closeLiveService()
         voiceDjManager.stopSession()
         if (wasPlayingBeforeVoice) {
             playerController.resume()
@@ -659,6 +679,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     override fun onCleared() {
+        closeLiveService()
         voiceDjManager.stopSession()
         playerController.release()
         super.onCleared()

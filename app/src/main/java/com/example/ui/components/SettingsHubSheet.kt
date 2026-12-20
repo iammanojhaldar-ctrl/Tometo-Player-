@@ -94,7 +94,8 @@ fun SettingsHubSheet(
     onOpenNowPlayingTools: () -> Unit,
     onScanDeviceMusic: () -> Unit,
     onImportAudioFiles: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    account: @Composable () -> Unit = {}
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<String?>(null) }
@@ -265,7 +266,7 @@ fun SettingsHubSheet(
                     Text("Tometo",style=MaterialTheme.typography.titleMedium,color=palette.text15)
                     PreferenceSwitch("Show Tometo","Tap to chat or drag to move.",showPet,onPet)
                     if(showPet) PreferenceSwitch("Roam freely","Rest in place when turned off.",roaming,onRoaming)
-                    Text("Guest · On this device",style=MaterialTheme.typography.titleMedium,color=palette.text15)
+                    account()
                     PreferenceSwitch("Private listening","Hide listening and chat history; do not save new plays or chats.",privateMode,onPrivate)
                     Text("The last 100 chat exchanges are stored on this phone.",style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
                     if(hub.savedCount>0) TextButton(onClick={confirmDelete=true},enabled=hub.ready,modifier=Modifier.testTag("delete_chat_history")) { Text("Delete saved chat history") }

@@ -171,6 +171,7 @@ class VoiceDjManager(private val scope: CoroutineScope, private val bridge: Voic
                 val bytes = ByteArray(1280)
                 while (isActive) {
                     val n = record.read(bytes, 0, bytes.size)
+                    if (LiveService.muted && n > 0) continue
                     check(n > 0 && socket.queueSize() < 256_000 && socket.send(liveAudio(bytes, n)))
                 }
             }
@@ -214,7 +215,10 @@ class VoiceDjManager(private val scope: CoroutineScope, private val bridge: Voic
                         "playTrack" -> bridge.playTrackByQuery(args.optString("query").take(200))
                         "controlPlayback" -> bridge.controlPlayback(args.optString("action"))
                         "setSleepTimer" -> bridge.setSleepTimer(args.optInt("minutes").coerceIn(0, 1440))
-                        "switchColorTheme" -> bridge.assist(args.optString("paletteId"))
+                        "switchColorTheme" -> when (val palette = args.optString("paletteId")) {
+                            "night_cyan_dark", "mint_forest_light", "system_auto" -> bridge.setThemePalette(palette)
+                            else -> JsonObject(emptyMap())
+                        }
                         else -> JsonObject(emptyMap())
                     }
                     responses.put(JSONObject().put("id", call.optString("id")).put("name", name).put("response", JSONObject(result.toString())))

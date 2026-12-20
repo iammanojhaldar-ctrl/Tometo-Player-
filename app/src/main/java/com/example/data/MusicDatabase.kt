@@ -71,6 +71,19 @@ data class ImportedTrackEntity(
 
 @Dao
 interface MusicDao {
+    @Query("SELECT * FROM imported_tracks WHERE trackId GLOB 'yt_*'")
+    suspend fun cloudSongs(): List<ImportedTrackEntity>
+
+    @Query("SELECT trackId FROM favorite_tracks WHERE trackId GLOB 'yt_*'")
+    suspend fun cloudLikes(): List<String>
+
+    @Query("SELECT * FROM playlist_tracks WHERE trackId GLOB 'yt_*' ORDER BY addedAt, trackId")
+    suspend fun cloudEntries(): List<PlaylistTrackEntity>
+
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC, id")
+    suspend fun cloudLists(): List<PlaylistEntity>
+
+
     @Query("DELETE FROM favorite_tracks WHERE trackId GLOB 'web_*' OR trackId GLOB 'bundled_*'")
     suspend fun purgeDemoLikes()
 
@@ -121,6 +134,8 @@ interface MusicDao {
 
     @Query("SELECT trackId FROM play_history ORDER BY playedAt DESC, trackId")
     fun observeHistoryIds(): Flow<List<String>>
+    @Query("SELECT * FROM play_history WHERE trackId GLOB 'yt_*' ORDER BY playedAt DESC, trackId LIMIT 200")
+    suspend fun cloudHistory(): List<PlayHistoryEntity>
 
     @Query("SELECT * FROM play_history ORDER BY playedAt DESC LIMIT 20")
     fun observeRecentHistory(): Flow<List<PlayHistoryEntity>>

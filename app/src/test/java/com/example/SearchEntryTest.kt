@@ -80,22 +80,12 @@ class SearchEntryTest {
         screen.onNodeWithTag("identify_music").assertIsDisplayed().assertIsEnabled()
     }
 
-    @Test fun chatSearchFromScreenshotWithoutKey() {
+    @Test fun chatWithoutKeyExplainsSetupAndDoesNotRunCommands() {
         screen.onNodeWithTag("nav_tometo_button").performClick()
-        fun send(text:String) {
-            screen.onNodeWithTag("tometo_chat").performTextReplacement(text)
-            awaitSend()
-        }
-        send("hi")
-        waitReply("হাই")
-        send("Gaan khojo")
-        waitReply("কোন গান")
-        send("mon mane na gaan")
-        screen.waitUntil(10000){screen.onAllNodesWithTag("online_query").fetchSemanticsNodes().isNotEmpty()}
-        screen.onNodeWithTag("online_query").assertTextContains("mon mane na")
-        if(com.example.sources.youtubeProvider!=null)
-            screen.onNodeWithTag("yt_status").assertTextContains("Offline",substring=true)
-        screen.onNodeWithTag("search_tab_ai_search").assertDoesNotExist()
+        screen.onNodeWithTag("tometo_chat").performTextReplacement("Gaan khojo")
+        awaitSend()
+        waitReply("Gemini API key")
+        screen.onNodeWithTag("online_query").assertDoesNotExist()
     }
 
     private fun awaitSend() {
@@ -124,10 +114,10 @@ class SearchEntryTest {
         screen.onNodeWithTag("nav_tometo_button").performClick()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("hi")
         awaitSend()
-        waitReply("হাই")
+        waitReply("Gemini API key")
         screen.onNodeWithTag("nav_search_button").performClick()
         screen.onNodeWithTag("nav_tometo_button").performClick()
-        waitReply("হাই")
+        waitReply("Gemini API key")
         screen.onNodeWithTag("nav_home_button").performClick()
         screen.onNodeWithTag("top_bar_settings_button").performClick()
         screen.onNodeWithTag("settings_diagnostics").performScrollTo().performClick()
@@ -143,7 +133,7 @@ class SearchEntryTest {
         screen.onNodeWithTag("nav_tometo_button").performClick()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("hi")
         awaitSend()
-        waitReply("হাই")
+        waitReply("Gemini API key")
         fun changePrivacy() {
             screen.onNodeWithTag("nav_home_button").performClick()
             screen.onNodeWithTag("top_bar_settings_button").performClick()
@@ -155,9 +145,9 @@ class SearchEntryTest {
         screen.onNodeWithTag("chat_reply").assertDoesNotExist()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("thanks")
         awaitSend()
-        waitReply("স্বাগতম")
+        waitReply("Gemini API key")
         changePrivacy()
-        waitReply("হাই")
+        waitReply("Gemini API key")
         screen.onNodeWithText("thanks").assertDoesNotExist()
     }
 

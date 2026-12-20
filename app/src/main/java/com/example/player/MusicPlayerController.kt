@@ -501,7 +501,8 @@ class MusicPlayerController(
                         )
                     }
                 }
-                delay(150L)
+                val power = context.getSystemService(android.os.PowerManager::class.java)
+                delay(when { power?.isInteractive == false -> 1500L; power?.isPowerSaveMode == true -> 500L; else -> 150L })
             }
         }
     }

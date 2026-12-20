@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -84,7 +85,7 @@ fun VoiceDjSheet(
 ) {
     BackHandler(onBack = onDismiss)
     val context = LocalContext.current
-    val palette = LocalTometoPalette.current
+    val palette = voicePalette()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var hasMicPermission by remember {
@@ -152,11 +153,13 @@ fun VoiceDjSheet(
                 }
             }
 
-            androidx.compose.material3.TextButton(onClick=keyboard,modifier=Modifier.testTag("type_to_tometo")) { Text("Keyboard  ·  Type or identify a song") }
+            androidx.compose.material3.TextButton(onClick=keyboard,modifier=Modifier.testTag("type_to_tometo")) { Text("Keyboard  ·  Type or identify a song",color=palette.text15) }
             if (!hasKey) {
                 Text("Add your Google AI Studio API key to talk to Tometo.",color=palette.text15)
                 Button(onClick=configureKey, modifier=Modifier.fillMaxWidth()) { Text("Add Gemini API key") }
             }
+            if(hasKey) Text("Live continues in the background. Mute or stop from the notification.",
+                color=palette.textMuted,style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.Center)
             // Animated Voice Orb
             VoiceLiveOrb(
                 sessionState = sessionState,
@@ -196,7 +199,7 @@ fun VoiceDjSheet(
                 }
                 is VoiceSessionState.Active -> {
                     Text(
-                        text = sessionState.lastAction,
+                        text = if(com.example.ai.LiveService.micMuted.value) "Microphone muted" else sessionState.lastAction,
                         style = MaterialTheme.typography.titleSmall,
                         color = palette.accent5,
                         textAlign = TextAlign.Center
@@ -296,7 +299,7 @@ private fun VoiceLiveOrb(
     sessionState: VoiceSessionState,
     onClick: () -> Unit
 ) {
-    val palette = LocalTometoPalette.current
+    val palette = voicePalette()
     val isActive = sessionState is VoiceSessionState.Active
     val isConnecting = sessionState is VoiceSessionState.Connecting
 
@@ -344,7 +347,7 @@ private fun VoiceLiveOrb(
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
-                        colors = listOf(palette.accent5, palette.primary20)
+                        colors = listOf(palette.accent5, palette.accent5)
                     )
                 )
                 .clickable(onClick = onClick)
@@ -379,4 +382,16 @@ private fun VoiceLiveOrb(
             }
         }
     }
+}
+
+@Composable
+private fun voicePalette(): com.example.ui.theme.TometoPalette {
+    val theme=LocalTometoPalette.current
+    val blue=Color(0xFF20309A)
+    val red=Color(0xFFE0212B)
+    val ink=if(theme.isDark) Color.White else blue
+    val surface=if(theme.isDark) blue else Color.White
+    return theme.copy(surfaceElevated=surface,background50=surface,text15=ink,
+        textSecondary=ink,textMuted=ink.copy(.88f),primary20=ink,secondary10=ink.copy(.10f),
+        accent5=if(theme.isDark) Color.White else red,onAccent=if(theme.isDark) blue else Color.White)
 }
