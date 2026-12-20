@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,7 +79,6 @@ fun SettingsHubSheet(
     diagnostic:()->String,
     selectedPaletteId: String,
     activePalette: TometoPalette,
-    isScanningDevice: Boolean,
     onSelectPalette: (String) -> Unit,
     backup:()->Unit,
     restore:()->Unit,
@@ -88,11 +88,9 @@ fun SettingsHubSheet(
     onRoaming: (Boolean) -> Unit,
     showPet: Boolean,
     onPet: (Boolean) -> Unit,
-    onOpenSearchOnline: () -> Unit,
     onOpenNowPlayingTools: () -> Unit,
-    onScanDeviceMusic: () -> Unit,
-    onImportAudioFiles: () -> Unit,
     onDismiss: () -> Unit,
+    family: @Composable () -> Unit,
     account: @Composable () -> Unit = {}
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
@@ -178,267 +176,183 @@ fun SettingsHubSheet(
 
             when (page) {
                 SettingsModalPage.MAIN -> {
-                    Text(
-                        text = "Appearance",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = palette.text15
-                    )
-
-                    // Dark / Light side-by-side swatches (.themeTabs)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ThemeModeCard(
-                            label = "Dark",
-                            isDarkCard = true,
-                            isSelected = !isAutoSelected && activePalette.id == TometoPalettes.NightCyanDark.id,
-                            onClick = { onSelectPalette(TometoPalettes.NightCyanDark.id) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("settings_theme_dark")
-                        )
-                        ThemeModeCard(
-                            label = "Light",
-                            isDarkCard = false,
-                            isSelected = !isAutoSelected && activePalette.id == TometoPalettes.MintForestLight.id,
-                            onClick = { onSelectPalette(TometoPalettes.MintForestLight.id) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("settings_theme_light")
-                        )
+                    GlassGroup("Account") {
+                        account()
                     }
-
-                    // Follow System Dark/Light toggle
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = palette.hoverWash,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { onSelectPalette(TometoPalettes.SYSTEM_AUTO_PALETTE_ID) }
-                            .testTag("palette_option_system_auto")
-                    ) {
+                    GlassGroup("Appearance") {
+                        // Dark / Light side-by-side swatches (.themeTabs)
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
+                            ThemeModeCard(
+                                label = "Dark",
+                                isDarkCard = true,
+                                isSelected = !isAutoSelected && activePalette.id == TometoPalettes.NightCyanDark.id,
+                                onClick = { onSelectPalette(TometoPalettes.NightCyanDark.id) },
                                 modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.accent5.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BrightnessAuto,
-                                    contentDescription = null,
-                                    tint = palette.accent5,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Auto (System Dark / Light)",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = palette.text15
-                                )
-                                Text(
-                                    text = "Matches phone theme · Active: ${activePalette.name}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.textMuted
-                                )
-                            }
-                            if (isAutoSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
-                                    tint = palette.accent5,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Text("Tometo",style=MaterialTheme.typography.titleMedium,color=palette.text15)
-                    PreferenceSwitch("Show Tometo","Tap to wake or drag to move.",showPet,onPet)
-                    if(showPet) PreferenceSwitch("Roam freely","Rest in place when turned off.",roaming,onRoaming)
-                    account()
-                    PreferenceSwitch("Private listening","Hide listening and chat history; do not save new plays or chats.",privateMode,onPrivate)
-                    Text("The last 100 chat exchanges are stored on this phone.",style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
-                    if(hub.savedCount>0) TextButton(onClick={confirmDelete=true},enabled=hub.ready,modifier=Modifier.testTag("delete_chat_history")) { Text("Delete saved chat history") }
-                    if(hub.historyError) Text("Chat storage could not be read or written.",color=palette.textSecondary)
-                    TextButton(onClick={report=diagnostic()},modifier=Modifier.testTag("settings_diagnostics")) { Text("Check app status") }
-                    report?.let { status ->
-                        Text(status,style=MaterialTheme.typography.bodyMedium,color=palette.text15,modifier=Modifier.testTag("diagnostic_report"))
-                        TextButton(onClick={report=null}) { Text("Hide status") }
-                    }
-                    Text("Save likes, playlists and the last 20 plays in a plain JSON file. Private mode skips history. Audio files, imports and keys are excluded. Restore matches available songs and skips existing playlists.",
-                        style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
-                    Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick=backup,modifier=Modifier.testTag("library_export")) { Text("Export library") }
-                        TextButton(onClick=restore,modifier=Modifier.testTag("library_restore")) { Text("Restore from file") }
-                    }
-                    Text(
-                        text = "Music discovery",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = palette.text15
-                    )
-
-                    // Multi-AI Hub Link (.settingLink)
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = palette.hoverWash,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable { page = SettingsModalPage.MULTI_AI_HUB }
-                            .testTag("settings_multi_ai_hub_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
+                                    .weight(1f)
+                                    .testTag("settings_theme_dark")
+                            )
+                            ThemeModeCard(
+                                label = "Light",
+                                isDarkCard = false,
+                                isSelected = !isAutoSelected && activePalette.id == TometoPalettes.MintForestLight.id,
+                                onClick = { onSelectPalette(TometoPalettes.MintForestLight.id) },
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.accent5.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.GraphicEq,
-                                    contentDescription = null,
-                                    tint = palette.accent5,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "AI Providers",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = palette.text15
-                                )
-                                Text(
-                                    text = "Tometo and music search",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.textMuted
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = palette.textSecondary
+                                    .weight(1f)
+                                    .testTag("settings_theme_light")
                             )
                         }
-                    }
 
-                    // Online Search Row (.menuItem)
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
+                        // Follow System Dark/Light toggle
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = palette.hoverWash,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onSelectPalette(TometoPalettes.SYSTEM_AUTO_PALETTE_ID) }
+                                .testTag("palette_option_system_auto")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.accent5.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.BrightnessAuto,
+                                        contentDescription = null,
+                                        tint = palette.accent5,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Auto (System Dark / Light)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = palette.text15
+                                    )
+                                    Text(
+                                        text = "Matches phone theme · Active: ${activePalette.name}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textMuted
+                                    )
+                                }
+                                if (isAutoSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Selected",
+                                        tint = palette.accent5,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        PreferenceSwitch("Show Tometo","Tap to wake or drag to move.",showPet,onPet)
+                        if(showPet) PreferenceSwitch("Roam freely","Rest in place when turned off.",roaming,onRoaming)
+                    }
+                    GlassGroup("Audio") {
+                        Button(
+                            onClick = {
                                 onDismiss()
-                                onOpenSearchOnline()
+                                onOpenNowPlayingTools()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.accent5,
+                                contentColor = palette.onAccent
+                            ),
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min=48.dp)
+                                .testTag("settings_open_eq_tools_button")
+                        ) {
+                            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Playback speed & equalizer")
+                        }
+                    }
+                    GlassGroup("Tometo AI") {
+                        // Multi-AI Hub Link (.settingLink)
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = palette.hoverWash,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable { page = SettingsModalPage.MULTI_AI_HUB }
+                                .testTag("settings_multi_ai_hub_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.accent5.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.GraphicEq,
+                                        contentDescription = null,
+                                        tint = palette.accent5,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "AI Providers",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = palette.text15
+                                    )
+                                    Text(
+                                        text = "Gemini Live · OpenRouter voice & chat",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textMuted
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = palette.textSecondary
+                                )
                             }
-                            .testTag("settings_online_search_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = palette.textSecondary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Text(
-                                text = "Search YouTube",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = palette.text15
-                            )
                         }
                     }
-
-                    // Playback & Local Audio Tools
-                    HorizontalDivider(color = palette.outlineSubtle)
-                    Text(
-                        text = "Audio & library",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = palette.text15
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onScanDeviceMusic,
-                            enabled = !isScanningDevice,
-                            shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, palette.outlineSubtle),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("settings_scan_device_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LibraryMusic,
-                                contentDescription = null,
-                                tint = palette.accent5,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = if (isScanningDevice) "Scanning..." else "Scan Device",
-                                color = palette.text15
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = onImportAudioFiles,
-                            shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, palette.outlineSubtle),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("settings_import_audio_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
-                                contentDescription = null,
-                                tint = palette.text15,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Import Audio", color = palette.text15)
+                    GlassGroup("Privacy") {
+                        PreferenceSwitch("Private listening","Hide listening and chat history; do not save new plays or chats.",privateMode,onPrivate)
+                        Text("The last 100 chat exchanges are stored on this phone.",style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
+                        if(hub.savedCount>0) TextButton(onClick={confirmDelete=true},enabled=hub.ready,modifier=Modifier.testTag("delete_chat_history")) { Text("Delete saved chat history") }
+                        if(hub.historyError) Text("Chat storage could not be read or written.",color=palette.textSecondary)
+                        family()
+                    }
+                    GlassGroup("Storage") {
+                        Text("Save likes, playlists and the last 20 plays in a plain JSON file. Private mode skips history. Audio files, imports and keys are excluded. Restore matches available songs and skips existing playlists.",
+                            style=MaterialTheme.typography.bodySmall,color=palette.textSecondary)
+                        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            TextButton(onClick=backup,modifier=Modifier.testTag("library_export")) { Text("Export library") }
+                            TextButton(onClick=restore,modifier=Modifier.testTag("library_restore")) { Text("Restore from file") }
                         }
                     }
-
-                    Button(
-                        onClick = {
-                            onDismiss()
-                            onOpenNowPlayingTools()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.accent5,
-                            contentColor = palette.onAccent
-                        ),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("settings_open_eq_tools_button")
-                    ) {
-                        Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Equalizer, Speed & Sleep Timer")
+                    GlassGroup("System") {
+                        Text(com.example.BuildConfig.VERSION_NAME, color=palette.textSecondary)
+                        TextButton(onClick={report=diagnostic()},modifier=Modifier.testTag("settings_diagnostics")) { Text("Check app status") }
+                        report?.let { status ->
+                            Text(status,style=MaterialTheme.typography.bodyMedium,color=palette.text15,modifier=Modifier.testTag("diagnostic_report"))
+                            TextButton(onClick={report=null}) { Text("Hide status") }
+                        }
                     }
                 }
 
@@ -523,5 +437,15 @@ private fun PreferenceSwitch(title:String, detail:String, checked:Boolean, chang
             Text(detail,style=MaterialTheme.typography.bodySmall,color=p.textSecondary)
         }
         androidx.compose.material3.Switch(checked,change,modifier=Modifier.testTag(title))
+    }
+}
+
+@Composable
+private fun GlassGroup(title:String, body:@Composable ()->Unit) {
+    val p=LocalTometoPalette.current
+    Column(Modifier.fillMaxWidth().liquid(p,22.dp).padding(14.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text(title,style=MaterialTheme.typography.titleMedium,color=p.accent5)
+        body()
     }
 }

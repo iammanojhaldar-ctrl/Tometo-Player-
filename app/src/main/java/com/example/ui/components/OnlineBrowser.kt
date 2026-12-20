@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -86,46 +88,7 @@ internal fun OnlineBrowser(
     val showPlayer = canOpen && (video != null || parsed == null)
     var expanded by remember(query) { mutableStateOf(false) }
     val pipe = remember(query) { ExternalPlayers.newPipeIntent(query)?.resolveActivity(context.packageManager) != null }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("online_scroll"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (showPlayer && provider != null) key(query) {
-            YouTubePanel(
-                query = query,
-                video = video,
-                provider = provider,
-                startSearch = startSearch,
-                tracks = tracks,
-                fallbackQueue = online,
-                favorite = onFavorite,
-                queue = onQueue,
-                playlist = onPlaylist,
-                connected = { hasConnection(context) },
-                getCachedSearch = getCachedSearch,
-                onCacheSearch = onCacheSearch,
-                onPlay = onPlay
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (invalid) Text("Enter a song name or a supported music link.", color = palette.textSecondary)
-            if (query.isBlank() && online.isEmpty()) Text("Search YouTube by song or artist", color = palette.textSecondary)
-            if (showPlayer && provider == null) Text("Online search unavailable", color = palette.textSecondary)
-            if (query.isBlank()) online.forEach { track ->
-                TrackRowItem(
-                    track = track, isCurrent = playback.currentTrack?.id == track.id,
-                    isPlaying = playback.isPlaying,
-                    onPlay = {
-                        if (hasConnection(context)) {
-                            onPlay(track, online)
-                        } else {
-                            Toast.makeText(context, "Offline · Choose a song from your library", Toast.LENGTH_SHORT).show()
-                            onLocal()
-                        }
-                    },
-                    onToggleFavorite = { onFavorite(track) },
-                    onAddToQueue = { onQueue(track) },
-                    onAddToPlaylist = { onPlaylist(track) }
-                )
-            }
-        }
+    val external: @Composable () -> Unit = {
         if (canOpen) {
             TextButton({ expanded = !expanded }, Modifier.fillMaxWidth().testTag("external_toggle")) {
                 val services = listOfNotNull(
@@ -142,6 +105,48 @@ internal fun OnlineBrowser(
             }
             if (message.isNotEmpty()) Text(message, color = palette.textSecondary)
         }
+    }
+    if (showPlayer && provider != null) key(query) {
+            YouTubePanel(
+                query = query,
+                video = video,
+                provider = provider,
+                startSearch = startSearch,
+                tracks = tracks,
+                fallbackQueue = online,
+                favorite = onFavorite,
+                queue = onQueue,
+                playlist = onPlaylist,
+                connected = { hasConnection(context) },
+                getCachedSearch = getCachedSearch,
+                onCacheSearch = onCacheSearch,
+                currentId = playback.currentTrack?.id, playing = playback.isPlaying, footer = external,
+                onPlay = onPlay
+            )
+    } else LazyColumn(Modifier.fillMaxSize().testTag("online_scroll"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        item {
+            if (invalid) Text("Enter a song name or a supported music link.", color = palette.textSecondary)
+            if (query.isBlank() && online.isEmpty()) Text("Search YouTube by song or artist", color = palette.textSecondary)
+            if (showPlayer && provider == null) Text("Online search unavailable", color = palette.textSecondary)
+        }
+        if(query.isBlank()) items(online.distinctBy { it.id },key={it.id}) { track ->
+                TrackRowItem(
+                    track = track, isCurrent = playback.currentTrack?.id == track.id,
+                    isPlaying = playback.isPlaying,
+                    onPlay = {
+                        if (hasConnection(context)) {
+                            onPlay(track, online)
+                        } else {
+                            Toast.makeText(context, "Offline · Choose a song from your library", Toast.LENGTH_SHORT).show()
+                            onLocal()
+                        }
+                    },
+                    onToggleFavorite = { onFavorite(track) },
+                    onAddToQueue = { onQueue(track) },
+                    onAddToPlaylist = { onPlaylist(track) }
+                )
+        }
+        item { external() }
     }
 }
 
@@ -173,6 +178,9 @@ internal fun YouTubePanel(
     connected: () -> Boolean = { true },
     getCachedSearch: (String) -> Pair<List<Track>, String>? = { null },
     onCacheSearch: (String, List<Track>, String) -> Unit = { _, _, _ -> },
+    currentId: String? = null,
+    playing: Boolean = false,
+    footer: @Composable () -> Unit = {},
     onPlay: (Track, List<Track>) -> Unit
 ) {
     val palette = LocalTometoPalette.current
@@ -217,14 +225,13 @@ internal fun YouTubePanel(
             } catch (_: Exception) {
                 message = if (!connected()) "Offline · Check your connection or play phone music in Library."
                 else if (id == null) "Could not reach YouTube. Retry or play a song in Library."
-                else "এই গানটি এখন চালানো যাচ্ছে না। অন্য গান বা Library চেষ্টা করো।"
+                else "Could not play this song. Try another result or your library."
             } finally {
                 busy = false
             }
         }
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         LaunchedEffect(query, startSearch) {
             if (video == null && query.isNotBlank() && !hasSearched) {
                 if (!startSearch) kotlinx.coroutines.delay(750)
@@ -234,20 +241,19 @@ internal fun YouTubePanel(
             }
         }
 
-        SourceButton(
-            if (video == null) "Search ${provider.label}" else "Play ${provider.label} audio",
-            !busy, Modifier.fillMaxWidth(), if (video == null) "yt_search" else "yt_play"
-        ) { request(video) }
-        if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = palette.accent5)
-        Text(message.ifBlank { "Experimental · NewPipeExtractor · Only play content you have permission to stream." },
-            style = MaterialTheme.typography.bodySmall, color = palette.textSecondary,
-            modifier = Modifier.testTag("yt_status"))
-        if (results.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            results.distinctBy { it.id }.forEach { hit ->
-                val id = YouTubeAudio.idForMedia(hit.uriString) ?: return@forEach
-                val song = tracks.firstOrNull { it.id == hit.id } ?: hit
-                TrackRowItem(song, false, false, { request(id) }, { favorite(song) }, { queue(song) }, { playlist(song) }, Modifier.testTag("yt_result_$id"))
-            }
+    LazyColumn(Modifier.fillMaxSize().testTag("online_scroll"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        item {
+            if(video!=null) SourceButton("Play YouTube audio", !busy, Modifier.fillMaxWidth(), "yt_play") { request(video) }
+            if(busy) LinearProgressIndicator(modifier=Modifier.fillMaxWidth(),color=palette.accent5)
+            if(message.isNotBlank()) Text(message,style=MaterialTheme.typography.bodySmall,color=palette.textSecondary,modifier=Modifier.testTag("yt_status"))
+            if(!busy && video==null && message.isNotBlank() && results.isEmpty())
+                TextButton({request(null)},Modifier.testTag("yt_retry")) { Text("Retry") }
         }
+        items(results.distinctBy { it.id },key={it.id}) { hit ->
+            val id=YouTubeAudio.idForMedia(hit.uriString) ?: return@items
+            val song=tracks.firstOrNull { it.id==hit.id } ?: hit
+            TrackRowItem(song,currentId==song.id,playing,{request(id)},{favorite(song)},{queue(song)},{playlist(song)},Modifier.testTag("yt_result_$id"))
+        }
+        item { footer() }
     }
 }

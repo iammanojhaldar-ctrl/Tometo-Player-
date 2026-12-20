@@ -22,7 +22,6 @@ fun AccountPanel(cloud:CloudAccount,hub:MusicAI) {
             TextButton({cloud.manual()},enabled=!cloud.busy) { Text("Sync now") }
             TextButton({cloud.logout()},enabled=!cloud.busy) { Text("Sign out") }
         }
-        FamilySharingPanel(cloud,hub)
         if(cloud.status.startsWith("Cloud changed")) TextButton({cloud.manual(true)},enabled=!cloud.busy) { Text("Merge both libraries") }
         TextButton({expanded=!expanded;pass=""}) {
             Text(if(cloud.automatic) "Gemini key backup · On" else "Gemini key backup · Off")

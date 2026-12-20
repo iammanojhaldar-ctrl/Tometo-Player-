@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.ui.components.FamilySharingPanel
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.material3.SnackbarResult
@@ -205,7 +206,6 @@ private fun TometoPlayerApp(
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
-    val isScanningDevice by viewModel.isScanningDevice.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val voiceSessionState by viewModel.voiceSessionState.collectAsStateWithLifecycle()
     val voiceEventLogs by viewModel.voiceEventLogs.collectAsStateWithLifecycle()
@@ -549,7 +549,7 @@ private fun TometoPlayerApp(
                         {openHub=false;showSettingsHub=true}, {
                             if (live || destination == AppDestination.TOMETO) showVoiceDj=true
                             else go(AppDestination.TOMETO)
-                        },live,playbackState.currentTrack,{optionsTrack=it})
+                        },live,playbackState.currentTrack,{optionsTrack=it},hub.activeProvider=="openrouter")
                     if(showPet && onCover && !showNowPlayingTools) {
                         PetLayer(playbackState,true,roam,top,bottom,resetPet,false)
                     }
@@ -568,20 +568,17 @@ private fun TometoPlayerApp(
 
     if (showSettingsHub) {
         SettingsHubSheet(
+            family={ if(viewModel.cloud.email.isNotEmpty()) FamilySharingPanel(viewModel.cloud,hub) },
             account={ AccountPanel(viewModel.cloud,hub) },hub=hub,openHub=openHub,diagnostic={viewModel.diagnosticsForSettings()},
             selectedPaletteId = selectedPaletteId,
             activePalette = activePalette,
-            isScanningDevice = isScanningDevice,
             onSelectPalette = viewModel::selectPalette,
             backup={exportLibrary.launch("Tometo-library.json")},
             restore={restoreLibrary.launch(arrayOf("application/json","text/plain"))},
             privateMode=privateMode,onPrivate=viewModel::setPrivate,
             roaming=roam,onRoaming={roam=it;profile.edit { putBoolean("roam",it) }},
             showPet=showPet,onPet={showPet=it;profile.edit { putBoolean("pet",it) }},
-            onOpenSearchOnline = { showSettingsHub = false; go(AppDestination.SEARCH) },
             onOpenNowPlayingTools = { showNowPlayingTools = true },
-            onScanDeviceMusic = triggerScanDevice,
-            onImportAudioFiles = triggerImportFiles,
             onDismiss = { showSettingsHub = false }
         )
     }

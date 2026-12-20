@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -94,13 +98,21 @@ fun TrackRowItem(
                     cornerRadius = 12.dp,
                     modifier = Modifier.size(52.dp)
                 )
-                if (isCurrent && isPlaying) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(palette.accent5)
-                    )
+                if (isCurrent) {
+                    val pulse = if (isPlaying) rememberInfiniteTransition(label="Now playing").animateFloat(
+                        0f, 1f, infiniteRepeatable(tween(680),RepeatMode.Reverse),label="Meter") else null
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(palette.surfaceElevated.copy(.92f))
+                        .semantics { stateDescription=if(isPlaying) "Playing" else "Paused" },contentAlignment=Alignment.Center) {
+                        Canvas(Modifier.size(18.dp)) {
+                            val t=pulse?.value ?: 0f
+                            repeat(if(isPlaying) 3 else 2) { i ->
+                                val x=size.width*(if(isPlaying) (i+1)/4f else (i+1)/3f)
+                                val h=size.height*(if(!isPlaying) .32f else when(i){0->.15f+.23f*t;1->.44f-.25f*t;else->.19f+.12f*t})
+                                drawLine(palette.accent5,androidx.compose.ui.geometry.Offset(x,center.y-h),
+                                    androidx.compose.ui.geometry.Offset(x,center.y+h),3.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -143,7 +155,7 @@ fun TrackRowItem(
             ) {
                 Icon(
                     imageVector = if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = stringResource(R.string.action_favorite),
+                    contentDescription = if(track.isFavorite) "Unlike" else "Like",
                     tint = if (track.isFavorite) palette.heart else palette.rail,
                     modifier = Modifier.size(20.dp)
                 )

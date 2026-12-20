@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.example.data.profileSuffix
 
 import androidx.core.content.edit
@@ -478,8 +481,8 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
     val keyboard=androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
     val palette=LocalTometoPalette.current
-    val history=rememberScrollState()
-    LaunchedEffect(messages.size,history.maxValue){history.scrollTo(history.maxValue)}
+    val history=rememberLazyListState()
+    LaunchedEffect(messages.size,messages.lastOrNull()) { if(messages.isNotEmpty()) history.scrollToItem(messages.lastIndex) }
     val voiceContext=androidx.compose.ui.platform.LocalContext.current.applicationContext
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var speechReady by remember { mutableStateOf(false) }
@@ -544,13 +547,14 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
     val red=Color(0xFFE0212B)
     val ink=if(palette.isDark) white else blue
     val field=if(palette.isDark) blue else white
-    Column(Modifier.fillMaxSize().testTag("pet_chat").clip(RoundedCornerShape(26.dp))
-        .background(Brush.verticalGradient(listOf(field.copy(.92f),field.copy(.78f),field.copy(.96f))))
+    Column(Modifier.fillMaxSize().testTag("pet_chat").liquid(palette,26.dp)
+        .background(Brush.verticalGradient(listOf(field.copy(.78f),field.copy(.62f),field.copy(.84f))))
         .padding(12.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             FilterChip(selected=hub.activeProvider=="gemini",onClick={hub.selectProvider("gemini")},label={Text("Gemini")},enabled=job==null)
             FilterChip(selected=hub.activeProvider=="openrouter",onClick={hub.selectProvider("openrouter")},label={Text("OpenRouter")},enabled=job==null)
         }
+        if(job!=null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(),color=ink)
         if(speechError.isNotBlank()) Text(speechError,color=ink,style=MaterialTheme.typography.bodySmall)
         if(hub.historyError) Text("Could not save or read chat history on this phone.",color=ink)
         if(messages.isEmpty()) Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
@@ -566,14 +570,16 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
             Spacer(Modifier.height(8.dp))
             Text(if(hub.chatKey.isBlank()) "Connect your AI provider in Settings to chat." else "Ask for a song or control playback.",color=ink,style=MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(18.dp))
-        } else Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(history),
+        } else LazyColumn(Modifier.fillMaxWidth().weight(1f),state=history,
             verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            messages.forEachIndexed { i,(question,reply) ->
+            itemsIndexed(messages) { i,(question,reply) ->
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(question,Modifier.align(Alignment.End).widthIn(max=290.dp)
                     .background(ink,RoundedCornerShape(20.dp,20.dp,4.dp,20.dp)).padding(13.dp),color=field)
                 Text(reply,Modifier.then(if(i==messages.lastIndex) Modifier.testTag("chat_reply") else Modifier)
                     .background(ink.copy(.08f),RoundedCornerShape(20.dp,20.dp,20.dp,4.dp)).padding(13.dp),color=ink)
             }
+        }
         }
         Row(Modifier.fillMaxWidth().background(white,RoundedCornerShape(28.dp)).padding(horizontal=4.dp),
             verticalAlignment=Alignment.CenterVertically) {

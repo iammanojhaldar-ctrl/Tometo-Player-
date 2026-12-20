@@ -220,7 +220,7 @@ class SearchEntryTest {
         screen.onNodeWithTag("open_spotify").assertDoesNotExist()
         screen.onNodeWithTag("online_query").performTextReplacement("বাংলা গান")
         if (com.example.sources.youtubeProvider != null) {
-            screen.onNodeWithTag("yt_search").assertIsEnabled()
+            screen.onNodeWithTag("yt_search").assertDoesNotExist()
             screen.onNodeWithTag("yt_play").assertDoesNotExist()
         }
         screen.onNodeWithTag("external_toggle").performClick()

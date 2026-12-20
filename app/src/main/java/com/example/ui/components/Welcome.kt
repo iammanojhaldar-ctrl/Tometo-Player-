@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.components.liquid
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -39,7 +40,7 @@ fun Welcome(cloud: CloudAccount) {
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
         TometoOceanBackdrop()
         Column(Modifier.safeDrawingPadding().imePadding().widthIn(max=440.dp).fillMaxWidth()
-            .verticalScroll(rememberScrollState()).padding(20.dp),
+            .verticalScroll(rememberScrollState()).padding(12.dp).liquid(palette,28.dp).padding(20.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
             TometoBrandLogo(tint=palette.accent5,modifier=Modifier.size(64.dp))
             Text("Tometo Music", style=MaterialTheme.typography.headlineMedium,color=palette.text15)

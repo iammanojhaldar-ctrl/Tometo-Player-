@@ -32,7 +32,7 @@ import android.os.Build
 
 @Composable
 fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Unit,
-              onSettings: () -> Unit, openAssistant:()->Unit, live:Boolean, track:Track?, options:(Track)->Unit) {
+              onSettings: () -> Unit, openAssistant:()->Unit, live:Boolean, track:Track?, options:(Track)->Unit, router:Boolean=false) {
     val p=LocalTometoPalette.current
     Row(Modifier.fillMaxWidth().statusBarsPadding().height(66.dp).padding(horizontal=12.dp),
         verticalAlignment=Alignment.CenterVertically) {
@@ -42,7 +42,7 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
                 when {
                     live && com.example.ai.LiveService.muted -> Icon(Icons.Rounded.MicOff,"Live controls, microphone muted",tint=p.accent5)
                     live -> Icon(Icons.Rounded.GraphicEq,"Live controls",tint=p.accent5)
-                    destination==AppDestination.TOMETO -> Icon(Icons.Rounded.Mic,"Voice",tint=p.accent5)
+                    destination==AppDestination.TOMETO -> Icon(Icons.Rounded.Mic,"Gemini Live",tint=p.accent5)
                     else -> Icon(Icons.Rounded.ChatBubbleOutline,"Tometo AI",tint=p.accent5)
                 }
             }
@@ -69,7 +69,7 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
                 },fontSize=if(LocalConfiguration.current.screenWidthDp<372) 17.sp else 20.sp,
                     fontWeight=FontWeight.Bold,color=p.text15,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
-            assistant()
+            if(live || destination!=AppDestination.TOMETO || !router) assistant()
             IconButton(onSettings,Modifier.testTag("top_bar_settings_button")) {Icon(Icons.Rounded.Settings,"Settings",tint=p.text15)}
         }
     }
