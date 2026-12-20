@@ -211,10 +211,10 @@ class PlaybackService : MediaSessionService() {
             ): ListenableFuture<SessionResult> {
                 if (customCommand.customAction == COMMAND_SET_SLEEP_TIMER) {
                     if (controller.uid != android.os.Process.myUid())
-                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+                        return Futures.immediateFuture(SessionResult(androidx.media3.session.SessionError.ERROR_PERMISSION_DENIED))
                     val minutes = args.getInt(EXTRA_SLEEP_TIMER_MINUTES, -1)
                     if (minutes !in 0..1440)
-                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                        return Futures.immediateFuture(SessionResult(androidx.media3.session.SessionError.ERROR_BAD_VALUE))
                     updateSleepTimer(minutes)
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }

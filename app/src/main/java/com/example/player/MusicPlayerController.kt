@@ -1,9 +1,10 @@
 package com.example.player
 
+import androidx.core.net.toUri
+
 import android.content.ComponentName
 import android.content.Context
 import android.media.audiofx.Equalizer
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -107,12 +108,14 @@ class MusicPlayerController(
             _state.update { it.copy(repeatMode = mapRepeatMode(repeatMode)) }
         }
 
+        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             _state.update { it.copy(audioSessionId = audioSessionId) }
             attachEqualizer(audioSessionId)
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun connect() {
         if (controllerFuture != null) return
         val sessionToken = SessionToken(context, ComponentName(context, PlaybackService::class.java))
@@ -507,11 +510,11 @@ class MusicPlayerController(
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
-        artworkUriString?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
+        artworkUriString?.let { metadataBuilder.setArtworkUri((it).toUri()) }
 
         return MediaItem.Builder()
             .setMediaId(id)
-            .setUri(Uri.parse(uriString))
+            .setUri((uriString).toUri())
             .setMediaMetadata(metadataBuilder.build())
             .build()
     }

@@ -118,203 +118,203 @@ fun NowPlayingScreen(
             TometoVinylSleeve(track,playbackState.isPlaying,Modifier.widthIn(max=art).fillMaxWidth())
             Spacer(Modifier.height(12.dp))
             key(track.id) {
-    val palette = LocalTometoPalette.current
-    val durationMs = playbackState.durationMs.takeIf { it > 0L } ?: track.durationMs.coerceAtLeast(1L)
-    var isScrubbing by remember { mutableStateOf(false) }
-    var scrubFraction by remember { mutableFloatStateOf(0f) }
+                val palette = LocalTometoPalette.current
+                val durationMs = playbackState.durationMs.takeIf { it > 0L } ?: track.durationMs.coerceAtLeast(1L)
+                var isScrubbing by remember { mutableStateOf(false) }
+                var scrubFraction by remember { mutableFloatStateOf(0f) }
 
-    val liveFraction = (playbackState.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-    val displayedFraction = if (isScrubbing) scrubFraction else liveFraction
-    val displayedPosMs = (displayedFraction * durationMs).toLong()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    val titleText = track.title
+                val liveFraction = (playbackState.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                val displayedFraction = if (isScrubbing) scrubFraction else liveFraction
+                val displayedPosMs = (displayedFraction * durationMs).toLong()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        val titleText = track.title
+                        Text(
+                            text = titleText,
+                            style = if (titleText.length > 16) {
+                                MaterialTheme.typography.headlineMedium
+                            } else {
+                                MaterialTheme.typography.displaySmall
+                            },
+                            color = palette.text15,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = track.artist,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // Electric Blue Heart (#0066FF inside --heartBed circle)
+                    IconButton(
+                        onClick = {onToggleFavorite(track)},
+                        modifier = Modifier.testTag("deck_favorite_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(palette.heartBed),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (track?.isFavorite == true) {
+                                    Icons.Rounded.Favorite
+                                } else {
+                                    Icons.Rounded.FavoriteBorder
+                                },
+                                contentDescription = stringResource(R.string.action_favorite),
+                                tint = palette.heart,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // 92-Bar Interactive Waveform + Timestamps
+                WaveformVisualizer(
+                    progress = displayedFraction,
+                    isPlaying = playbackState.isPlaying,
+                    seedKey = track.id,
+                    waveform = track.waveform.orEmpty(),
+                    barHeight = 52.dp,
+                    showCursor = true,
+                    onSeekFraction = { frac ->
+                        isScrubbing = true
+                        scrubFraction = frac
+                    },
+                    onSeekFinished = {
+                        onSeekTo((scrubFraction * durationMs).toLong())
+                        isScrubbing = false
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = titleText,
-                        style = if (titleText.length > 16) {
-                            MaterialTheme.typography.headlineMedium
-                        } else {
-                            MaterialTheme.typography.displaySmall
-                        },
-                        color = palette.text15,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = formatDuration(displayedPosMs),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                        color = palette.textSecondary
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = track.artist,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
-                        color = palette.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = formatDuration(durationMs),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                        color = palette.textMuted
                     )
                 }
 
-                // Electric Blue Heart (#0066FF inside --heartBed circle)
-                IconButton(
-                    onClick = {onToggleFavorite(track)},
-                    modifier = Modifier.testTag("deck_favorite_button")
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // Transport row: Shuffle, Previous, Glowing Play Cap, Next, Repeat
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    ModeToggleButton(
+                        icon = Icons.Rounded.Shuffle,
+                        contentDescription = stringResource(R.string.action_shuffle),
+                        isActive = playbackState.shuffleEnabled,
+                        onClick = onToggleShuffle,
+                        testTag = "stage_shuffle_button"
+                    )
+
+                    IconButton(
+                        onClick = onSkipPrevious,
+                        modifier = Modifier.testTag("stage_previous_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipPrevious,
+                            contentDescription = stringResource(R.string.action_previous),
+                            tint = palette.text15,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+
+                    // Glowing Play Cap (#play)
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(68.dp)
+                            .shadow(
+                                elevation = 14.dp,
+                                shape = CircleShape,
+                                ambientColor = palette.accent5.copy(alpha = 0.4f),
+                                spotColor = palette.accent5.copy(alpha = 0.4f)
+                            )
                             .clip(CircleShape)
-                            .background(palette.heartBed),
+                            .background(palette.accent5)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = if (palette.isDark) 0.34f else 0.16f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                            .clickable(onClick = onTogglePlayPause)
+                            .testTag("stage_play_pause_button"),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (track?.isFavorite == true) {
-                                Icons.Rounded.Favorite
+                            imageVector = if (playbackState.isPlaying) {
+                                Icons.Rounded.Pause
                             } else {
-                                Icons.Rounded.FavoriteBorder
+                                Icons.Rounded.PlayArrow
                             },
-                            contentDescription = stringResource(R.string.action_favorite),
-                            tint = palette.heart,
-                            modifier = Modifier.size(21.dp)
+                            contentDescription = if (playbackState.isPlaying) {
+                                stringResource(R.string.action_pause)
+                            } else {
+                                stringResource(R.string.action_play)
+                            },
+                            tint = palette.onAccent,
+                            modifier = Modifier.size(32.dp)
                         )
                     }
-                }
-            }
-            Spacer(modifier = Modifier.height(20.dp))
 
-            // 92-Bar Interactive Waveform + Timestamps
-            WaveformVisualizer(
-                progress = displayedFraction,
-                isPlaying = playbackState.isPlaying,
-                seedKey = track.id,
-                waveform = track.waveform.orEmpty(),
-                barHeight = 52.dp,
-                showCursor = true,
-                onSeekFraction = { frac ->
-                    isScrubbing = true
-                    scrubFraction = frac
-                },
-                onSeekFinished = {
-                    onSeekTo((scrubFraction * durationMs).toLong())
-                    isScrubbing = false
-                }
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = formatDuration(displayedPosMs),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                    color = palette.textSecondary
-                )
-                Text(
-                    text = formatDuration(durationMs),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                    color = palette.textMuted
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Transport row: Shuffle, Previous, Glowing Play Cap, Next, Repeat
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ModeToggleButton(
-                    icon = Icons.Rounded.Shuffle,
-                    contentDescription = stringResource(R.string.action_shuffle),
-                    isActive = playbackState.shuffleEnabled,
-                    onClick = onToggleShuffle,
-                    testTag = "stage_shuffle_button"
-                )
-
-                IconButton(
-                    onClick = onSkipPrevious,
-                    modifier = Modifier.testTag("stage_previous_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = stringResource(R.string.action_previous),
-                        tint = palette.text15,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-
-                // Glowing Play Cap (#play)
-                Box(
-                    modifier = Modifier
-                        .size(68.dp)
-                        .shadow(
-                            elevation = 14.dp,
-                            shape = CircleShape,
-                            ambientColor = palette.accent5.copy(alpha = 0.4f),
-                            spotColor = palette.accent5.copy(alpha = 0.4f)
+                    IconButton(
+                        onClick = onSkipNext,
+                        modifier = Modifier.testTag("stage_next_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = stringResource(R.string.action_next),
+                            tint = palette.text15,
+                            modifier = Modifier.size(30.dp)
                         )
-                        .clip(CircleShape)
-                        .background(palette.accent5)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = if (palette.isDark) 0.34f else 0.16f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                        .clickable(onClick = onTogglePlayPause)
-                        .testTag("stage_play_pause_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (playbackState.isPlaying) {
-                            Icons.Rounded.Pause
+                    }
+
+                    ModeToggleButton(
+                        icon = if (playbackState.repeatMode == RepeatMode.ONE) {
+                            Icons.Rounded.RepeatOne
                         } else {
-                            Icons.Rounded.PlayArrow
+                            Icons.Rounded.Repeat
                         },
-                        contentDescription = if (playbackState.isPlaying) {
-                            stringResource(R.string.action_pause)
-                        } else {
-                            stringResource(R.string.action_play)
-                        },
-                        tint = palette.onAccent,
-                        modifier = Modifier.size(32.dp)
+                        contentDescription = stringResource(R.string.action_repeat),
+                        isActive = playbackState.repeatMode != RepeatMode.OFF,
+                        onClick = onCycleRepeat,
+                        testTag = "stage_repeat_button"
                     )
                 }
 
-                IconButton(
-                    onClick = onSkipNext,
-                    modifier = Modifier.testTag("stage_next_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.action_next),
-                        tint = palette.text15,
-                        modifier = Modifier.size(30.dp)
-                    )
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                    if(playbackState.queue.isNotEmpty()) TextButton(onOpenQueue){Text("Queue")}
+                    TextButton({timer=true}){Text(playbackState.sleepTimerRemainingMs?.let { "${(it+59999)/60000}m" } ?: "Sleep Timer")}
+
                 }
-
-                ModeToggleButton(
-                    icon = if (playbackState.repeatMode == RepeatMode.ONE) {
-                        Icons.Rounded.RepeatOne
-                    } else {
-                        Icons.Rounded.Repeat
-                    },
-                    contentDescription = stringResource(R.string.action_repeat),
-                    isActive = playbackState.repeatMode != RepeatMode.OFF,
-                    onClick = onCycleRepeat,
-                    testTag = "stage_repeat_button"
-                )
-            }
-
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-                if(playbackState.queue.isNotEmpty()) TextButton(onOpenQueue){Text("Queue")}
-                TextButton({timer=true}){Text(playbackState.sleepTimerRemainingMs?.let { "${(it+59999)/60000}m" } ?: "Sleep Timer")}
-
-            }
             }
         }
     }

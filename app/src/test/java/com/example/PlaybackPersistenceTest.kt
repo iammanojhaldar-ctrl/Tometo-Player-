@@ -27,11 +27,16 @@ class PlaybackPersistenceTest {
                 old.execSQL("CREATE TABLE imported_tracks (trackId TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL, album TEXT NOT NULL, durationMs INTEGER NOT NULL, uriString TEXT NOT NULL, addedAt INTEGER NOT NULL)")
                 old.execSQL("INSERT INTO play_history VALUES ('ms_42',12345,7)")
                 old.execSQL("INSERT INTO favorite_tracks VALUES ('ms_42',12345)")
+                old.execSQL("INSERT INTO playlists VALUES (1,'Mix',1),(2,'Mix',2)")
+                old.execSQL("INSERT INTO playlist_tracks VALUES (1,'yt_abcdefghijk',0,1),(2,'yt_lmnopqrstuv',0,2)")
                 old.version = 1
             }
             val db = Room.databaseBuilder(ctx, MusicDatabase::class.java, name)
-                .addMigrations(MusicDatabase.MIGRATION_1_2).build()
+                .addMigrations(MusicDatabase.MIGRATION_1_2, MusicDatabase.MIGRATION_2_3).build()
             try {
+                val lists = db.musicDao().cloudLists()
+                assertEquals(listOf(legacyPlaylistId("Mix",0),legacyPlaylistId("Mix",1)), lists.map { it.syncId })
+                assertEquals(2, db.musicDao().cloudEntries().size)
                 val entry = db.musicDao().getHistoryEntry("ms_42")
                 assertEquals(7, entry?.playCount)
                 assertEquals(0L, entry?.lastPositionMs)

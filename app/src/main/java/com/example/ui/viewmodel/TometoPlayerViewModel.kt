@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import androidx.core.content.edit
 import android.app.Application
 import com.example.ai.*
 import com.example.ui.components.hasConnection
@@ -61,7 +62,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         youtubeSearchCache.clear()
         musicAI.setPrivate(value)
         _privateMode.value = value
-        profile.edit().putBoolean("private", value).apply()
+        profile.edit { putBoolean("private", value) }
     }
     val popular = repository.popularTracks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -158,7 +159,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     fun diagnostic(): String {
         val app = getApplication<Application>()
         val p = playbackState.value
-        fun allowed(permission: String) = app.checkSelfPermission(permission) == 0
+        fun allowed(permission: String) = app.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val mic = allowed(android.Manifest.permission.RECORD_AUDIO)
         val media = allowed(if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE)
         val connected = hasConnection(app)
@@ -178,9 +179,9 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         val app = getApplication<Application>()
         val p = playbackState.value
         val connected = hasConnection(app)
-        val mic = app.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == 0
+        val mic = app.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val media = app.checkSelfPermission(if (android.os.Build.VERSION.SDK_INT >= 33)
-            android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE) == 0
+            android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
         return listOf(
             if (connected) "Internet: connected. Online service playback still needs a live test."
             else "Internet: offline. Turn on Wi-Fi or mobile data for online music and Gemini.",
@@ -399,7 +400,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             if (!profile.getBoolean("legacy_removed_v2", false)) {
                 repository.removeLegacyCatalog(database)
-                profile.edit().remove("language").putBoolean("legacy_removed_v2", true).apply()
+                profile.edit { remove("language"); putBoolean("legacy_removed_v2", true) }
             }
         }
         viewModelScope.launch {

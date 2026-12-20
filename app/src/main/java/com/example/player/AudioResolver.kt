@@ -1,6 +1,7 @@
 package com.example.player
 
-import android.net.Uri
+import androidx.core.net.toUri
+
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
@@ -26,12 +27,12 @@ internal class AudioResolver(private val provider: YouTubeProvider?) : Resolving
             val target = java.net.URI(audio.stream)
             if (target.scheme != "https" || target.host == null || target.rawUserInfo != null ||
                 target.port !in listOf(-1,443)) throw IOException("Unsafe source URL")
-            return dataSpec.buildUpon().setUri(Uri.parse(audio.stream))
+            return dataSpec.buildUpon().setUri((audio.stream).toUri())
                 .setHttpMethod(DataSpec.HTTP_METHOD_GET).setHttpBody(null).build()
         }
         // Progressive delivery uses a short POST body and normal byte ranges for seeking.
         // Protocol reference: TeamNewPipe/NewPipe, player/datasource/YoutubeHttpDataSource.java
-        val stream = Uri.parse(audio.stream)
+        val stream = (audio.stream).toUri()
         val uri = if (stream.getQueryParameter("rn") == null)
             stream.buildUpon().appendQueryParameter("rn", requests.getAndIncrement().toString()).build()
         else stream

@@ -1,5 +1,6 @@
 package com.example.data
 
+import androidx.core.content.edit
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
@@ -56,7 +57,7 @@ internal suspend fun MusicDatabase.snapshot():JSONObject = withTransaction {
         val ids=entries[list.id].orEmpty().map { it.trackId }.filter { it in songs }
         if(ids.isEmpty()) continue
         refs.addAll(ids)
-        lists.put(JSONArray().put(list.name).put(JSONArray(ids)))
+        lists.put(JSONArray().put(list.name).put(JSONArray(ids)).put(list.syncId))
     }
     val catalog=JSONArray()
     refs.sorted().forEach { id ->
@@ -72,11 +73,13 @@ private fun digest(value:String)=url64(MessageDigest.getInstance("SHA-256").dige
 private fun libraryDigest(doc:JSONObject)=digest(doc.toString())
 
 internal suspend fun MusicDatabase.mergeLibrary(doc:JSONObject,replace:Boolean=false) = withTransaction {
+    val dao=musicDao()
+    val existing=dao.cloudLists().associateBy { it.syncId }
+    val previouslySynced=dao.cloudEntries().mapTo(mutableSetOf()) { it.playlistId }
     if (replace) {
         musicDao().clearSyncedLikes()
         musicDao().clearSyncedEntries()
     }
-    val dao=musicDao()
     val allowed=mutableSetOf<String>()
     val songs=doc.getJSONArray("songs")
     for(i in 0 until songs.length()) {
@@ -97,12 +100,24 @@ internal suspend fun MusicDatabase.mergeLibrary(doc:JSONObject,replace:Boolean=f
             dao.upsertHistory(PlayHistoryEntity(id,row.getLong(1),row.getInt(2),row.getLong(3)))
     }
     val lists=doc.getJSONArray("lists")
+    val occurrences=mutableMapOf<String,Int>()
+    val received=mutableSetOf<String>()
     for(i in 0 until lists.length()) {
         val list=lists.getJSONArray(i)
         val name=list.getString(0).take(200)
-        val index=dao.cloudLists().firstOrNull { it.name==name }?.id
-            ?: dao.insertPlaylist(PlaylistEntity(name=name))
+        val ordinal=occurrences[name] ?: 0
+        occurrences[name]=ordinal+1
+        val key=if(list.length()<3) legacyPlaylistId(name,ordinal)
+            else java.util.UUID.fromString(list.getString(2)).toString()
+        require(received.add(key)) { "Duplicate playlist ID" }
+        val current=existing[key]
+        val index=current?.id ?: dao.insertPlaylist(PlaylistEntity(name=name,syncId=key))
+        if(replace && current!=null && current.name!=name) dao.renamePlaylist(index,name)
         ids(list.getJSONArray(1)).forEach { dao.addTrackToPlaylist(PlaylistTrackEntity(index,it)) }
+    }
+    // Only prune lists that previously contained online tracks. Keep offline entries and empty local lists.
+    if(replace) for((key,old) in existing) {
+        if(key !in received && old.id in previouslySynced) dao.deleteIfEmpty(old.id)
     }
 }
 
@@ -189,7 +204,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
 
     fun continueOffline() {
         if (busy || uid.isNotEmpty()) return
-        prefs.edit().putBoolean("guest", true).remove("pkce").apply()
+        prefs.edit { putBoolean("guest", true); remove("pkce") }
         recoveryToken=""
         status=""
         guest=true
@@ -218,8 +233,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
         if(mode=="signup" && JSONObject(reply).has("access_token")) {
             acceptSession(JSONObject(reply))
         } else {
-            prefs.edit().putString("pkce",verifier).putString("flow",mode)
-                .putLong("started",System.currentTimeMillis()).apply()
+            prefs.edit { putString("pkce",verifier); putString("flow",mode); putLong("started",System.currentTimeMillis()) }
             status="Check your email and open the link on this phone. If already verified, sign in."
         }
     }
@@ -237,7 +251,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
         runCloud {
             val result=JSONObject(request("/auth/v1/token?grant_type=pkce",
                 JSONObject().put("auth_code",code).put("code_verifier",verifier)))
-            prefs.edit().remove("pkce").remove("flow").apply()
+            prefs.edit { remove("pkce"); remove("flow") }
             if(flow=="recover") {
                 recoveryToken=result.getString("access_token")
                 status="Choose a new password."
@@ -279,7 +293,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
     }
     private fun clearSession() {
         switching=true
-        prefs.edit().remove("uid").remove("refresh").remove("email").remove("pkce").remove("guest").apply()
+        prefs.edit { remove("uid"); remove("refresh"); remove("email"); remove("pkce"); remove("guest") }
         uid=""; email=""; access=""; expiry=0L; family=null; familyOpenRouter=null; clearFamilyReveal()
     }
     fun logout() = runCloud {
@@ -303,7 +317,14 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
         if(privateMode.value) return
         val previous=prefs.getString("digest"+profile,"")
         val before=db.snapshot()
-        val localChange=libraryDigest(before)!=previous
+        // Compare the original two-field format once when upgrading an already synced phone.
+        val oldDigest=if(seen>=0 && !prefs.getBoolean("listIds"+profile,false)) {
+            val legacy=JSONObject(before.toString())
+            val lists=legacy.getJSONArray("lists")
+            for(i in 0 until lists.length()) lists.getJSONArray(i).remove(2)
+            libraryDigest(legacy)
+        } else null
+        val localChange=libraryDigest(before)!=previous && oldDigest!=previous
         val pulling=remote!=null && rev!=seen
         val doc=if(pulling) {
             check(seen<0 || !localChange || merge) { "conflict" }
@@ -328,8 +349,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
                 else request(path+"?select=revision&revision=eq."+rev,body,"PATCH")
             check(JSONArray(response).length()==1) { "conflict" }
         }
-        if(remote!=null || publish) prefs.edit().putLong("revision"+profile,if(publish) rev+1 else rev)
-            .putString("digest"+profile,hash).apply()
+        if(remote!=null || publish) prefs.edit { putLong("revision"+profile,if(publish) rev+1 else rev); putString("digest"+profile,hash); putBoolean("listIds"+profile,true) }
         status="YouTube library synced"
     }
 
@@ -338,7 +358,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
     var automatic by mutableStateOf(uid.isNotBlank() && prefs.contains(phraseKey))
         private set
     fun disableBackup() {
-        prefs.edit().remove(phraseKey).remove(lastKey).apply()
+        prefs.edit { remove(phraseKey); remove(lastKey) }
         automatic=false
     }
     private suspend fun upload(key:String,pass:String) {
@@ -346,7 +366,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
         val sealed=withContext(Dispatchers.Default) { protectKey(id,pass,key,false) }
         check(!switching && id==uid && !privateMode.value)
         request("/rest/v1/key_backups",JSONObject().put("user_id",id).put("sealed_key",sealed))
-        prefs.edit().putString(lastKey,digest(key)).apply()
+        prefs.edit { putString(lastKey,digest(key)) }
     }
     // Family sharing is separate from automatic recovery backups and never runs in background sync.
     var family by mutableStateOf<FamilyStatus?>(null)
@@ -430,7 +450,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
                 require(pass.length>=12)
                 val wrapped=MusicAI.sealSession(pass)
                 if(hub.key.isNotBlank()) upload(hub.key,pass)
-                prefs.edit().putString(phraseKey,wrapped).apply()
+                prefs.edit { putString(phraseKey,wrapped) }
                 automatic=true
                 status="Automatic key backup enabled"
             }

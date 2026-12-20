@@ -1,5 +1,7 @@
 package com.example.data
 
+import androidx.core.net.toUri
+
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -161,7 +163,7 @@ class MusicRepository(
                     val oldArtist = if (artist.isBlank() || artist == "<unknown>") "Unknown Artist" else artist
                     val rawAlbum = cursor.getString(albumCol).orEmpty().trim().takeIf(::knownTag)
                     val artworkUri = if (rawAlbum != null && albumId > 0)
-                        ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"),albumId)
+                        ContentUris.withAppendedId(("content://media/external/audio/albumart").toUri(),albumId)
                         else null
 
                     scanned.add(
@@ -226,7 +228,7 @@ class MusicRepository(
         dao.removeImportedCompletely(track.id)
         runCatching {
             context.contentResolver.releasePersistableUriPermission(
-                Uri.parse(track.uriString),
+                (track.uriString).toUri(),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         }

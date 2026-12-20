@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import com.example.data.profileSuffix
 
+import androidx.core.content.edit
 import android.content.Context
 import android.app.Activity
 import android.content.Intent
@@ -356,13 +357,13 @@ class MusicAI(context:Context, private val scope:CoroutineScope, initiallyPrivat
     fun selectVoiceLocale(locale:String) {
         require(locale in setOf("","bn-IN","hi-IN","en-IN"))
         openRouterVoiceLocale=locale
-        prefs.edit().putString("router_voice_locale",locale).apply()
+        prefs.edit { putString("router_voice_locale",locale) }
     }
     val chatKey get()=if(activeProvider=="openrouter") openRouterKey else key
     fun selectProvider(provider:String) {
         require(provider in setOf("gemini","openrouter"))
         activeProvider=provider
-        prefs.edit().putString("ai_provider",provider).apply()
+        prefs.edit { putString("ai_provider",provider) }
     }
     fun saveOpenRouter(value:String) {
         require(value.matches(Regex("[A-Za-z0-9_-]{16,512}")))
@@ -373,18 +374,18 @@ class MusicAI(context:Context, private val scope:CoroutineScope, initiallyPrivat
             check(cipher.iv.size==12)
             prefs.edit().putString("router_cipher",Base64.encodeToString(cipher.iv+cipher.doFinal(value.toByteArray()),Base64.NO_WRAP)).commit()
         }.getOrDefault(false)
-        if(!openRouterPersistent) prefs.edit().remove("router_cipher").apply()
+        if(!openRouterPersistent) prefs.edit { remove("router_cipher") }
     }
     fun forgetOpenRouter() {
         openRouterKey=""
         openRouterPersistent=false
-        prefs.edit().remove("router_cipher").apply()
+        prefs.edit { remove("router_cipher") }
         runCatching { keystore().deleteEntry(routerAlias) }
     }
     fun saveOpenRouterModel(model:String) {
         require(OpenRouterApi.validModel(model))
         openRouterModel=model
-        prefs.edit().putString("router_model",model).apply()
+        prefs.edit { putString("router_model",model) }
     }
 
     fun save(value:String) {
@@ -396,13 +397,13 @@ class MusicAI(context:Context, private val scope:CoroutineScope, initiallyPrivat
             val bytes=cipher.iv+cipher.doFinal(key.toByteArray())
             prefs.edit().putString("cipher",Base64.encodeToString(bytes,Base64.NO_WRAP)).commit()
         }.getOrDefault(false)
-        if(!persistent) prefs.edit().remove("cipher").apply()
+        if(!persistent) prefs.edit { remove("cipher") }
     }
 
     fun forget() {
         key=""
         persistent=false
-        prefs.edit().remove("cipher").apply()
+        prefs.edit { remove("cipher") }
         runCatching { keystore().deleteEntry(alias) }
     }
 }

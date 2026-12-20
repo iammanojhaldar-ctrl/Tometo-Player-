@@ -1,10 +1,11 @@
 package com.example.ui.components
 
+import androidx.core.net.toUri
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
-import android.net.Uri
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,7 +25,7 @@ internal object EmbeddedCover {
         try {
             val reader = MediaMetadataRetriever()
             val bytes = try {
-                reader.setDataSource(context, Uri.parse(uri))
+                reader.setDataSource(context, (uri).toUri())
                 reader.embeddedPicture
             } finally { reader.release() }
             val image = bytes?.takeIf { it.size <= 8*1024*1024 }?.let { data ->

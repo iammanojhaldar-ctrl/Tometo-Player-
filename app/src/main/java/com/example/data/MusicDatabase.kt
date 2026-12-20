@@ -23,11 +23,16 @@ data class FavoriteTrackEntity(
     val addedAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "playlists")
+// Version 2 cloud documents have only a name and an ordered array of tracks.
+internal fun legacyPlaylistId(name: String, occurrence: Int): String =
+    java.util.UUID.nameUUIDFromBytes("legacy-list:$occurrence:$name".toByteArray()).toString()
+
+@Entity(tableName = "playlists", indices = [Index(value = ["syncId"], unique = true)])
 data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val name: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val syncId: String = java.util.UUID.randomUUID().toString()
 )
 
 @Entity(
@@ -123,6 +128,9 @@ interface MusicDao {
     @Query("UPDATE playlists SET name = :name WHERE id = :playlistId")
     suspend fun renamePlaylist(playlistId: Long, name: String)
 
+    @Query("DELETE FROM playlists WHERE id = :id AND NOT EXISTS (SELECT 1 FROM playlist_tracks WHERE playlistId = :id)")
+    suspend fun deleteIfEmpty(id: Long)
+
     @Query("DELETE FROM playlists WHERE id = :playlistId")
     suspend fun deletePlaylist(playlistId: Long)
 
@@ -187,7 +195,7 @@ interface MusicDao {
         PlayHistoryEntity::class,
         ImportedTrackEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MusicDatabase : RoomDatabase() {
@@ -202,12 +210,36 @@ abstract class MusicDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE playlists ADD COLUMN syncId TEXT NOT NULL DEFAULT ''")
+                val counts = mutableMapOf<String, Int>()
+                val updates = mutableListOf<Pair<Long, String>>()
+                db.query("""SELECT id, name, EXISTS(SELECT 1 FROM playlist_tracks
+                    WHERE playlistId = playlists.id AND trackId GLOB 'yt_*')
+                    FROM playlists ORDER BY createdAt DESC, id""").use { rows ->
+                    while (rows.moveToNext()) {
+                        val name = rows.getString(1)
+                        val key = if (rows.getInt(2) == 1) {
+                            val n = counts[name] ?: 0
+                            counts[name] = n + 1
+                            legacyPlaylistId(name, n)
+                        } else java.util.UUID.randomUUID().toString()
+                        updates.add(rows.getLong(0) to key)
+                    }
+                }
+                for ((id, key) in updates)
+                    db.execSQL("UPDATE playlists SET syncId = ? WHERE id = ?", arrayOf<Any>(key, id))
+                db.execSQL("CREATE UNIQUE INDEX index_playlists_syncId ON playlists(syncId)")
+            }
+        }
+
         fun getInstance(context: Context): MusicDatabase {
             val file = "tometo_music${context.profileSuffix()}.db"
             return synchronized(this) {
                 instances.getOrPut(file) {
                     Room.databaseBuilder(context.applicationContext, MusicDatabase::class.java, file)
-                        .addMigrations(MIGRATION_1_2).build()
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
                 }
             }
         }

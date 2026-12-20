@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.core.net.toUri
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -196,7 +198,7 @@ fun VoiceDjSheet(
                             }
                             denied -> context.startActivity(android.content.Intent(
                                 android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                android.net.Uri.parse("package:"+context.packageName)))
+                                ("package:"+context.packageName).toUri()))
                             else -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     },contentAlignment=Alignment.Center) {

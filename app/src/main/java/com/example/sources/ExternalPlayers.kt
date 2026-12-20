@@ -1,9 +1,10 @@
 package com.example.sources
 
+import androidx.core.net.toUri
+
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 
 /** Android hand-off only. Never fetch another app's media, cookies or account credentials. */
 object ExternalPlayers {
@@ -17,7 +18,7 @@ object ExternalPlayers {
     }
 
     fun open(context: Context, input: String, service: MusicLinks.Service): Boolean {
-        val uri = Uri.parse(MusicLinks.destination(input, service) ?: return false)
+        val uri = (MusicLinks.destination(input, service) ?: return false).toUri()
         val app = when (service) {
             MusicLinks.Service.SPOTIFY -> "com.spotify.music"
             MusicLinks.Service.YOUTUBE -> "com.google.android.apps.youtube.music"
@@ -39,6 +40,6 @@ object ExternalPlayers {
         newPipeIntent(input)?.let { start(context, it) } ?: false
 
     fun showProject(context: Context) = start(
-        context, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TeamNewPipe/NewPipe"))
+        context, Intent(Intent.ACTION_VIEW, ("https://github.com/TeamNewPipe/NewPipe").toUri())
     )
 }

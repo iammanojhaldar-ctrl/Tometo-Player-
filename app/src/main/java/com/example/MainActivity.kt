@@ -1,5 +1,8 @@
 package com.example
 
+import androidx.core.net.toUri
+
+import androidx.core.content.edit
 import android.Manifest
 import androidx.compose.runtime.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -355,8 +358,8 @@ private fun TometoPlayerApp(
             viewModel.uiRequest.value=null
             when(cmd) {
                 "reset_pet" -> resetPet++
-                "pet_on","pet_off" -> {showPet=cmd=="pet_on";profile.edit().putBoolean("pet",showPet).apply()}
-                "roam_on","roam_off" -> {roam=cmd=="roam_on";profile.edit().putBoolean("roam",roam).apply()}
+                "pet_on","pet_off" -> {showPet=cmd=="pet_on";profile.edit { putBoolean("pet",showPet) }}
+                "roam_on","roam_off" -> {roam=cmd=="roam_on";profile.edit { putBoolean("roam",roam) }}
                 else -> {
                     showVoiceDj=false;showSettingsHub=false;showNowPlayingTools=false
                     when(cmd) {
@@ -369,7 +372,7 @@ private fun TometoPlayerApp(
                         "scan" -> {go(AppDestination.LIBRARY);triggerScanDevice()}
                         "import" -> {go(AppDestination.LIBRARY);triggerImportFiles()}
                         "backup","restore" -> {openHub=false;showSettingsHub=true}
-                        "phone_settings" -> context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+context.packageName)))
+                        "phone_settings" -> context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,("package:"+context.packageName).toUri()))
                     }
                 }
             }
@@ -557,8 +560,8 @@ private fun TometoPlayerApp(
             backup={exportLibrary.launch("Tometo-library.json")},
             restore={restoreLibrary.launch(arrayOf("application/json","text/plain"))},
             privateMode=privateMode,onPrivate=viewModel::setPrivate,
-            roaming=roam,onRoaming={roam=it;profile.edit().putBoolean("roam",it).apply()},
-            showPet=showPet,onPet={showPet=it;profile.edit().putBoolean("pet",it).apply()},
+            roaming=roam,onRoaming={roam=it;profile.edit { putBoolean("roam",it) }},
+            showPet=showPet,onPet={showPet=it;profile.edit { putBoolean("pet",it) }},
             onOpenSearchOnline = { showSettingsHub = false; go(AppDestination.SEARCH) },
             onOpenNowPlayingTools = { showNowPlayingTools = true },
             onScanDeviceMusic = triggerScanDevice,
@@ -609,7 +612,7 @@ private fun TometoPlayerApp(
             hasKey = hub.key.isNotBlank(),
             configureKey = { showVoiceDj=false; openHub=true; showSettingsHub=true },
             onStartVoiceSession = {
-                if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0)
+                if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                     notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else viewModel.startVoiceDj()
             },
