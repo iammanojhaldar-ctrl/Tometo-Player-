@@ -4,10 +4,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import com.example.ui.components.FamilySharingPanel
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SnackbarDuration
+import com.example.ui.components.liquid
 import androidx.compose.material3.TextButton
 import androidx.core.net.toUri
 
@@ -279,7 +277,6 @@ private fun TometoPlayerApp(
         }
         onConsumed()
     }
-    val undoScope = rememberCoroutineScope()
     val pendingDeletes = remember { androidx.compose.runtime.mutableStateListOf<Long>() }
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
@@ -413,12 +410,25 @@ private fun TometoPlayerApp(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = {
-                SnackbarHost(snackbarHostState) { data ->
+                val pending = pendingDeletes.firstOrNull()
+                if (pending != null) {
+                    val accessibility = androidx.compose.ui.platform.LocalAccessibilityManager.current
+                    LaunchedEffect(pending) {
+                        val duration = accessibility?.calculateRecommendedTimeoutMillis(
+                            8000L, containsText=true, containsControls=true) ?: 8000L
+                        kotlinx.coroutines.delay(duration)
+                        if (pendingDeletes.remove(pending)) viewModel.deletePlaylist(pending)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).liquid(palette,22.dp,true)
+                        .padding(horizontal=16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Playlist removed", Modifier.weight(1f),color=palette.text15)
+                        TextButton({pendingDeletes.remove(pending)},Modifier.testTag("undo_playlist")) {
+                            Text("Undo", color=palette.accent5)
+                        }
+                    }
+                } else SnackbarHost(snackbarHostState) { data ->
                     val isTomatoPick = data.visuals.message.startsWith("Tomato")
                     Snackbar(
-                        action = data.visuals.actionLabel?.let { label ->
-                            @Composable { TextButton({data.performAction()}) { Text(label,color=palette.accent5) } }
-                        },
                         containerColor = palette.surfaceElevated,
                         contentColor = palette.text15,
                         shape = RoundedCornerShape(14.dp),
@@ -534,12 +544,6 @@ private fun TometoPlayerApp(
                         onRenamePlaylist = viewModel::renamePlaylist,
                         onDeletePlaylist = { id ->
                             pendingDeletes.add(id)
-                            undoScope.launch {
-                                try {
-                                    val result=snackbarHostState.showSnackbar("Playlist removed", "Undo",duration=SnackbarDuration.Long)
-                                    if(result!=SnackbarResult.ActionPerformed) viewModel.deletePlaylist(id)
-                                } finally { pendingDeletes.remove(id) }
-                            }
                         },
                         onRemoveTrackFromPlaylist = viewModel::removeTrackFromPlaylist,
                         onScanDeviceMusic = {

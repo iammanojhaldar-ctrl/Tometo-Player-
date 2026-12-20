@@ -1,7 +1,11 @@
 package com.example.ui.screens
 
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.example.ui.components.liquid
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -30,7 +34,6 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,12 +96,21 @@ fun PlaylistsScreen(
         CreatePlaylistDialog(initialName=list.name, onConfirm={ onRenamePlaylist(list.id, it); rename=null },
             onDismiss={rename=null})
     }
+    var options by remember { mutableStateOf<PlaylistWithTracks?>(null) }
+    options?.let { list ->
+        PlaylistPanel(list.name,{options=null}) {
+            TextButton({options=null;rename=list},Modifier.fillMaxWidth()) { Text("Rename") }
+            TextButton({options=null;deleting=list},Modifier.fillMaxWidth()) { Text("Delete") }
+        }
+    }
     deleting?.let { list ->
-        AlertDialog(onDismissRequest={deleting=null}, containerColor=palette.surfaceElevated,
-            title={ Text("Delete playlist?") },
-            text={ Text("“${list.name}” will be removed from your library. Your music files will stay on this phone.") },
-            confirmButton={ TextButton({ deleting=null; onDeletePlaylist(list.id) },Modifier.testTag("confirm_delete_playlist")) { Text("Delete") } },
-            dismissButton={ TextButton({deleting=null}) { Text("Cancel") } })
+        PlaylistPanel("Delete playlist?",{deleting=null}) {
+            Text("“${list.name}” will be removed from your library. Your music files will stay on this phone.",color=palette.textSecondary)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
+                TextButton({deleting=null}) { Text("Cancel") }
+                TextButton({ deleting=null; onDeletePlaylist(list.id) },Modifier.testTag("confirm_delete_playlist")) { Text("Delete") }
+            }
+        }
     }
     val activePlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
 
@@ -337,15 +349,8 @@ fun PlaylistsScreen(
                             }
                         }
 
-                        Box {
-                            var menu by remember { mutableStateOf(false) }
-                            IconButton({ menu=true },Modifier.testTag("playlist_options_${playlist.id}")) {
-                                Icon(Icons.Rounded.MoreVert,"Options for ${playlist.name}",tint=palette.text15)
-                            }
-                            DropdownMenu(expanded=menu,onDismissRequest={menu=false},containerColor=palette.surfaceElevated) {
-                                DropdownMenuItem(text={Text("Rename")},onClick={menu=false;rename=playlist})
-                                DropdownMenuItem(text={Text("Delete")},onClick={menu=false;deleting=playlist})
-                            }
+                        IconButton({ options=playlist },Modifier.testTag("playlist_options_${playlist.id}")) {
+                            Icon(Icons.Rounded.MoreVert,"Options for ${playlist.name}",tint=palette.text15)
                         }
                     }
                 }
@@ -467,50 +472,36 @@ private fun PlaylistDetailContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CreatePlaylistDialog(
-    initialName: String? = null,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val palette = LocalTometoPalette.current
-    var name by remember(initialName) { mutableStateOf(initialName.orEmpty()) }
+private fun PlaylistPanel(title:String, dismiss:()->Unit, body:@Composable ()->Unit) {
+    val p=LocalTometoPalette.current
+    ModalBottomSheet(onDismissRequest=dismiss,containerColor=p.surfaceElevated.copy(.94f),
+        contentColor=p.text15,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())
+            .padding(16.dp).liquid(p,24.dp).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Text(title,style=MaterialTheme.typography.titleLarge,color=p.text15,maxLines=2,overflow=TextOverflow.Ellipsis)
+            body()
+        }
+    }
+}
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = palette.surfaceElevated.copy(alpha = .955f),
-        titleContentColor = palette.text15,
-        textContentColor = palette.text15,
-        title = { Text(if(initialName==null) "New Playlist" else "Rename playlist") },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Playlist name") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("playlist_name_input")
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name.trim()) }, enabled=name.isNotBlank() && name.trim()!=initialName,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.accent5,
-                    contentColor = palette.onAccent
-                ),
-                modifier = Modifier.testTag("confirm_create_playlist")
-            ) {
+@Composable
+fun CreatePlaylistDialog(initialName:String?=null,onConfirm:(String)->Unit,onDismiss:()->Unit) {
+    val p=LocalTometoPalette.current
+    var name by rememberSaveable(initialName) { mutableStateOf(initialName.orEmpty()) }
+    PlaylistPanel(if(initialName==null) "New Playlist" else "Rename playlist",onDismiss) {
+        OutlinedTextField(name,{name=it.take(200)},label={Text("Playlist name")},singleLine=true,
+            modifier=Modifier.fillMaxWidth().testTag("playlist_name_input"))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
+            TextButton(onDismiss) { Text("Cancel") }
+            Button({onConfirm(name.trim())},enabled=name.isNotBlank() && name.trim()!=initialName,
+                colors=ButtonDefaults.buttonColors(containerColor=p.accent5,contentColor=p.onAccent),
+                modifier=Modifier.testTag("confirm_create_playlist")) {
                 Text(if(initialName==null) "Create" else "Save")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = palette.textMuted)
-            }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
