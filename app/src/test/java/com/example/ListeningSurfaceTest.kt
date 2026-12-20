@@ -52,7 +52,7 @@ class ListeningSurfaceTest {
                         drawLayer(layer)
                     }) {
                         TometoOceanBackdrop()
-                        Discover(testSongs,emptyList(),emptyList(),state,true,{},
+                        Discover(testSongs,testSongs.drop(1),testSongs.drop(4),state,true,{},
                             rememberLazyListState(),150.dp,{t,_->chosen=t},{},Modifier.padding(top=66.dp))
                     }
                     AppHeader(AppDestination.HOME,{}, {}, {},{},false,state.currentTrack,{})

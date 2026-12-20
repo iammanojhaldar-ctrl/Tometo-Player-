@@ -482,7 +482,7 @@ private fun TometoPlayerApp(
                             ocean.record { this@drawWithContent.drawContent() }
                             drawLayer(ocean)
                         } else drawContent()
-                    })
+                    }, playing=playbackState.isPlaying)
                     when (destination) {
                 AppDestination.SEARCH, AppDestination.TOMETO -> Box(
                     Modifier.fillMaxSize().padding(top=top,bottom=bottom).consumeWindowInsets(innerPadding)) {

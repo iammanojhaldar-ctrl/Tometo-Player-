@@ -47,6 +47,7 @@ class SearchEntryTest {
     @Test fun playlistMenuRenameAndUndo() {
         screen.onNodeWithTag("nav_library_button").performClick()
         screen.onNodeWithTag("library_tab_playlists").performClick()
+        screen.onNodeWithTag("favorites_collection_card").assertDoesNotExist()
         screen.onNodeWithTag("create_playlist_button").performClick()
         screen.onNodeWithTag("playlist_name_input").performTextReplacement("Amber")
         screen.onNodeWithTag("confirm_create_playlist").performClick()
@@ -61,7 +62,12 @@ class SearchEntryTest {
         options("Night drive")
         screen.onNodeWithText("Delete").performClick()
         screen.onNodeWithTag("confirm_delete_playlist").performClick()
+        screen.waitUntil(5000) {
+            screen.onAllNodesWithTag("undo_playlist").fetchSemanticsNodes().isNotEmpty() &&
+                screen.onAllNodesWithText("Night drive").fetchSemanticsNodes().isEmpty()
+        }
         screen.onNodeWithText("Undo").performClick()
+        screen.waitUntil(5000) { screen.onAllNodesWithText("Night drive").fetchSemanticsNodes().isNotEmpty() }
         screen.onNodeWithText("Night drive").assertExists()
     }
 
@@ -219,7 +225,7 @@ class SearchEntryTest {
             screen.onNodeWithTag("nav_home_button").performClick()
             screen.onNodeWithTag("top_bar_settings_button").performClick()
             screen.onNodeWithTag("section_Privacy").performScrollTo().performClick()
-        screen.onNodeWithTag("Private listening").performScrollTo().performClick()
+            screen.onNodeWithTag("Private listening").performScrollTo().performClick()
             screen.onNodeWithTag("settings_close_button").performScrollTo().performClick()
             screen.onNodeWithTag("top_bar_tometo").performClick()
         }

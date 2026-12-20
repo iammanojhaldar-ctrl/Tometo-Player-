@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.net.toUri
 
 import android.Manifest
@@ -237,13 +238,14 @@ private val Cyan = Color(0xFF3DF2E0)
 
 @Composable
 private fun Resonance(active:Boolean, connecting:Boolean, content:@Composable ()->Unit) {
+    val volume = if(active) LiveService.inputLevel.collectAsStateWithLifecycle() else null
     val phase = if(active || connecting) rememberInfiniteTransition(label="Live").animateFloat(
         0f, (2*PI).toFloat(),infiniteRepeatable(tween(if(connecting) 1800 else 3200,
             easing=LinearEasing),RepeatMode.Restart),label="Signal") else null
     Box(Modifier.fillMaxWidth().height(222.dp),contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val angle=phase?.value ?: 0f
-            val r=size.minDimension*.40f
+            val r=size.minDimension*(.36f + .05f*((volume?.value ?: 0f)*7f).coerceAtMost(1f))
             val tau=2f*PI.toFloat()
             drawCircle(Brush.radialGradient(listOf(Cyan.copy(.34f),Cyan.copy(.09f),Color.Transparent),
                 center=center,radius=r*1.25f),radius=r*1.25f)

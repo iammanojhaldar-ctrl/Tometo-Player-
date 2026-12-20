@@ -174,7 +174,13 @@ class VoiceDjManager(private val scope: CoroutineScope, private val bridge: Voic
                 val bytes = ByteArray(1280)
                 while (isActive) {
                     val n = record.read(bytes, 0, bytes.size)
-                    if (LiveService.muted && n > 0) continue
+                    if (LiveService.muted && n > 0) {
+                        LiveService.inputLevel.value = 0f
+                        continue
+                    }
+                    if (n > 0 && LiveService.inputLevel.subscriptionCount.value > 0) {
+                        LiveService.inputLevel.value = com.example.player.pcmLevel(java.nio.ByteBuffer.wrap(bytes, 0, n))
+                    }
                     check(n > 0 && socket.queueSize() < 256_000 && socket.send(liveAudio(bytes, n)))
                 }
             }
@@ -236,6 +242,7 @@ class VoiceDjManager(private val scope: CoroutineScope, private val bridge: Voic
             runCatching { speaker?.pause(); speaker?.flush(); speaker?.stop() }
             withContext(NonCancellable) {
                 readJob?.join(); writeJob?.join()
+                LiveService.inputLevel.value = 0f
                 echo?.release()
                 mic?.release(); speaker?.release()
             }

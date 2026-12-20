@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.positionInRoot
@@ -22,7 +23,8 @@ import kotlin.random.Random
 
 /** Diffuse colour behind the glass. The content and its hit targets stay sharp. */
 @Composable
-fun TometoOceanBackdrop(modifier: Modifier = Modifier) {
+fun TometoOceanBackdrop(modifier: Modifier = Modifier, playing: Boolean = false) {
+    val level = if (playing) com.example.player.musicLevel.collectAsStateWithLifecycle() else null
     val p = LocalTometoPalette.current
     Box(modifier.fillMaxSize().background(Brush.verticalGradient(p.canvasColors))) {
         Canvas(Modifier.fillMaxSize().blur(45.dp)) {
@@ -33,6 +35,8 @@ fun TometoOceanBackdrop(modifier: Modifier = Modifier) {
                 drawCircle(Brush.radialGradient(listOf(c, c.copy(alpha=0f)),center,w*radius),w*radius,center)
             }
             glow(if(p.isDark) Color(0x70337595) else Color(0x9FFFFFFF), .08f,-.02f,.84f)
+            val energy = ((level?.value ?: 0f)*3f).coerceAtMost(1f)
+            if (energy > 0f) glow(p.accent5.copy(.15f*energy), .75f, .33f, .56f + .24f*energy)
             glow(if(p.isDark) Color(0x54257676) else Color(0x9060C799), .99f,.27f,.84f)
             glow(if(p.isDark) Color(0x46335095) else Color(0x84B5E9D8), .1f,.76f,.88f)
             glow(if(p.isDark) Color(0x5246817E) else Color(0xCCFFFEEE), .93f,1.1f,.9f)

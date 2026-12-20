@@ -20,6 +20,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[36], qualifiers="w320dp-h640dp-mdpi")
 class LayoutTest {
+    @Test fun meterReadsOnlyRemainingSamplesWithoutConsumingAudio() {
+        val frame = java.nio.ByteBuffer.wrap(byteArrayOf(0,0,0,64,0,-64,0))
+        frame.position(2)
+        assertEquals(.5f,com.example.player.pcmLevel(frame),.001f)
+        assertEquals(2,frame.position())
+        assertEquals(0f,com.example.player.pcmLevel(java.nio.ByteBuffer.allocate(0)),.001f)
+    }
     @get:Rule val screen=createComposeRule()
     private val song=testSongs.first().copy(durationMs=100000)
     private val state=PlaybackUiState(currentTrack=song,queue=listOf(song),durationMs=100000)

@@ -23,6 +23,7 @@ class LiveService : Service() {
         private const val CHANNEL = "tometo_voice"
         internal var current: Session? = null
             private set
+        internal val inputLevel = kotlinx.coroutines.flow.MutableStateFlow(0f)
         val micMuted = androidx.compose.runtime.mutableStateOf(false)
         val muted get() = micMuted.value
 

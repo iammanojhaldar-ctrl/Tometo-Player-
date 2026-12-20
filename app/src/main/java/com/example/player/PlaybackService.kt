@@ -122,7 +122,7 @@ class PlaybackService : MediaSessionService() {
 
         // Media3 calls the resolver on its loader thread. Never put an expiring URL in a MediaItem.
         val sources = ResolvingDataSource.Factory(DefaultDataSource.Factory(this), AudioResolver(youtubeProvider))
-        val player = ExoPlayer.Builder(this)
+        val player = ExoPlayer.Builder(this, MeteredRenderers(this))
             .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
             .setAudioAttributes(audioAttributes, true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
