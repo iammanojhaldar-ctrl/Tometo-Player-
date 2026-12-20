@@ -154,3 +154,9 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }
+
+// Isolate Robolectric schedulers across Compose, audio and database test classes.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+  forkEvery = 1L
+  maxParallelForks = 2
+}

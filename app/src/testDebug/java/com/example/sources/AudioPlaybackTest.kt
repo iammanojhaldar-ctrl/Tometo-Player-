@@ -72,7 +72,7 @@ class AudioPlaybackTest {
         val chosen = AtomicReference<Track>()
         screen.setContent { YouTubePanel("বাংলা গান", null, source, tracks=emptyList(), favorite={}, queue={}, playlist={}, onPlay={track,_->chosen.set(track)}) }
         assertNull(chosen.get())
-        screen.onNodeWithTag("yt_search").performClick()
+        screen.mainClock.advanceTimeBy(1000)
         screen.waitUntil(5000) {
             screen.onAllNodes(androidx.compose.ui.test.hasTestTag("yt_result_$video"))
                 .fetchSemanticsNodes().isNotEmpty()
@@ -89,10 +89,10 @@ class AudioPlaybackTest {
         screen.setContent { YouTubePanel("link", "unavailable", source, tracks=emptyList(), favorite={}, queue={}, playlist={}, onPlay={track,_->chosen.set(track)}) }
         screen.onNodeWithTag("yt_play").performClick()
         screen.waitUntil(5000) {
-            screen.onAllNodes(androidx.compose.ui.test.hasText("চালানো যাচ্ছে না", substring = true))
+            screen.onAllNodes(androidx.compose.ui.test.hasText("Could not play this song", substring = true))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        screen.onNodeWithTag("yt_status").assertTextContains("চালানো যাচ্ছে না", substring = true)
+        screen.onNodeWithTag("yt_status").assertTextContains("Could not play this song", substring = true)
         assertNull(chosen.get())
     }
 
