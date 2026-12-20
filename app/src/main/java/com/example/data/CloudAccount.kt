@@ -1,7 +1,6 @@
 package com.example.data
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.util.Base64
 import androidx.compose.runtime.*
@@ -115,14 +114,27 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
     var busy by mutableStateOf(false)
         private set
 
-    private suspend fun request(path:String, body:JSONObject?=null, verb:String=if(body==null) "GET" else "POST"):String =
+    private suspend fun request(path:String, body:JSONObject?=null, verb:String=if(body==null) "GET" else "POST", bearer:String?=null):String =
         withContext(Dispatchers.IO) {
             val req=Request.Builder().url(ROOT+path).header("apikey",PUBLIC)
                 .header("Prefer",if(path=="/rest/v1/key_backups" && verb=="POST")
                     "return=representation,resolution=merge-duplicates" else "return=representation")
                 .method(verb,body?.toString()?.toRequestBody("application/json".toMediaType()))
+            if(bearer!=null) req.header("Authorization","Bearer "+bearer)
             if(path.startsWith("/rest/")) req.header("Authorization","Bearer "+access)
             client.newCall(req.build()).execute().use {
+                if(it.code==429) error("slow")
+                if(it.code in 400..499 && path.contains("grant_type=refresh_token") && it.code in listOf(400,401)) error("expired")
+                if(it.code in 400..499 && path.startsWith("/auth/")) {
+                    val code=runCatching { JSONObject(it.body?.string().orEmpty()).optString("error_code") }.getOrNull()
+                    error(when(code) {
+                        "email_not_confirmed" -> "confirm"
+                        "invalid_credentials" -> "credentials"
+                        "weak_password", "same_password" -> "password"
+                        "email_address_not_authorized", "email_provider_disabled" -> "mailer"
+                        else -> "account"
+                    })
+                }
                 if(it.code==401) error("auth")
                 if(!it.isSuccessful) error("cloud")
                 it.body?.string().orEmpty()
@@ -130,16 +142,23 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
         }
 
     private fun runCloud(block:suspend ()->Unit) {
-        if(busy) return
+        if(busy || switching) return
         scope.launch {
             lock.withLock {
                 busy=true
+                status=""
                 try { block() }
                 catch(e:CancellationException){ throw e }
                 catch(e:Exception){ status=when(e.message) {
                     "auth" -> "Session expired. Sign in again."
                     "conflict" -> "Cloud changed on another device. Merge to continue."
-                    "account" -> "This local library is linked to another Google account."
+                    "expired" -> { clearSession(); "Please sign in again." }
+                    "account" -> "Sign-in request rejected. Check the details or request a new link."
+                    "confirm" -> "Verify your email before signing in."
+                    "credentials" -> "Check your email and password."
+                    "password" -> "Choose a stronger, different password."
+                    "mailer" -> "Email delivery is not enabled for this address."
+                    "slow" -> "Too many requests. Try again later."
                     "unlock" -> "Check your recovery passphrase and backup."
                     else -> "Cloud unavailable. Local library is safe. Retry later."
                 } }
@@ -147,67 +166,122 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
             }
         }
     }
-    fun login() {
-        runCloud {
-            val settings=JSONObject(request("/auth/v1/settings"))
-            if(settings.optJSONObject("external")?.optBoolean("google")!=true) {
-                status="Google sign-in is not enabled on this project yet."
-                return@runCloud
-            }
-            val verifier=url64(randomBytes(48))
-            val challenge=url64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
-            prefs.edit().putString("pkce",verifier).putLong("started",System.currentTimeMillis()).apply()
-            val uri=Uri.parse(ROOT+"/auth/v1/authorize").buildUpon().appendQueryParameter("provider","google")
-                .appendQueryParameter("redirect_to",CALLBACK).appendQueryParameter("code_challenge",challenge)
-                .appendQueryParameter("code_challenge_method","s256").build()
-            app.startActivity(Intent(Intent.ACTION_VIEW,uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            status="Finish signing in with Google."
+    private val profile = app.profileSuffix()
+    var guest by mutableStateOf(prefs.getBoolean("guest",false) && uid.isEmpty())
+        private set
+    var switching by mutableStateOf(false)
+        private set
+    private var recoveryToken by mutableStateOf("")
+    val recovering get() = recoveryToken.isNotEmpty()
+    val needsLogin get() = recovering || (uid.isEmpty() && !guest)
+
+    fun continueOffline() {
+        if (busy || uid.isNotEmpty()) return
+        prefs.edit().putBoolean("guest", true).remove("pkce").apply()
+        recoveryToken=""
+        status=""
+        guest=true
+    }
+    fun showLogin() {
+        if (busy || uid.isNotEmpty()) return
+        guest=false
+        status=""
+        recoveryToken=""
+    }
+
+    fun authenticate(address:String, password:String, mode:String) = runCloud {
+        check(uid.isEmpty())
+        val emailAddress=address.trim()
+        val body=JSONObject().put("email",emailAddress)
+        if(mode!="recover") body.put("password",password)
+        if(mode=="login") {
+            session("password",body)
+            return@runCloud
+        }
+        require(mode=="signup" || mode=="recover")
+        val verifier=url64(randomBytes(48))
+        body.put("code_challenge",url64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())))
+            .put("code_challenge_method","s256")
+        val reply=request("/auth/v1/"+mode+"?redirect_to="+Uri.encode(CALLBACK),body)
+        if(mode=="signup" && JSONObject(reply).has("access_token")) {
+            acceptSession(JSONObject(reply))
+        } else {
+            prefs.edit().putString("pkce",verifier).putString("flow",mode)
+                .putLong("started",System.currentTimeMillis()).apply()
+            status="Check your email and open the link on this phone. If already verified, sign in."
         }
     }
     fun finishLogin(uri:Uri) {
-        if(uri.scheme!="com.tometo.music" || uri.host!="login" || uid.isNotEmpty()) return
+        if(uri.scheme!="com.tometo.music" || uri.host!="login" || uid.isNotEmpty() || !uri.isHierarchical) return
         val verifier=prefs.getString("pkce",null) ?: return
-        if(System.currentTimeMillis()-prefs.getLong("started",0) !in 0L..600000L) return
-        if (!uri.isHierarchical) return
-        val code=uri.getQueryParameter("code")?.takeIf { it.length in 1..2048 } ?: return
+        val flow=prefs.getString("flow","")
+        if(flow!="signup" && flow!="recover") return
+        guest=false
+        val code=uri.getQueryParameter("code")
+        if(code.isNullOrBlank() || code.length>2048 || System.currentTimeMillis()-prefs.getLong("started",0) !in 0L..3600000L) {
+            status="Link invalid or expired. Request a fresh email."
+            return
+        }
         runCloud {
-            prefs.edit().remove("pkce").apply()
-            session("pkce",JSONObject().put("auth_code",code).put("code_verifier",verifier))
-            sync()
+            val result=JSONObject(request("/auth/v1/token?grant_type=pkce",
+                JSONObject().put("auth_code",code).put("code_verifier",verifier)))
+            prefs.edit().remove("pkce").remove("flow").apply()
+            if(flow=="recover") {
+                recoveryToken=result.getString("access_token")
+                status="Choose a new password."
+            } else acceptSession(result)
         }
     }
+    fun resetPassword(password:String) = runCloud {
+        check(recovering)
+        request("/auth/v1/user",JSONObject().put("password",password),"PUT",recoveryToken)
+        recoveryToken=""
+        status="Password updated. Sign in with your new password."
+    }
     private suspend fun session(type:String,body:JSONObject) {
-        val result=JSONObject(request("/auth/v1/token?grant_type="+type,body))
+        acceptSession(JSONObject(request("/auth/v1/token?grant_type="+type,body)))
+    }
+    private fun acceptSession(result:JSONObject) {
         val user=result.getJSONObject("user")
         val id=java.util.UUID.fromString(user.getString("id")).toString()
-        check(prefs.getString("owner",id)==id) { "account" }
+        check(uid.isEmpty() || uid==id) { "account" }
         val token=MusicAI.sealSession(result.getString("refresh_token"))
         val address=user.getString("email")
-        check(prefs.edit().putString("owner",id).putString("uid",id).putString("email",address)
-            .putString("refresh",token).commit())
+        val bearer=result.getString("access_token")
+        val lifetime=result.getLong("expires_in")
+        check(prefs.edit().putString("uid",id).putString("email",address)
+            .remove("pkce").remove("flow").remove("guest").putString("refresh",token).commit())
+        switching=profile!="_"+id
         uid=id
         email=address
-        access=result.getString("access_token")
-        expiry=System.currentTimeMillis()+result.getLong("expires_in")*1000-60000
+        access=bearer
+        expiry=System.currentTimeMillis()+lifetime*1000-60000
     }
     private suspend fun authorize() {
-        check(uid.isNotBlank()) { "auth" }
-        if(expiry<=System.currentTimeMillis()) session("refresh_token",JSONObject()
-            .put("refresh_token",MusicAI.openSession(prefs.getString("refresh","").orEmpty())))
+        check(uid.isNotBlank() && !switching) { "auth" }
+        if(expiry<=System.currentTimeMillis()) {
+            val refresh=runCatching { MusicAI.openSession(prefs.getString("refresh","").orEmpty()) }
+                .getOrElse { error("expired") }
+            session("refresh_token",JSONObject().put("refresh_token",refresh))
+        }
     }
-    fun logout(hub:MusicAI) {
-        if(busy) return
-        prefs.edit().remove("uid").remove("refresh").remove("email").remove("pkce").apply()
+    private fun clearSession() {
+        switching=true
+        prefs.edit().remove("uid").remove("refresh").remove("email").remove("pkce").remove("guest").apply()
         uid=""; email=""; access=""; expiry=0L
-        hub.forget()
-        status="Signed out. Local music stays on this phone."
+    }
+    fun logout() = runCloud {
+        try {
+            authorize()
+            request("/auth/v1/logout?scope=local",JSONObject(),"POST",access)
+        } finally { clearSession() }
     }
     fun manual(merge:Boolean=false)=runCloud { sync(merge) }
     private suspend fun sync(merge:Boolean=false) {
         if(uid.isEmpty() || privateMode.value) { status="Sync paused"; return }
         authorize()
         val path="/rest/v1/youtube_sync"
-        val seen=prefs.getLong("revision",-1)
+        val seen=prefs.getLong("revision"+profile,-1)
         val remote=JSONArray(request(path+"?select=revision")).optJSONObject(0)
         val rev=remote?.getLong("revision") ?: 0L
         if(privateMode.value) return
@@ -220,12 +294,12 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
         val doc=db.snapshot()
         val hash=url64(MessageDigest.getInstance("SHA-256").digest(doc.toString().toByteArray()))
         if(privateMode.value) return
-        if(seen!=rev || prefs.getString("digest","")!=hash) {
+        if(seen!=rev || prefs.getString("digest"+profile,"")!=hash) {
             val body=JSONObject().put("user_id",uid).put("revision",rev+1).put("library",doc)
             val response=if(remote==null) request(path+"?select=revision",body)
                 else request(path+"?select=revision&revision=eq."+rev,body,"PATCH")
             check(JSONArray(response).length()==1) { "conflict" }
-            prefs.edit().putLong("revision",rev+1).putString("digest",hash).apply()
+            prefs.edit().putLong("revision"+profile,rev+1).putString("digest"+profile,hash).apply()
         }
         status="YouTube library synced"
     }

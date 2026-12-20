@@ -98,7 +98,18 @@ class PlaybackService : MediaSessionService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var sleepTimerJob: Job? = null
     private var mediaSession: MediaSession? = null
-    private var history: YouTubeHistory? = null
+    private lateinit var history: YouTubeHistory
+    private val account by lazy { getSharedPreferences("gemini_secret", Context.MODE_PRIVATE) }
+    private val switchProfile = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, field ->
+        if (field == "uid") {
+            mediaSession?.player?.apply {
+                stop()
+                clearMediaItems()
+            }
+            sleepTimerJob?.cancel()
+            history = YouTubeHistory(applicationContext, MusicDatabase.getInstance(applicationContext))
+        }
+    }
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -117,8 +128,8 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
-        val history = YouTubeHistory(applicationContext, MusicDatabase.getInstance(applicationContext))
-        this.history = history
+        history = YouTubeHistory(applicationContext, MusicDatabase.getInstance(applicationContext))
+        account.registerOnSharedPreferenceChangeListener(switchProfile)
         player.addListener(object : Player.Listener {
             private var lastDuration = 0L
 
@@ -244,11 +255,12 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        account.unregisterOnSharedPreferenceChangeListener(switchProfile)
         sleepTimerJob?.cancel()
         sleepTimerJob = null
         serviceScope.cancel()
         mediaSession?.run {
-            history?.checkpoint(player.currentMediaItem?.mediaId, player.currentPosition, player.duration)
+            history.checkpoint(player.currentMediaItem?.mediaId, player.currentPosition, player.duration)
             player.release()
             release()
             mediaSession = null

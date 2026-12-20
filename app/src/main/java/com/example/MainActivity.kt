@@ -150,7 +150,14 @@ class MainActivity : ComponentActivity() {
             }
 
             TometoMusicTheme(palette = activePalette) {
-                TometoPlayerApp(
+                val cloud = viewModel.cloud
+                if (cloud.switching) {
+                    LaunchedEffect(Unit) {
+                        startActivity(Intent(this@MainActivity, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    }
+                } else if (cloud.needsLogin) Welcome(cloud)
+                else TometoPlayerApp(
                     viewModel = viewModel,
                     selectedPaletteId = selectedPaletteId,
                     activePalette = activePalette,

@@ -15,12 +15,12 @@ fun AccountPanel(cloud:CloudAccount,hub:MusicAI) {
     var confirm by remember { mutableStateOf(false) }
     Text(cloud.email.ifBlank { "Guest · On this device" },style=MaterialTheme.typography.titleMedium)
     if(cloud.email.isEmpty()) {
-        Text("Sign in to sync YouTube likes, playlists and your last 200 songs. This library links to one account.",style=MaterialTheme.typography.bodySmall)
-        OutlinedButton({cloud.login()},enabled=!cloud.busy) { Text("Continue with Google") }
+        Text("Sign in to sync YouTube likes, playlists and your last 50 songs. Guest history stays on this phone.",style=MaterialTheme.typography.bodySmall)
+        OutlinedButton({cloud.showLogin()},enabled=!cloud.busy) { Text("Sign in with email") }
     } else {
         Row {
             TextButton({cloud.manual()},enabled=!cloud.busy) { Text("Sync now") }
-            TextButton({cloud.logout(hub)},enabled=!cloud.busy) { Text("Sign out") }
+            TextButton({cloud.logout()},enabled=!cloud.busy) { Text("Sign out") }
         }
         if(cloud.status.startsWith("Cloud changed")) TextButton({cloud.manual(true)},enabled=!cloud.busy) { Text("Merge both libraries") }
         TextButton({expanded=!expanded;pass=""}) { Text("Gemini key backup") }

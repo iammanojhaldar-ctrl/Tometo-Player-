@@ -26,10 +26,12 @@ internal abstract class ChatHistoryDatabase : RoomDatabase() {
     abstract fun chat(): ChatHistoryDao
 
     companion object {
-        @Volatile private var instance: ChatHistoryDatabase? = null
-        fun get(context: Context): ChatHistoryDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, ChatHistoryDatabase::class.java,
-                "tometo_chat.db").build().also { instance = it }
+        private val instances = mutableMapOf<String, ChatHistoryDatabase>()
+        fun get(context: Context): ChatHistoryDatabase = synchronized(this) {
+            val file = "tometo_chat${context.profileSuffix()}.db"
+            instances.getOrPut(file) {
+                Room.databaseBuilder(context.applicationContext, ChatHistoryDatabase::class.java, file).build()
+            }
         }
     }
 }

@@ -36,6 +36,31 @@ class SearchEntryTest {
         }
     }
     @get:Rule(order = 1) val screen = createAndroidComposeRule<MainActivity>()
+    @org.junit.Before fun enterGuest() {
+        // Android retains the offline choice across activity launches.
+        if (screen.onAllNodesWithTag("continue_guest").fetchSemanticsNodes().isNotEmpty()) {
+            screen.onNodeWithTag("continue_guest").performScrollTo().performClick()
+        }
+        screen.onNodeWithTag("discover").assertIsDisplayed()
+    }
+
+    @Test fun guestSurvivesRecreationAndCanReturnToEmail() {
+        screen.activityRule.scenario.recreate()
+        screen.onNodeWithTag("discover").assertIsDisplayed()
+        screen.onNodeWithTag("top_bar_settings_button").performClick()
+        screen.onNodeWithText("Sign in with email").performScrollTo().performClick()
+        screen.onNodeWithTag("account_submit").assertIsNotEnabled()
+        screen.onNodeWithText("Forgot password?").performScrollTo().performClick()
+        screen.onNodeWithTag("account_password").assertDoesNotExist()
+        screen.onNodeWithTag("account_email").performTextReplacement("guest@example.org")
+        screen.onNodeWithTag("account_submit").assertIsEnabled()
+        screen.onNodeWithText("Back to sign in").performScrollTo().performClick()
+        screen.onNodeWithText("Create account").performScrollTo().performClick()
+        screen.onNodeWithTag("account_password").performTextReplacement("short")
+        screen.onNodeWithTag("account_submit").assertIsNotEnabled()
+        screen.onNodeWithTag("continue_guest").performScrollTo().performClick()
+        screen.onNodeWithTag("discover").assertIsDisplayed()
+    }
 
     @Test
     @Config(qualifiers = "w320dp-h640dp-mdpi")

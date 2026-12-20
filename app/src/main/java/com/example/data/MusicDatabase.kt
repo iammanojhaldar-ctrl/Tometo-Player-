@@ -188,8 +188,7 @@ abstract class MusicDatabase : RoomDatabase() {
     abstract fun musicDao(): MusicDao
 
     companion object {
-        @Volatile
-        private var INSTANCE: MusicDatabase? = null
+        private val instances = mutableMapOf<String, MusicDatabase>()
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -198,15 +197,12 @@ abstract class MusicDatabase : RoomDatabase() {
         }
 
         fun getInstance(context: Context): MusicDatabase {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    MusicDatabase::class.java,
-                    "tometo_music.db"
-                )
-                    .addMigrations(MIGRATION_1_2)
-                    .build()
-                    .also { INSTANCE = it }
+            val file = "tometo_music${context.profileSuffix()}.db"
+            return synchronized(this) {
+                instances.getOrPut(file) {
+                    Room.databaseBuilder(context.applicationContext, MusicDatabase::class.java, file)
+                        .addMigrations(MIGRATION_1_2).build()
+                }
             }
         }
     }

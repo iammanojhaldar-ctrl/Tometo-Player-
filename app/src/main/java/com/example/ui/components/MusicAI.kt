@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.data.profileSuffix
+
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -301,8 +303,8 @@ class MusicAI(context:Context, private val scope:CoroutineScope, initiallyPrivat
         job=task
         task.start()
     }
-    private val prefs=context.getSharedPreferences("gemini_secret",Context.MODE_PRIVATE)
-    private val alias="tometo.gemini.aes"
+    private val prefs=context.getSharedPreferences("gemini_secret"+context.profileSuffix(),Context.MODE_PRIVATE)
+    private val alias="tometo.gemini.aes"+context.profileSuffix()
     private fun keystore()=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     private fun secret():SecretKey {
         val ks=keystore()

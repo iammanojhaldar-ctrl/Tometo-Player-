@@ -6,23 +6,23 @@ For the Android preview, read [the adapter guide](online-sources/README.md). The
 
 Tap Tometo or the tomato to open keyboard chat. The regular Search tab works without Gemini. Chat and voice require a Gemini key. Try “Gaan khojo” and then enter the title. Send “Play” followed by a song title to request playback. Ask for help to check connectivity, playback and permissions. Send asks Gemini to interpret the request, then validates commands locally. Use Search for a manual lookup. Voice uses the same key. Playback requests with no local or saved match may send the query to YouTube and try up to three candidates in the preview. Only confirmed playback counts as success. Diagnostic context and recent chat can be sent to Gemini for assistance. For Identify, the microphone captures up to eight seconds after permission. Tometo sends a derived signature to Shazam. The unofficial interface may be unavailable. This is a preview, and a match or a playable recording is not guaranteed. The adapted Metrolist generator and regression test are GPL-3.0, with upstream attribution and license in app/src/main/assets/third_party/Metrolist.txt. Check license compatibility and provide corresponding source when distributing.
 
-## 2.3 preview
+## 2.5 development
 
-Guest mode is local. The existing Music database stays on this device. The first Google sign-in links it to one account to prevent uploading a shared library to another account. Sign-out clears the local Gemini credential and session but keeps the local library, chats and account binding. Use separate Android profiles on shared phones.
+Continue as Guest works offline and persists on this phone. In Settings choose Sign in with email to switch. Each account has its own music and chat databases and encrypted Gemini key. The original local library stays with Guest and is never merged automatically. Settings remain device-wide. Switching profiles clears the playback queue. Sign out removes the session locally and attempts to revoke it online.
 
 ### Project setup
-The Mumbai project has the schema in `supabase/tometo23.sql` already. Do not run it again on that project. For another deployment use a fresh project and replace ROOT and PUBLIC in CloudAccount.kt. Only the publishable key belongs in the client.
+The Mumbai project already has both migrations. On a new project apply tometo23.sql then tometo25.sql and set ROOT and PUBLIC in CloudAccount.kt. Only a publishable key belongs in the app.
 
-1. Create a Google web OAuth client with authorized redirect URI `https://jkexkyalmdoyyfrfebho.supabase.co/auth/v1/callback`.
-2. Enter the OAuth client ID and secret in Supabase Authentication → Providers → Google and enable it. Never put that secret in the APK.
-3. In Authentication → URL Configuration add `com.tometo.music://login` to allowed redirects.
-4. Test on two devices with the same Google account. Sign in, like a YouTube song, create a mixed playlist, play a phone song and a YouTube song, and tap Sync now. Only YouTube songs should arrive. Check that a second user in a separate Android profile has no access.
+1. Enable email and password, signups and email confirmation in Supabase Auth.
+2. Configure custom SMTP for external users. Use the standard confirmation and recovery link templates.
+3. Allow the exact redirect `com.tometo.music://login`. Open the latest email on the requesting device.
+4. Verify sign-up, sign-in, reset, offline guest restart, sign-out and profile isolation with test accounts. Confirm only YouTube tracks arrive on another device.
 
-Sync checks a revision every five minutes while the app process and view model are alive, and on manual sync. Only changes upload a snapshot (1 MiB JSON limit including overhead). Up to 200 distinct YouTube history entries plus YouTube likes and playlist entries are included. Playlist names are synced for playlists containing YouTube entries. Same-name playlists merge on restore. Concurrent changes require an explicit merge. Merge takes the union of likes and playlist entries, so removals may need to be repeated. Private listening pauses sync. Offline changes wait for a connected check. Settings, chats, local files, local track IDs and artwork are excluded.
+Sync checks a revision every five minutes while the app process and view model are alive, and on manual sync. Only changes upload a snapshot (1 MiB JSON limit including overhead). Up to 50 distinct YouTube history entries plus YouTube likes and playlist entries are included. Playlist names are synced for playlists containing YouTube entries. Same-name playlists merge on restore. Concurrent changes require an explicit merge. Merge takes the union of likes and playlist entries, so removals may need to be repeated. Private listening pauses sync. Offline changes wait for a connected check. Settings, chats, local files, local track IDs and artwork are excluded.
 
 Optional Gemini key backup uses a separate encrypted record. Save the key locally first, then use Settings → Gemini key backup and a strong unique recovery phrase. Keep the phrase safe. It cannot be recovered by the app. After changing a key, back it up again. Delete removes only the remote encrypted copy. This feature needs PBKDF2-HMAC-SHA256 support (Android 8+ recommended). Use the same phrase to restore after login.
 
-Start Live on screen with microphone and notification permissions. Background voice is for a minimized app with an active foreground service. Mute suppresses audio transmission. Stop Live ends the session. Closing the voice sheet, destroying the activity permanently or force-stopping the app ends Live. Check notification controls, battery limits, screen lock, Gemini quota, Shazam and YouTube on a physical phone. If the provider is unavailable guest playback remains independent.
+Start Live on screen with microphone and notification permissions. Background voice is for a minimized app with an active foreground service. Mute suppresses audio transmission. Stop Live ends the session. Closing the voice sheet minimizes Live. Destroying the activity permanently or force-stopping the app ends Live. Check notification controls, battery limits, screen lock, Gemini quota, Shazam and YouTube on a physical phone. If the provider is unavailable guest playback remains independent.
 
 ## 2.2 preview changes
 
