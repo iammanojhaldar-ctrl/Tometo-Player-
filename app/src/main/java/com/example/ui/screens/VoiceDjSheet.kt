@@ -102,6 +102,14 @@ fun VoiceDjSheet(
     }
     var permissionDeniedExplicitly by remember { mutableStateOf(false) }
 
+    androidx.lifecycle.compose.LifecycleResumeEffect(context) {
+        hasMicPermission = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasMicPermission) permissionDeniedExplicitly = false
+        onPauseOrDispose { }
+    }
+
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -180,7 +188,7 @@ fun VoiceDjSheet(
                     .clickable(role=Role.Button,onClickLabel=action) {
                         when {
                             connecting -> onStopVoiceSession()
-                            active -> context.startService(android.content.Intent(context,LiveService::class.java).setAction("mute"))
+                            active -> LiveService.toggle(context)
                             !hasKey -> configureKey()
                             ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED -> {
                                 hasMicPermission=true

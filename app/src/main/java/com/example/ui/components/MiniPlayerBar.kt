@@ -40,6 +40,7 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
             IconButton(openAssistant,Modifier.testTag("top_bar_tometo")
                 .background(if(live) p.accent5.copy(.16f) else Color.Transparent,CircleShape)) {
                 when {
+                    live && com.example.ai.LiveService.muted -> Icon(Icons.Rounded.MicOff,"Live controls, microphone muted",tint=p.accent5)
                     live -> Icon(Icons.Rounded.GraphicEq,"Live controls",tint=p.accent5)
                     destination==AppDestination.TOMETO -> Icon(Icons.Rounded.Mic,"Voice",tint=p.accent5)
                     else -> Icon(Icons.Rounded.ChatBubbleOutline,"Tometo AI",tint=p.accent5)

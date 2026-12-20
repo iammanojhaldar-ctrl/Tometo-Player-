@@ -96,6 +96,18 @@ class SearchEntryTest {
         screen.onNodeWithTag("track_row_web_ggbn").assertDoesNotExist()
     }
 
+    @Test fun singleToolbarEntryOpensVoiceAndReturnsToChat() {
+        screen.onNodeWithTag("nav_library_button").performClick()
+        screen.onNodeWithTag("identify_music").assertDoesNotExist()
+        screen.onNodeWithTag("top_bar_tometo").performClick()
+        screen.onNodeWithTag("tometo_chat").assertIsDisplayed()
+        screen.onNodeWithTag("top_bar_tometo").performClick()
+        screen.onNodeWithContentDescription("Add Gemini API key").assertIsDisplayed()
+        screen.onNodeWithTag("type_to_tometo").performScrollTo().performClick()
+        screen.onNodeWithTag("tometo_chat").assertIsDisplayed()
+        screen.onNodeWithTag("voice_dj_close_button").assertDoesNotExist()
+    }
+
     @Test fun keyboardAndRecognitionAreReachable() {
         screen.onNodeWithTag("nav_tometo_button").assertDoesNotExist()
         screen.onNodeWithTag("nav_search_button").performClick()

@@ -115,17 +115,20 @@ import com.example.ui.viewmodel.AppDestination
 import com.example.ui.viewmodel.TometoPlayerViewModel
 
 class MainActivity : ComponentActivity() {
+    private var openLive by mutableStateOf(false)
     private var callback by mutableStateOf<android.net.Uri?>(null)
     private var share by mutableStateOf<Intent?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        openLive = intent.action == com.example.ai.LiveService.OPEN
         if(intent.action == Intent.ACTION_VIEW) callback = intent.data
         if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") share = intent
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openLive = savedInstanceState == null && intent.action == com.example.ai.LiveService.OPEN
 
         if (savedInstanceState == null && intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             share = intent
@@ -151,6 +154,12 @@ class MainActivity : ComponentActivity() {
 
             TometoMusicTheme(palette = activePalette) {
                 val cloud = viewModel.cloud
+                LaunchedEffect(cloud.needsLogin, cloud.switching) {
+                    if (cloud.needsLogin || cloud.switching) {
+                        openLive = false
+                        viewModel.stopVoiceDj()
+                    }
+                }
                 if (cloud.switching) {
                     LaunchedEffect(Unit) {
                         startActivity(Intent(this@MainActivity, MainActivity::class.java)
@@ -161,6 +170,7 @@ class MainActivity : ComponentActivity() {
                     viewModel = viewModel,
                     selectedPaletteId = selectedPaletteId,
                     activePalette = activePalette,
+                    openLive = openLive, onLiveOpened = { openLive = false },
                     share = share,
                     onConsumed = { share = null }
                 )
@@ -174,6 +184,7 @@ private fun TometoPlayerApp(
     viewModel: TometoPlayerViewModel,
     selectedPaletteId: String,
     activePalette: TometoPalette,
+    openLive: Boolean, onLiveOpened: () -> Unit,
     share: Intent?,
     onConsumed: () -> Unit
 ) {
@@ -367,6 +378,15 @@ private fun TometoPlayerApp(
     val keyboardVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
     val live = voiceSessionState is com.example.ai.VoiceSessionState.Active ||
         voiceSessionState is com.example.ai.VoiceSessionState.Connecting
+    LaunchedEffect(openLive) {
+        if (openLive) {
+            if (live) {
+                showSettingsHub=false
+                showVoiceDj=true
+            }
+            onLiveOpened()
+        }
+    }
     val backdrop = rememberGraphicsLayer()
     val search: (String) -> Unit = { q ->
         modalQuery=q

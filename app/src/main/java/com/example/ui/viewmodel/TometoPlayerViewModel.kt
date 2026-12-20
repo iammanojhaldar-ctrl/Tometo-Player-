@@ -431,6 +431,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
             _statusBanner.value = "Player is starting. Please try again."
             return
         }
+        wasPlayingBeforeVoice = false
         playerController.playTrack(track, customQueue)
     }
 
@@ -441,6 +442,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
             _statusBanner.value = "Player is starting. Please try again."
             return
         }
+        wasPlayingBeforeVoice = false
         playerController.playTrack(track, customQueue, startPositionMs = track.lastPositionMs)
     }
 
@@ -458,17 +460,27 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
         val ranked = listeningOrder(pool, if (privateMode.value) emptyList() else recentTracks.value, current?.id)
         val chosen = ranked.firstOrNull() ?: return
+        wasPlayingBeforeVoice = false
         playerController.playTrack(chosen, ranked)
         _statusBanner.value = "Tomato's pick: ${chosen.title} — ${chosen.artist}"
     }
 
-    fun togglePlayPause() = playerController.togglePlayPause()
+    fun togglePlayPause() {
+        wasPlayingBeforeVoice = false
+        playerController.togglePlayPause()
+    }
 
     fun seekTo(positionMs: Long) = playerController.seekTo(positionMs)
 
-    fun skipNext() = playerController.skipNext()
+    fun skipNext() {
+        wasPlayingBeforeVoice = false
+        playerController.skipNext()
+    }
 
-    fun skipPrevious() = playerController.skipPrevious()
+    fun skipPrevious() {
+        wasPlayingBeforeVoice = false
+        playerController.skipPrevious()
+    }
 
     fun toggleShuffle() = playerController.toggleShuffle()
 
@@ -492,7 +504,10 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
 
     fun removeFromQueue(index: Int) = playerController.removeFromQueue(index)
 
-    fun jumpToQueueIndex(index: Int) = playerController.jumpToQueueIndex(index)
+    fun jumpToQueueIndex(index: Int) {
+        wasPlayingBeforeVoice = false
+        playerController.jumpToQueueIndex(index)
+    }
 
     fun setPlaybackSpeed(speed: Float) {
         playerController.setPlaybackSpeed(speed)
@@ -625,19 +640,27 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    private var liveSession: LiveService.Session? = null
+
     fun startVoiceDj() {
+        if (LiveService.current != null || cloud.switching || cloud.needsLogin) return
         if (musicAI.key.isBlank()) return
         wasPlayingBeforeVoice = wasPlayingBeforeVoice || playbackState.value.isPlaying
         if (wasPlayingBeforeVoice) {
             playerController.pause()
         }
         val app = getApplication<Application>()
-        LiveService.muted = false
-        LiveService.begin = { voiceDjManager.startSession(musicAI.key) }
-        LiveService.end = { stopVoiceDj() }
+        val session = LiveService.Session(
+            begin = { voiceDjManager.startSession(musicAI.key) },
+            end = { interrupted ->
+                stopVoiceDj()
+                if (interrupted) _statusBanner.value = "Live stopped. Check microphone and background permissions."
+            }
+        )
+        liveSession = session
+        LiveService.register(session)
         try {
-            androidx.core.content.ContextCompat.startForegroundService(app,
-                android.content.Intent(app,LiveService::class.java).setAction("start"))
+            androidx.core.content.ContextCompat.startForegroundService(app,session.command(app,"start"))
         } catch (_: Exception) {
             stopVoiceDj()
             _statusBanner.value = "Open Tometo and allow microphone access to start Live."
@@ -645,8 +668,9 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     private fun closeLiveService() {
-        LiveService.begin = null
-        LiveService.end = null
+        val session = liveSession ?: return
+        liveSession = null
+        if (!LiveService.detach(session)) return
         val app = getApplication<Application>()
         app.stopService(android.content.Intent(app,LiveService::class.java))
     }
