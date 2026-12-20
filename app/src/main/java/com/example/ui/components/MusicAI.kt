@@ -3,6 +3,13 @@ package com.example.ui.components
 import com.example.data.profileSuffix
 
 import android.content.Context
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.util.Locale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
@@ -52,6 +59,13 @@ internal class GeminiFailure(val status:Int, val reason:String="") : java.io.IOE
 internal fun chatFailure(error:Exception):String {
     val hint="সরাসরি গান খুঁজতে Search ট্যাব ব্যবহার করো।"
     val message=when(error) {
+        is OpenRouterFailure -> when(error.status) {
+            401,403 -> "OpenRouter key is invalid or not authorized. Check AI Providers in Settings."
+            402 -> "OpenRouter credits are unavailable for this model. Select a free model or check your account."
+            404 -> "OpenRouter model unavailable. Select another model in Settings."
+            429 -> "OpenRouter rate limit reached. Try again later."
+            else -> "OpenRouter request failed. Check the model and connection."
+        }
         is GeminiFailure -> when {
             error.reason=="API_KEY_INVALID" || error.status==401 -> "Gemini Key গ্রহণ করেনি। Home → Settings → Gemini API key থেকে নতুন Key সেভ করো।"
             error.status==403 -> "Gemini অনুমতি দেয়নি (403)। AI Studio-তে এই Key-এর প্রজেক্ট ও API অনুমতি দেখো।"
@@ -61,12 +75,19 @@ internal fun chatFailure(error:Exception):String {
             error.status==0 -> "Gemini থেকে ব্যবহারযোগ্য উত্তর আসেনি। প্রশ্নটা ছোট করে আবার লিখো।"
             else -> "Gemini অনুরোধ গ্রহণ করেনি (HTTP ${error.status})।"
         }
-        is java.io.InterruptedIOException -> "Gemini-র উত্তর আসতে বেশি সময় লাগছে। একটু পরে চেষ্টা করো।"
-        is java.io.IOException -> "Gemini-তে সংযোগ হয়নি। ডেটা বা Wi-Fi পরীক্ষা করো।"
+        is java.io.InterruptedIOException -> "AI Provider-এর উত্তর আসতে বেশি সময় লাগছে। একটু পরে চেষ্টা করো।"
+        is java.io.IOException -> "AI Provider-এ সংযোগ হয়নি। ডেটা বা Wi-Fi পরীক্ষা করো।"
         else -> "অনুরোধটি শেষ করতে পারিনি। আবার চেষ্টা করো।"
     }
     return "$message\n$hint"
 }
+
+internal fun tometoAiInstructions(state:String):String = """
+            You are Tometo. Understand Bengali, Banglish, Hindi and English. Respond only about this app and music. For greetings or an incomplete song request use HELP and ask for a title. For a bare song title use SEARCH. $GUIDE
+            For questions, troubleshooting or how-to, output HELP then a short explanation with numbered steps in the user's language. Use these observed facts: $state. A missing permission is only relevant to the feature that needs it. Do not execute actions for questions.
+            For an explicit instruction return only ACTION and one command from: $COMMANDS.
+            To play a song return PLAY and the requested title plus artist, without punctuation between them. If asked to search only return SEARCH and the search query. For a mood request choose a real song. For unrelated topics return SKIP. Never include URLs. Use prior turns only as context.
+        """.trimIndent()
 
 internal object GeminiApi {
     const val HOST = "https://generativelanguage.googleapis.com"
@@ -137,12 +158,7 @@ internal object GeminiApi {
     }
 
     suspend fun suggest(key:String,prompt:String,state:String,context:String):String {
-        val instructions = """
-            You are Tometo. Understand Bengali, Banglish, Hindi and English. Respond only about this app and music. For greetings or an incomplete song request use HELP and ask for a title. For a bare song title use SEARCH. $GUIDE
-            For questions, troubleshooting or how-to, output HELP then a short explanation with numbered steps in the user's language. Use these observed facts: $state. A missing permission is only relevant to the feature that needs it. Do not execute actions for questions.
-            For an explicit instruction return only ACTION and one command from: $COMMANDS.
-            To play a song return PLAY and the requested title plus artist, without punctuation between them. If asked to search only return SEARCH and the search query. For a mood request choose a real song. For unrelated topics return SKIP. Never include URLs. Use prior turns only as context.
-        """.trimIndent()
+        val instructions = tometoAiInstructions(state)
         fun part(value:String)=JSONObject().put("parts",JSONArray().put(JSONObject().put("text",value)))
         val request=JSONObject().put("systemInstruction",part(instructions))
             .put("contents",JSONArray().put(part("Prior conversation: "+context.takeLast(900)+"\nCurrent request: "+prompt.take(500))))
@@ -306,25 +322,70 @@ class MusicAI(context:Context, private val scope:CoroutineScope, initiallyPrivat
     private val prefs=context.getSharedPreferences("gemini_secret"+context.profileSuffix(),Context.MODE_PRIVATE)
     private val alias="tometo.gemini.aes"+context.profileSuffix()
     private fun keystore()=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-    private fun secret():SecretKey {
+    private fun secret(keyAlias:String=alias):SecretKey {
         val ks=keystore()
-        (ks.getKey(alias,null) as? SecretKey)?.let { return it }
+        (ks.getKey(keyAlias,null) as? SecretKey)?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply {
-            init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            init(KeyGenParameterSpec.Builder(keyAlias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
         }.generateKey()
     }
-    private fun restore():String = runCatching {
-        val bytes=Base64.decode(prefs.getString("cipher",""),Base64.NO_WRAP)
+    private fun restore(slot:String="cipher",keyAlias:String=alias):String = runCatching {
+        val bytes=Base64.decode(prefs.getString(slot,""),Base64.NO_WRAP)
         require(bytes.size>12)
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE,secret(),GCMParameterSpec(128,bytes.copyOfRange(0,12)))
+        cipher.init(Cipher.DECRYPT_MODE,secret(keyAlias),GCMParameterSpec(128,bytes.copyOfRange(0,12)))
         String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8)
     }.getOrDefault("")
     var key by mutableStateOf(restore())
         private set
     var persistent by mutableStateOf(key.isNotBlank())
         private set
+
+    private val routerAlias=alias+".openrouter"
+    var openRouterKey by mutableStateOf(restore("router_cipher",routerAlias))
+        private set
+    var openRouterPersistent by mutableStateOf(openRouterKey.isNotBlank())
+        private set
+    var activeProvider by mutableStateOf(prefs.getString("ai_provider","gemini").orEmpty().let { if(it=="openrouter") it else "gemini" })
+        private set
+    var openRouterModel by mutableStateOf(prefs.getString("router_model","openrouter/free").orEmpty().ifBlank{"openrouter/free"})
+        private set
+    var openRouterVoiceLocale by mutableStateOf(prefs.getString("router_voice_locale","").orEmpty().let { if(it in setOf("bn-IN","hi-IN","en-IN")) it else "" })
+        private set
+    fun selectVoiceLocale(locale:String) {
+        require(locale in setOf("","bn-IN","hi-IN","en-IN"))
+        openRouterVoiceLocale=locale
+        prefs.edit().putString("router_voice_locale",locale).apply()
+    }
+    val chatKey get()=if(activeProvider=="openrouter") openRouterKey else key
+    fun selectProvider(provider:String) {
+        require(provider in setOf("gemini","openrouter"))
+        activeProvider=provider
+        prefs.edit().putString("ai_provider",provider).apply()
+    }
+    fun saveOpenRouter(value:String) {
+        require(value.matches(Regex("[A-Za-z0-9_-]{16,512}")))
+        openRouterKey=value
+        openRouterPersistent=runCatching {
+            val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE,secret(routerAlias))
+            check(cipher.iv.size==12)
+            prefs.edit().putString("router_cipher",Base64.encodeToString(cipher.iv+cipher.doFinal(value.toByteArray()),Base64.NO_WRAP)).commit()
+        }.getOrDefault(false)
+        if(!openRouterPersistent) prefs.edit().remove("router_cipher").apply()
+    }
+    fun forgetOpenRouter() {
+        openRouterKey=""
+        openRouterPersistent=false
+        prefs.edit().remove("router_cipher").apply()
+        runCatching { keystore().deleteEntry(routerAlias) }
+    }
+    fun saveOpenRouterModel(model:String) {
+        require(OpenRouterApi.validModel(model))
+        openRouterModel=model
+        prefs.edit().putString("router_model",model).apply()
+    }
 
     fun save(value:String) {
         key=value.trim()
@@ -418,19 +479,30 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
     val palette=LocalTometoPalette.current
     val history=rememberScrollState()
     LaunchedEffect(messages.size,history.maxValue){history.scrollTo(history.maxValue)}
-    fun send(request:String) {
+    val voiceContext=androidx.compose.ui.platform.LocalContext.current.applicationContext
+    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+    var speechReady by remember { mutableStateOf(false) }
+    var speechError by remember { mutableStateOf("") }
+    DisposableEffect(voiceContext,hub.activeProvider) {
+        val engine=if(hub.activeProvider=="openrouter") TextToSpeech(voiceContext) { result -> speechReady=result==TextToSpeech.SUCCESS } else null
+        tts=engine
+        onDispose { speechReady=false; engine?.stop();engine?.shutdown();tts=null }
+    }
+    fun send(request:String,speak:Boolean=false) {
         val q=request.trim()
         if(!hub.ready || job!=null || q.isBlank()) return
         keyboard?.hide()
         input=""
-        val key=hub.key
+        val provider=hub.activeProvider
+        val key=hub.chatKey
+        val model=hub.openRouterModel
         hub.submit(q) { prior,previous ->
-                when {
-                    key.isBlank() -> "Home → Settings → Gemini API key থেকে নিজের Key যোগ করো।"
+                val answer=when {
+                    key.isBlank() -> "Add a key for your selected AI provider in Settings."
                     else -> {
                         val status=action("help")
                         val response=withTimeoutOrNull(26000) {
-                            withContext(Dispatchers.IO){GeminiApi.suggest(key,q,status,prior)}
+                            withContext(Dispatchers.IO){if(provider=="openrouter") OpenRouterApi.suggest(key,model,q,status,prior) else GeminiApi.suggest(key,q,status,prior)}
                         }?.trim() ?: throw java.net.SocketTimeoutException()
                         val cleaned=response.trim().replace("**","").replaceFirst(Regex("[: ]*\\s+")," ")
                         val detail=cleaned.substringAfter(' ',"").trim()
@@ -444,6 +516,25 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
                         }
                     }
                 }
+                if(speak && provider=="openrouter" && speechReady) {
+                    val engine=tts
+                    val language=when {
+                        answer.any { it in '\u0980'..'\u09FF' } -> Locale.forLanguageTag("bn-IN")
+                        answer.any { it in '\u0900'..'\u097F' } -> Locale.forLanguageTag("hi-IN")
+                        else -> if(hub.openRouterVoiceLocale.isBlank()) Locale.getDefault() else Locale.forLanguageTag(hub.openRouterVoiceLocale)
+                    }
+                    if(engine!=null && engine.setLanguage(language)>=TextToSpeech.LANG_AVAILABLE)
+                        engine.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"tometo-"+System.nanoTime())
+                    else speechError="Speech voice unavailable on this phone. Read the reply."
+                }
+                answer
+        }
+    }
+    val voiceLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if(result.resultCode==Activity.RESULT_OK && hub.activeProvider=="openrouter") {
+            val spoken=result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if(!spoken.isNullOrBlank()) send(spoken.take(500),true)
+            else speechError="No speech was recognized. Try again."
         }
     }
     val blue=Color(0xFF20309A)
@@ -454,6 +545,11 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
     Column(Modifier.fillMaxSize().testTag("pet_chat").clip(RoundedCornerShape(26.dp))
         .background(Brush.verticalGradient(listOf(field.copy(.92f),field.copy(.78f),field.copy(.96f))))
         .padding(12.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected=hub.activeProvider=="gemini",onClick={hub.selectProvider("gemini")},label={Text("Gemini")},enabled=job==null)
+            FilterChip(selected=hub.activeProvider=="openrouter",onClick={hub.selectProvider("openrouter")},label={Text("OpenRouter")},enabled=job==null)
+        }
+        if(speechError.isNotBlank()) Text(speechError,color=ink,style=MaterialTheme.typography.bodySmall)
         if(hub.historyError) Text("Could not save or read chat history on this phone.",color=ink)
         if(messages.isEmpty()) Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
@@ -466,7 +562,7 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
             Spacer(Modifier.height(20.dp))
             Text("What’s on your mind?",fontSize=23.sp,fontWeight=FontWeight.SemiBold,color=ink)
             Spacer(Modifier.height(8.dp))
-            Text(if(hub.key.isBlank()) "Connect Gemini in Settings to chat." else "Ask for a song or control playback.",color=ink,style=MaterialTheme.typography.bodyMedium)
+            Text(if(hub.chatKey.isBlank()) "Connect your AI provider in Settings to chat." else "Ask for a song or control playback.",color=ink,style=MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(18.dp))
         } else Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(history),
             verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -486,6 +582,16 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
                 modifier=Modifier.weight(1f).testTag("tometo_chat"),
                 keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),
                 keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={send(input)}))
+            if(hub.activeProvider=="openrouter" && job==null) IconButton({
+                speechError=""
+                try { voiceLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT,"Speak to Tometo")
+                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true).apply {
+                       if(hub.openRouterVoiceLocale.isNotBlank()) putExtra(RecognizerIntent.EXTRA_LANGUAGE,hub.openRouterVoiceLocale)
+                    }) }
+                catch(_:Exception) {speechError="No speech recognizer available. Use the keyboard."}
+            },enabled=hub.ready && hub.chatKey.isNotBlank()) { Icon(Icons.Rounded.Mic,"Speak to OpenRouter",tint=blue) }
             if(job==null) IconButton({send(input)},Modifier.testTag("chat_send")
                 .background(if(input.isBlank()) blue.copy(.08f) else red, RoundedCornerShape(24.dp)),
                 enabled=hub.ready && input.isNotBlank()) {

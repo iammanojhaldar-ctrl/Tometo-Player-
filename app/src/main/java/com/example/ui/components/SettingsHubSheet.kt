@@ -158,7 +158,7 @@ fun SettingsHubSheet(
                 Text(
                     text = when (page) {
                         SettingsModalPage.MAIN -> "Settings"
-                        SettingsModalPage.MULTI_AI_HUB -> "Gemini API key"
+                        SettingsModalPage.MULTI_AI_HUB -> "AI Providers"
                     },
                     style = MaterialTheme.typography.headlineSmall,
                     color = palette.text15,
@@ -317,7 +317,7 @@ fun SettingsHubSheet(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Gemini API key",
+                                    text = "AI Providers",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = palette.text15
                                 )
@@ -443,7 +443,7 @@ fun SettingsHubSheet(
                 }
 
                 SettingsModalPage.MULTI_AI_HUB -> {
-                    GeminiKeyEditor(hub)
+                    AIProviderEditor(hub)
                 }
             }
         }

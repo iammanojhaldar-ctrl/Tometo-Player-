@@ -280,7 +280,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
     private fun clearSession() {
         switching=true
         prefs.edit().remove("uid").remove("refresh").remove("email").remove("pkce").remove("guest").apply()
-        uid=""; email=""; access=""; expiry=0L; family=null; clearFamilyReveal()
+        uid=""; email=""; access=""; expiry=0L; family=null; familyOpenRouter=null; clearFamilyReveal()
     }
     fun logout() = runCloud {
         try {
@@ -351,14 +351,21 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
     // Family sharing is separate from automatic recovery backups and never runs in background sync.
     var family by mutableStateOf<FamilyStatus?>(null)
         private set
+    var familyOpenRouter by mutableStateOf<FamilyStatus?>(null)
+        private set
+    var familyRevealProvider by mutableStateOf("gemini")
+        private set
     var familyRevealed by mutableStateOf<String?>(null)
         private set
     private var familyRevealEpoch=0L
     fun clearFamilyReveal() { familyRevealEpoch++; familyRevealed=null }
-    private suspend fun familyAction(body:JSONObject):JSONObject =
-        JSONObject(request("/rest/v1/rpc/family_key_action",body))
+    private suspend fun familyAction(body:JSONObject,provider:String="gemini"):JSONObject {
+        require(provider in setOf("gemini","openrouter"))
+        return JSONObject(request("/rest/v1/rpc/"+(if(provider=="openrouter") "family_openrouter_action" else "family_key_action"),body))
+    }
     private suspend fun refreshFamily() {
         family=FamilyStatus.parse(familyAction(JSONObject().put("p_action","status")))
+        familyOpenRouter=FamilyStatus.parse(familyAction(JSONObject().put("p_action","status"),"openrouter"))
     }
     fun openFamily()=runCloud { authorize(); clearFamilyReveal(); refreshFamily() }
     fun registerFamilyDevice()=runCloud {
@@ -370,31 +377,32 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
         status="Admin device registered."
     }
     // Call only from the affirmative, explicit confirmation button in the family sharing dialog.
-    fun shareFamilyKey(recipient:FamilyRecipient,key:String)=runCloud {
+    fun shareFamilyKey(recipient:FamilyRecipient,key:String,provider:String="gemini")=runCloud {
         authorize()
         check(!privateMode.value) { "family_private" }
-        check(family?.recipient==recipient) { "family_changed" }
-        val envelope=withContext(Dispatchers.Default) { FamilyKeyCrypto.encrypt(uid,recipient,key) }
+        check((if(provider=="openrouter") familyOpenRouter else family)?.recipient==recipient) { "family_changed" }
+        val envelope=withContext(Dispatchers.Default) { FamilyKeyCrypto.encrypt(uid,recipient,key,provider) }
         familyAction(JSONObject().put("p_action","share").put("p_recipient",recipient.id)
-            .put("p_public",recipient.publicKey).put("p_envelope",envelope).put("p_consent",1))
+            .put("p_public",recipient.publicKey).put("p_envelope",envelope).put("p_consent",1),provider)
         refreshFamily()
         status="Key shared with the admin you approved."
     }
-    fun revokeFamilyKey()=runCloud {
+    fun revokeFamilyKey(provider:String="gemini")=runCloud {
         authorize()
-        familyAction(JSONObject().put("p_action","revoke"))
+        familyAction(JSONObject().put("p_action","revoke"),provider)
         refreshFamily()
         status="Sharing revoked. Rotate your provider key if it was already viewed."
     }
-    fun revealFamilyKey(sender:String)=runCloud {
+    fun revealFamilyKey(sender:String,provider:String="gemini")=runCloud {
         authorize()
         clearFamilyReveal()
         check(family?.admin==true) { "auth" }
         val epoch=familyRevealEpoch
-        val envelope=familyAction(JSONObject().put("p_action","reveal").put("p_sender",sender))
+        val envelope=familyAction(JSONObject().put("p_action","reveal").put("p_sender",sender),provider)
             .getString("envelope")
-        val revealed=withContext(Dispatchers.IO) { FamilyKeyCrypto.decrypt(sender,uid,envelope) }
+        val revealed=withContext(Dispatchers.IO) { FamilyKeyCrypto.decrypt(sender,uid,envelope,provider) }
         if(epoch==familyRevealEpoch) {
+            familyRevealProvider=provider
             familyRevealed=revealed
             scope.launch { delay(30000); if(epoch==familyRevealEpoch) clearFamilyReveal() }
         }

@@ -1,0 +1,7 @@
+# Tometo Music 2.6: Gemini + OpenRouter
+- Settings > AI Providers: store separate Gemini and OpenRouter keys locally using Android Keystore. Choose chat provider and OpenRouter model (default openrouter/free; explicit non-free model can incur charges). No silent fallback from one key to the other.
+- OpenRouter API uses https://openrouter.ai/api/v1/chat/completions with the selected model and the same Tometo music/player action protocol as Gemini.
+- Tometo chat: select OpenRouter, tap microphone to use Android speech recognition. The transcript is sent to the selected OpenRouter model; a successful response is read using Android text-to-speech if the appropriate voice is installed. This is turn-based, not full-duplex or background Live. Gemini Live is unchanged. Phone recognition and speech services may use network processing.
+- Family Key Sharing: after the admin registers a device, each donor chooses Gemini or OpenRouter separately and sees an English opt-in dialog. The independently encrypted envelopes, consent and audit tables are separate by provider. Revoke one without affecting the other.
+- Apply the family sharing migration before the OpenRouter sharing migration. Both use the registered admin device; don't store any plaintext API keys in Supabase or code. The private tables intentionally have no direct client read/write policy.
+- Backend synthetic tests roll back all dummy accounts and data. Device build, OpenRouter API authentication and voice need actual testing. Do not use real credentials in tests or console logs.
