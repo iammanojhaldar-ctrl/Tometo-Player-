@@ -71,6 +71,12 @@ data class ImportedTrackEntity(
 
 @Dao
 interface MusicDao {
+    @Query("DELETE FROM favorite_tracks WHERE trackId GLOB 'yt_*'")
+    suspend fun clearSyncedLikes()
+
+    @Query("DELETE FROM playlist_tracks WHERE trackId GLOB 'yt_*'")
+    suspend fun clearSyncedEntries()
+
     @Query("SELECT * FROM imported_tracks WHERE trackId GLOB 'yt_*'")
     suspend fun cloudSongs(): List<ImportedTrackEntity>
 

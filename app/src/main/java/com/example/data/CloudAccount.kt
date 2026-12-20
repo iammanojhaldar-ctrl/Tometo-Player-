@@ -68,7 +68,14 @@ internal suspend fun MusicDatabase.snapshot():JSONObject = withTransaction {
     JSONObject().put("songs",catalog).put("likes",JSONArray(likes)).put("lists",lists).put("history",recent)
 }
 
-internal suspend fun MusicDatabase.mergeLibrary(doc:JSONObject) = withTransaction {
+private fun digest(value:String)=url64(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))
+private fun libraryDigest(doc:JSONObject)=digest(doc.toString())
+
+internal suspend fun MusicDatabase.mergeLibrary(doc:JSONObject,replace:Boolean=false) = withTransaction {
+    if (replace) {
+        musicDao().clearSyncedLikes()
+        musicDao().clearSyncedEntries()
+    }
     val dao=musicDao()
     val allowed=mutableSetOf<String>()
     val songs=doc.getJSONArray("songs")
@@ -83,7 +90,7 @@ internal suspend fun MusicDatabase.mergeLibrary(doc:JSONObject) = withTransactio
     fun ids(array:JSONArray)=(0 until array.length()).map { array.getString(it) }.filter { it in allowed }
     ids(doc.getJSONArray("likes")).forEach { dao.addFavorite(FavoriteTrackEntity(it)) }
     val recent=doc.getJSONArray("history")
-    for(i in 0 until minOf(200,recent.length())) {
+    for(i in 0 until minOf(50,recent.length())) {
         val row=recent.getJSONArray(i)
         val id=row.getString(0)
         if(id in allowed && (dao.getHistoryEntry(id)?.playedAt ?: 0L)<row.getLong(1))
@@ -100,9 +107,11 @@ internal suspend fun MusicDatabase.mergeLibrary(doc:JSONObject) = withTransactio
 }
 
 class CloudAccount(private val app:Context,private val db:MusicDatabase,
-    private val scope:CoroutineScope,private val privateMode:StateFlow<Boolean>) {
+    private val scope:CoroutineScope,private val privateMode:StateFlow<Boolean>,
+    private val hub:MusicAI?=null,
+    private val client:OkHttpClient=OkHttpClient.Builder().followRedirects(false)
+        .callTimeout(25,java.util.concurrent.TimeUnit.SECONDS).build()) {
     private val prefs=app.getSharedPreferences("gemini_secret",0)
-    private val client=OkHttpClient.Builder().followRedirects(false).callTimeout(25,java.util.concurrent.TimeUnit.SECONDS).build()
     private val lock=Mutex()
     private var access=""
     private var uid=prefs.getString("uid","").orEmpty()
@@ -276,57 +285,114 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
             request("/auth/v1/logout?scope=local",JSONObject(),"POST",access)
         } finally { clearSession() }
     }
-    fun manual(merge:Boolean=false)=runCloud { sync(merge) }
-    private suspend fun sync(merge:Boolean=false) {
-        if(uid.isEmpty() || privateMode.value) { status="Sync paused"; return }
+    fun manual(merge:Boolean=false)=runCloud {
+        if(uid.isEmpty() || privateMode.value) { status="Sync paused"; return@runCloud }
         authorize()
+        backupChangedKey()
+        sync(merge)
+    }
+
+    private suspend fun sync(merge:Boolean) {
         val path="/rest/v1/youtube_sync"
         val seen=prefs.getLong("revision"+profile,-1)
         val remote=JSONArray(request(path+"?select=revision")).optJSONObject(0)
         val rev=remote?.getLong("revision") ?: 0L
         if(privateMode.value) return
-        if(remote!=null && rev!=seen) {
-            check(seen<0 || merge) { "conflict" }
+        val previous=prefs.getString("digest"+profile,"")
+        val before=db.snapshot()
+        val localChange=libraryDigest(before)!=previous
+        val pulling=remote!=null && rev!=seen
+        val doc=if(pulling) {
+            check(seen<0 || !localChange || merge) { "conflict" }
             val payload=JSONArray(request(path+"?select=library&revision=eq."+rev)).optJSONObject(0)
                 ?: error("conflict")
-            db.mergeLibrary(payload.getJSONObject("library"))
-        }
-        val doc=db.snapshot()
-        val hash=url64(MessageDigest.getInstance("SHA-256").digest(doc.toString().toByteArray()))
+            if(privateMode.value) return
+            db.withTransaction {
+                val now=db.snapshot()
+                check(libraryDigest(now)==libraryDigest(before)) { "conflict" }
+                db.mergeLibrary(payload.getJSONObject("library"),replace=seen>=0 && !localChange)
+                db.snapshot()
+            }
+        } else before
         if(privateMode.value) return
-        if(seen!=rev || prefs.getString("digest"+profile,"")!=hash) {
+        val hash=libraryDigest(doc)
+        // A clean pull must not create another revision for the other phone to pull.
+        val publish=if(pulling) localChange && (seen>=0 || before.getJSONArray("songs").length()>0)
+                    else localChange && (remote!=null || doc.getJSONArray("songs").length()>0)
+        if(publish) {
             val body=JSONObject().put("user_id",uid).put("revision",rev+1).put("library",doc)
             val response=if(remote==null) request(path+"?select=revision",body)
                 else request(path+"?select=revision&revision=eq."+rev,body,"PATCH")
             check(JSONArray(response).length()==1) { "conflict" }
-            prefs.edit().putLong("revision"+profile,rev+1).putString("digest"+profile,hash).apply()
         }
+        if(remote!=null || publish) prefs.edit().putLong("revision"+profile,if(publish) rev+1 else rev)
+            .putString("digest"+profile,hash).apply()
         status="YouTube library synced"
     }
+
+    private val phraseKey="phrase"+profile
+    private val lastKey="lastKey"+profile
+    var automatic by mutableStateOf(uid.isNotBlank() && prefs.contains(phraseKey))
+        private set
+    fun disableBackup() {
+        prefs.edit().remove(phraseKey).remove(lastKey).apply()
+        automatic=false
+    }
+    private suspend fun upload(key:String,pass:String) {
+        val id=uid
+        val sealed=withContext(Dispatchers.Default) { protectKey(id,pass,key,false) }
+        check(!switching && id==uid && !privateMode.value)
+        request("/rest/v1/key_backups",JSONObject().put("user_id",id).put("sealed_key",sealed))
+        prefs.edit().putString(lastKey,digest(key)).apply()
+    }
+    private suspend fun backupChangedKey() {
+        val key=hub?.key.orEmpty()
+        if(!automatic || key.isBlank() || digest(key)==prefs.getString(lastKey,null)) return
+        val pass=runCatching { MusicAI.openSession(prefs.getString(phraseKey,"").orEmpty()) }
+            .getOrElse { disableBackup(); error("unlock") }
+        upload(key,pass)
+    }
     fun keyBackup(hub:MusicAI,pass:String,mode:String)=runCloud {
+        if(privateMode.value) { status="Turn off private listening to manage backups."; return@runCloud }
         authorize()
         val path="/rest/v1/key_backups"
         when(mode) {
-            "Delete" -> request(path+"?user_id=eq."+uid,null,"DELETE")
-            "Back up" -> {
-                val key=hub.key
-                require(key.isNotBlank())
-                val sealed=withContext(Dispatchers.Default) { protectKey(uid,pass,key,false) }
-                request(path,JSONObject().put("user_id",uid).put("sealed_key",sealed))
+            "Delete" -> {
+                disableBackup()
+                request(path+"?user_id=eq."+uid,null,"DELETE")
+                status="Cloud key removed"
+            }
+            "Enable" -> {
+                require(pass.length>=12)
+                val wrapped=MusicAI.sealSession(pass)
+                if(hub.key.isNotBlank()) upload(hub.key,pass)
+                prefs.edit().putString(phraseKey,wrapped).apply()
+                automatic=true
+                status="Automatic key backup enabled"
             }
             "Restore" -> {
                 val value=JSONArray(request(path+"?select=sealed_key")).optJSONObject(0)?.getString("sealed_key") ?: error("unlock")
                 val key=withContext(Dispatchers.Default) { runCatching { protectKey(uid,pass,value,true) }.getOrElse { error("unlock") } }
+                disableBackup()
                 hub.save(key)
+                status="Key restored. Enable automatic backup to save future changes."
             }
         }
-        status=when(mode) { "Delete" -> "Cloud key removed"; "Back up" -> "Encrypted key backed up"; else -> "Key restored" }
     }
     init {
-        scope.launch {
-            while(isActive) {
-                if(uid.isNotEmpty() && !privateMode.value && !busy && com.example.ui.components.hasConnection(app)) manual()
-                delay(300000)
+        if(uid.isNotBlank()) {
+            scope.launch {
+                while(isActive && !switching) {
+                    if(!privateMode.value && !busy && com.example.ui.components.hasConnection(app)) manual()
+                    delay(300000)
+                }
+            }
+            scope.launch {
+                snapshotFlow { if(automatic && !busy) hub?.key else null }
+                    .filterNotNull().distinctUntilChanged().collect { key ->
+                        if(key.isNotBlank() && !privateMode.value && digest(key)!=prefs.getString(lastKey,null)
+                            && com.example.ui.components.hasConnection(app)) manual()
+                    }
             }
         }
     }

@@ -11,7 +11,7 @@ Tap Tometo or the tomato to open keyboard chat. The regular Search tab works wit
 Continue as Guest works offline and persists on this phone. In Settings choose Sign in with email to switch. Each account has its own music and chat databases and encrypted Gemini key. The original local library stays with Guest and is never merged automatically. Settings remain device-wide. Switching profiles clears the playback queue. Sign out removes the session locally and attempts to revoke it online.
 
 ### Project setup
-The Mumbai project already has both migrations. On a new project apply tometo23.sql then tometo25.sql and set ROOT and PUBLIC in CloudAccount.kt. Only a publishable key belongs in the app.
+The Mumbai project already has both migrations. On a new project apply tometo23.sql, tometo25.sql and tometo25_key_check.sql and set ROOT and PUBLIC in CloudAccount.kt. Only a publishable key belongs in the app.
 
 1. Enable email and password, signups and email confirmation in Supabase Auth.
 2. Configure custom SMTP for external users. Use the standard confirmation and recovery link templates.
@@ -20,7 +20,7 @@ The Mumbai project already has both migrations. On a new project apply tometo23.
 
 Sync checks a revision every five minutes while the app process and view model are alive, and on manual sync. Only changes upload a snapshot (1 MiB JSON limit including overhead). Up to 50 distinct YouTube history entries plus YouTube likes and playlist entries are included. Playlist names are synced for playlists containing YouTube entries. Same-name playlists merge on restore. Concurrent changes require an explicit merge. Merge takes the union of likes and playlist entries, so removals may need to be repeated. Private listening pauses sync. Offline changes wait for a connected check. Settings, chats, local files, local track IDs and artwork are excluded.
 
-Optional Gemini key backup uses a separate encrypted record. Save the key locally first, then use Settings → Gemini key backup and a strong unique recovery phrase. Keep the phrase safe. It cannot be recovered by the app. After changing a key, back it up again. Delete removes only the remote encrypted copy. This feature needs PBKDF2-HMAC-SHA256 support (Android 8+ recommended). Use the same phrase to restore after login.
+Optional Gemini key backup uses a separate encrypted record. Save the key locally first, then use Settings → Gemini key backup and a strong unique recovery phrase. Keep the phrase safe. It cannot be recovered by the app. Enable automatic backup once per profile with your recovery phrase. Changes are backed up while online and private listening is off. Restore on another phone using the same phrase. Removing the local key does not delete its cloud copy. Delete removes only the remote encrypted copy. This feature needs PBKDF2-HMAC-SHA256 support (Android 8+ recommended). Use the same phrase to restore after login.
 
 Start Live on screen with microphone and notification permissions. Background voice is for a minimized app with an active foreground service. Mute suppresses audio transmission. Stop Live ends the session. Closing the voice sheet minimizes Live. Destroying the activity permanently or force-stopping the app ends Live. Check notification controls, battery limits, screen lock, Gemini quota, Shazam and YouTube on a physical phone. If the provider is unavailable guest playback remains independent.
 

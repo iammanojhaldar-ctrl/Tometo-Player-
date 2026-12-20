@@ -375,7 +375,7 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     val musicAI = com.example.ui.components.MusicAI(application, viewModelScope, privateMode.value)
-    val cloud = com.example.data.CloudAccount(application,database,viewModelScope,privateMode)
+    val cloud = com.example.data.CloudAccount(application,database,viewModelScope,privateMode,musicAI)
     private val voiceDjManager = VoiceDjManager(viewModelScope, voiceBridge)
     val voiceSessionState: StateFlow<VoiceSessionState> = voiceDjManager.sessionState
     val voiceEventLogs: StateFlow<List<VoiceEventLog>> = voiceDjManager.eventLogs

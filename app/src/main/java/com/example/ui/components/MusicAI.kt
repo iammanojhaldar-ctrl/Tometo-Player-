@@ -358,7 +358,7 @@ fun GeminiKeyEditor(hub:MusicAI) {
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
     Button(onClick={hub.save(input);input=""},enabled=input.isNotBlank(),
         modifier=Modifier.fillMaxWidth().testTag("save_provider")) {Text("Save key")}
-    if(hub.key.isNotBlank()) TextButton(onClick={hub.forget();input=""}) {Text("Remove key")}
+    if(hub.key.isNotBlank()) TextButton(onClick={hub.forget();input=""}) {Text("Remove key from phone")}
 }
 
 internal fun simpleCommand(text:String):String? = when(text.trim().lowercase()) {

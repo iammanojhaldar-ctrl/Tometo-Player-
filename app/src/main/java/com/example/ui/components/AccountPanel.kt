@@ -23,18 +23,24 @@ fun AccountPanel(cloud:CloudAccount,hub:MusicAI) {
             TextButton({cloud.logout()},enabled=!cloud.busy) { Text("Sign out") }
         }
         if(cloud.status.startsWith("Cloud changed")) TextButton({cloud.manual(true)},enabled=!cloud.busy) { Text("Merge both libraries") }
-        TextButton({expanded=!expanded;pass=""}) { Text("Gemini key backup") }
+        TextButton({expanded=!expanded;pass=""}) {
+            Text(if(cloud.automatic) "Gemini key backup · On" else "Gemini key backup · Off")
+        }
         if(expanded) {
-            Text("Only the encrypted key is uploaded. Keep your recovery phrase. Back up replaces the previous cloud key.",style=MaterialTheme.typography.bodySmall)
-            OutlinedTextField(pass,{pass=it.take(256)},Modifier.fillMaxWidth(),singleLine=true,
-                label={Text("Recovery phrase · 12+ characters")},visualTransformation=PasswordVisualTransformation())
-            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                for(mode in listOf("Back up","Restore","Delete")) {
-                    TextButton({
-                        if(mode=="Delete") confirm=true else { cloud.keyBackup(hub,pass,mode);pass="" }
-                    },enabled=!cloud.busy && (mode=="Delete" || pass.length>=12 && (mode!="Back up" || hub.key.isNotBlank()))) { Text(mode) }
+            if(cloud.automatic) {
+                Text("Key changes are backed up automatically when online. Keep your recovery phrase for other phones.")
+                TextButton({cloud.disableBackup()},enabled=!cloud.busy) { Text("Turn off automatic backup") }
+            } else {
+                Text("Set a recovery phrase once to back up this key and future changes. This replaces any existing backup. To use an existing key, restore it first.")
+                OutlinedTextField(pass,{pass=it.take(256)},Modifier.fillMaxWidth(),singleLine=true,
+                    label={Text("Recovery phrase · 12+ characters")},visualTransformation=PasswordVisualTransformation())
+                Button({cloud.keyBackup(hub,pass,"Enable");pass=""},enabled=!cloud.busy && pass.length>=12,
+                    modifier=Modifier.fillMaxWidth()) { Text("Enable automatic backup") }
+                TextButton({cloud.keyBackup(hub,pass,"Restore");pass=""},enabled=!cloud.busy && pass.length>=12) {
+                    Text("Restore key")
                 }
             }
+            TextButton({confirm=true},enabled=!cloud.busy) { Text("Delete cloud backup") }
             if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Remove cloud key?")},
                 confirmButton={TextButton({cloud.keyBackup(hub,"","Delete");confirm=false}) {Text("Remove")}},
                 dismissButton={TextButton({confirm=false}) {Text("Cancel")}})
