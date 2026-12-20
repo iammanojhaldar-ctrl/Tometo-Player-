@@ -91,16 +91,11 @@ fun AudioToolsSheet(
     onDismiss: () -> Unit,
     onSetSpeed: (Float) -> Unit,
     onSelectEqPreset: (EqPreset) -> Unit,
-    onSetSleepTimer: (Int?) -> Unit,
-    onJumpToQueueIndex: (Int) -> Unit,
-    onRemoveFromQueue: (Int) -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
     val palette = LocalTometoPalette.current
 
     var showEqSheet by remember { mutableStateOf(false) }
-    var showQueueSheet by remember { mutableStateOf(false) }
-    var showSleepDialog by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest=onDismiss,containerColor=palette.surfaceElevated) {
         Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text("Audio tools",style=MaterialTheme.typography.headlineSmall,color=palette.text15)
@@ -109,8 +104,6 @@ fun AudioToolsSheet(
                 Text("Playback speed · ${playbackState.playbackSpeed}×")
             }
             if(playbackState.eqSupported) TextButton({showEqSheet=true}) {Text("Equalizer · ${playbackState.eqPreset.label}")}
-            TextButton({showSleepDialog=true}) { Text("Sleep Timer") }
-            if(playbackState.queue.isNotEmpty()) TextButton({showQueueSheet=true}) { Text("Queue") }
         }
     }
 
@@ -123,25 +116,7 @@ fun AudioToolsSheet(
         )
     }
 
-    if (showQueueSheet) {
-        QueueBottomSheet(
-            playbackState = playbackState,
-            onJumpToIndex = onJumpToQueueIndex,
-            onRemoveFromQueue = onRemoveFromQueue,
-            onDismiss = { showQueueSheet = false }
-        )
-    }
 
-    if (showSleepDialog) {
-        SleepTimerDialog(
-            currentRemainingMs = playbackState.sleepTimerRemainingMs,
-            onSelectMinutes = { mins ->
-                onSetSleepTimer(mins)
-                showSleepDialog = false
-            },
-            onDismiss = { showSleepDialog = false }
-        )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

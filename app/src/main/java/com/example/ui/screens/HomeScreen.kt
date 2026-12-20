@@ -286,13 +286,13 @@ fun NowPlayingScreen(
                     }
 
                     IconButton(
-                        onClick = onSkipNext,
+                        onClick = onSkipNext, enabled = playbackState.canSkipNext,
                         modifier = Modifier.testTag("stage_next_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
                             contentDescription = stringResource(R.string.action_next),
-                            tint = palette.text15,
+                            tint = palette.text15.copy(alpha=if(playbackState.canSkipNext) 1f else .38f),
                             modifier = Modifier.size(30.dp)
                         )
                     }

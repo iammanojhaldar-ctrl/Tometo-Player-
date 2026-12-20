@@ -176,7 +176,6 @@ fun CoverArtLightboxDialog(
 @Composable
 fun TrackOptionsSheet(
     onViewCoverArt: () -> Unit,
-    onViewQueue: (() -> Unit)?,
     onAddToPlaylist: () -> Unit,
     onOpenAudioTools: () -> Unit,
     onDismiss: () -> Unit
@@ -207,14 +206,6 @@ fun TrackOptionsSheet(
                         onViewCoverArt()
                     }
                 )
-            if (onViewQueue != null) OptionMenuRow(
-                icon = Icons.Rounded.QueueMusic,
-                label = "View queue",
-                onClick = {
-                    onDismiss()
-                    onViewQueue()
-                }
-            )
             OptionMenuRow(
                 icon = Icons.Rounded.PlaylistAdd,
                 label = "Add to playlist",

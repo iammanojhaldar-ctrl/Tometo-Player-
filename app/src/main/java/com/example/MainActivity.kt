@@ -1,5 +1,10 @@
 package com.example
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.TextButton
 import androidx.core.net.toUri
 
 import androidx.core.content.edit
@@ -271,6 +276,8 @@ private fun TometoPlayerApp(
         }
         onConsumed()
     }
+    val undoScope = rememberCoroutineScope()
+    val pendingDeletes = remember { androidx.compose.runtime.mutableStateListOf<Long>() }
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
         statusBanner?.let { message ->
@@ -403,6 +410,9 @@ private fun TometoPlayerApp(
                 SnackbarHost(snackbarHostState) { data ->
                     val isTomatoPick = data.visuals.message.startsWith("Tomato")
                     Snackbar(
+                        action = data.visuals.actionLabel?.let { label ->
+                            @Composable { TextButton({data.performAction()}) { Text(label,color=palette.accent5) } }
+                        },
                         containerColor = palette.surfaceElevated,
                         contentColor = palette.text15,
                         shape = RoundedCornerShape(14.dp),
@@ -496,7 +506,7 @@ private fun TometoPlayerApp(
                         privateMode = privateMode,
                         allTracks = allTracks,
                         tracks = filteredTracks,
-                        playlists = playlists,
+                        playlists = playlists.filterNot { it.id in pendingDeletes },
                         searchQuery = searchQuery,
                         selectedFilter = selectedFilter,
                         playbackState = playbackState,
@@ -510,7 +520,16 @@ private fun TometoPlayerApp(
                         onAddToQueue = viewModel::addToQueueNext,
                         onAddToPlaylist = { trackForPlaylistPicker = it },
                         onCreatePlaylist = { name -> viewModel.createPlaylist(name) },
-                        onDeletePlaylist = viewModel::deletePlaylist,
+                        onRenamePlaylist = viewModel::renamePlaylist,
+                        onDeletePlaylist = { id ->
+                            pendingDeletes.add(id)
+                            undoScope.launch {
+                                try {
+                                    val result=snackbarHostState.showSnackbar("Playlist removed", "Undo",duration=SnackbarDuration.Long)
+                                    if(result!=SnackbarResult.ActionPerformed) viewModel.deletePlaylist(id)
+                                } finally { pendingDeletes.remove(id) }
+                            }
+                        },
                         onRemoveTrackFromPlaylist = viewModel::removeTrackFromPlaylist,
                         onScanDeviceMusic = {
                             viewModel.updateSearchQuery("")
@@ -543,9 +562,6 @@ private fun TometoPlayerApp(
                 onDismiss = { showNowPlayingTools = false },
                 onSetSpeed = viewModel::setPlaybackSpeed,
                 onSelectEqPreset = viewModel::selectEqPreset,
-                onSetSleepTimer = viewModel::setSleepTimer,
-                onJumpToQueueIndex = viewModel::jumpToQueueIndex,
-                onRemoveFromQueue = viewModel::removeFromQueue,
             )
         }
     }
@@ -573,7 +589,6 @@ private fun TometoPlayerApp(
     optionsTrack?.let { track ->
         TrackOptionsSheet(
             onViewCoverArt = { lightboxTrack = track },
-            onViewQueue = if (playbackState.queue.isEmpty()) null else ({ showQueueSheet = true }),
             onAddToPlaylist = { trackForPlaylistPicker = track },
             onOpenAudioTools = { showNowPlayingTools = true },
             onDismiss = { optionsTrack = null }

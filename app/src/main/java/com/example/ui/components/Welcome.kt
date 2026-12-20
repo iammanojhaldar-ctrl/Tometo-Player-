@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -23,12 +27,13 @@ fun Welcome(cloud: CloudAccount) {
     var mode by remember(reset) { mutableStateOf("login") }
     var email by remember { mutableStateOf("") }
     var password by remember(mode,reset) { mutableStateOf("") }
+    var reveal by remember(mode,reset) { mutableStateOf(false) }
     val valid = (reset || android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) &&
         (if(reset || mode=="signup") password.length>=8 else mode=="recover" || password.isNotEmpty())
     val submit = {
         if(valid && !cloud.busy) {
             if(reset) cloud.resetPassword(password) else cloud.authenticate(email,password,mode)
-            password=""
+            password="";reveal=false
         }
     }
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
@@ -48,7 +53,10 @@ fun Welcome(cloud: CloudAccount) {
             if(reset || mode!="recover") OutlinedTextField(password,{password=it},
                 Modifier.fillMaxWidth().testTag("account_password"),enabled=!cloud.busy,
                 label={Text(if(reset || mode=="signup") "Password · 8+ characters" else "Password")},
-                singleLine=true,visualTransformation=PasswordVisualTransformation(),
+                singleLine=true,visualTransformation=if(reveal) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon={ IconButton({reveal=!reveal},Modifier.testTag("password_visibility")) {
+                    Icon(if(reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,if(reveal) "Hide password" else "Show password")
+                } },
                 keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password,imeAction=ImeAction.Done),
                 keyboardActions=KeyboardActions(onDone={submit()}))
             if(cloud.busy) LinearProgressIndicator(Modifier.fillMaxWidth())

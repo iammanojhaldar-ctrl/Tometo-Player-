@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,7 @@ fun LibraryScreen(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onCreatePlaylist: (String) -> Unit,
+    onRenamePlaylist: (Long, String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveTrackFromPlaylist: (Long, String) -> Unit,
     onScanDeviceMusic: () -> Unit,
@@ -118,7 +120,7 @@ fun LibraryScreen(
                         color = if (selected) palette.text15 else Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(22.dp))
                             .clickable { activeTab = tab }
                             .testTag("library_tab_${tab.name.lowercase()}")
@@ -175,6 +177,7 @@ fun LibraryScreen(
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylist = onAddToPlaylist,
                     onCreatePlaylist = onCreatePlaylist,
+                    onRenamePlaylist = onRenamePlaylist,
                     onDeletePlaylist = onDeletePlaylist,
                     onRemoveTrackFromPlaylist = onRemoveTrackFromPlaylist,
                     modifier = Modifier.weight(1f)

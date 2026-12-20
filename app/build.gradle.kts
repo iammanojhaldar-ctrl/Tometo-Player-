@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.tometomusic.vxqrkp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 18
-    versionName = "Tometo Music A1"
+    versionCode = 19
+    versionName = "Tometo Music A2"
     manifestPlaceholders["launcherName"] = "@string/app_name"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

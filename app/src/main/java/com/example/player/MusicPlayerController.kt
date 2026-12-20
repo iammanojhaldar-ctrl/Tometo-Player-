@@ -101,11 +101,11 @@ class MusicPlayerController(
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-            _state.update { it.copy(shuffleEnabled = shuffleModeEnabled) }
+            syncFromPlayer()
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
-            _state.update { it.copy(repeatMode = mapRepeatMode(repeatMode)) }
+            syncFromPlayer()
         }
 
         @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -463,6 +463,11 @@ class MusicPlayerController(
                 currentTrack = currentTrack,
                 queue = queue,
                 currentIndex = currentIdx,
+                canSkipNext = controller.hasNextMediaItem() ||
+                    (controller.repeatMode != Player.REPEAT_MODE_ONE && queue.size == 1 &&
+                        currentTrack?.isAutomaticMusic() == true &&
+                        (trackCatalogById.values.any { it.id != currentTrack.id && it.sourceType == currentTrack.sourceType && it.isAutomaticMusic() } ||
+                            lastOrderedTracks.any { it.id != currentTrack.id })) ,
                 isPlaying = controller.isPlaying,
                 isBuffering = controller.playbackState == Player.STATE_BUFFERING,
                 positionMs = controller.currentPosition.coerceAtLeast(0L),

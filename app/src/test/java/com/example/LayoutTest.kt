@@ -1,5 +1,6 @@
 package com.example
 
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Modifier
@@ -28,13 +29,15 @@ class LayoutTest {
         val actions=mutableListOf<String>()
         screen.setContent {
             TometoMusicTheme {
-                NowPlayingScreen(state,PaddingValues(0.dp),{actions.add("play")},{actions.add("prev")},
+                NowPlayingScreen(state.copy(canSkipNext=true),PaddingValues(0.dp),{actions.add("play")},{actions.add("prev")},
                     {actions.add("next")},{position=it},{actions.add("shuffle")},{actions.add("repeat")},
                     {actions.add("like")},{actions.add("timer")},{actions.add("queue")})
             }
         }
         screen.onNodeWithTag("hero_cover_zoom_button").assertDoesNotExist()
         val wave=screen.onNodeWithTag("waveform_visualizer").performScrollTo()
+        wave.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(.25f) }
+        screen.runOnIdle { assertEquals(25000L,position) }
         wave.performTouchInput { click(center) }
         screen.runOnIdle {assertTrue("tap $position",position in 49000L..51000L)}
         wave.performTouchInput { swipe(centerLeft,centerRight,400) }

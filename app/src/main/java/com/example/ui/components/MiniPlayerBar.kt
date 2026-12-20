@@ -129,8 +129,8 @@ fun FloatingDock(destination: AppDestination, backdrop: GraphicsLayer, state:Pla
                                 else Icon(if(state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                     if(state.isPlaying)"Pause" else "Play",tint=p.text15,modifier=Modifier.size(29.dp))
                             }
-                            IconButton(onClick=onNext,modifier=Modifier.testTag("mini_player_next_button")) {
-                                Icon(Icons.Rounded.SkipNext,"Next",tint=p.text15,modifier=Modifier.size(25.dp))
+                            IconButton(onClick=onNext,enabled=state.canSkipNext,modifier=Modifier.testTag("mini_player_next_button")) {
+                                Icon(Icons.Rounded.SkipNext,"Next",tint=p.text15.copy(alpha=if(state.canSkipNext) 1f else .38f),modifier=Modifier.size(25.dp))
                             }
                         }
                         val fraction=(state.positionMs.toFloat()/state.durationMs.coerceAtLeast(1)).coerceIn(0f,1f)

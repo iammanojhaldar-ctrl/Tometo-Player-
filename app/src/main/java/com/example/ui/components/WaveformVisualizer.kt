@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.ui.semantics.*
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -72,23 +74,33 @@ fun WaveformVisualizer(
 
     val clampedProgress = progress.coerceIn(0f, 1f)
 
+    val seekNow = rememberUpdatedState(onSeekFraction)
+    val finishNow = rememberUpdatedState(onSeekFinished)
     val interactiveModifier = if (onSeekFraction != null) {
-        modifier
+        modifier.semantics {
+            contentDescription = "Playback position"
+            progressBarRangeInfo = ProgressBarRangeInfo(clampedProgress, 0f..1f)
+            setProgress { target ->
+                seekNow.value?.invoke(target.coerceIn(0f,1f))
+                finishNow.value?.invoke()
+                true
+            }
+        }
             .pointerInput(seedKey) {
                 detectTapGestures { offset ->
                     val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
-                    onSeekFraction(frac)
-                    onSeekFinished?.invoke()
+                    seekNow.value?.invoke(frac)
+                    finishNow.value?.invoke()
                 }
             }
             .pointerInput(seedKey) {
                 detectHorizontalDragGestures(
-                    onDragEnd = { onSeekFinished?.invoke() },
-                    onDragCancel = { onSeekFinished?.invoke() }
+                    onDragEnd = { finishNow.value?.invoke() },
+                    onDragCancel = { finishNow.value?.invoke() }
                 ) { change, _ ->
                     change.consume()
                     val frac = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                    onSeekFraction(frac)
+                    seekNow.value?.invoke(frac)
                 }
             }
     } else {

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,6 +76,7 @@ fun PlaylistsScreen(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onCreatePlaylist: (String) -> Unit,
+    onRenamePlaylist: (Long, String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveTrackFromPlaylist: (Long, String) -> Unit,
     modifier: Modifier = Modifier
@@ -83,6 +87,19 @@ fun PlaylistsScreen(
     var showFavoritesDetail by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
 
+    var rename by remember { mutableStateOf<PlaylistWithTracks?>(null) }
+    var deleting by remember { mutableStateOf<PlaylistWithTracks?>(null) }
+    rename?.let { list ->
+        CreatePlaylistDialog(initialName=list.name, onConfirm={ onRenamePlaylist(list.id, it); rename=null },
+            onDismiss={rename=null})
+    }
+    deleting?.let { list ->
+        AlertDialog(onDismissRequest={deleting=null}, containerColor=palette.surfaceElevated,
+            title={ Text("Delete playlist?") },
+            text={ Text("“${list.name}” will be removed from your library. Your music files will stay on this phone.") },
+            confirmButton={ TextButton({ deleting=null; onDeletePlaylist(list.id) },Modifier.testTag("confirm_delete_playlist")) { Text("Delete") } },
+            dismissButton={ TextButton({deleting=null}) { Text("Cancel") } })
+    }
     val activePlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
 
     if (showFavoritesDetail) {
@@ -320,15 +337,15 @@ fun PlaylistsScreen(
                             }
                         }
 
-                        IconButton(
-                            onClick = { onDeletePlaylist(playlist.id) },
-                            modifier = Modifier.testTag("delete_playlist_${playlist.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Delete ${playlist.name}",
-                                tint = palette.textMuted
-                            )
+                        Box {
+                            var menu by remember { mutableStateOf(false) }
+                            IconButton({ menu=true },Modifier.testTag("playlist_options_${playlist.id}")) {
+                                Icon(Icons.Rounded.MoreVert,"Options for ${playlist.name}",tint=palette.text15)
+                            }
+                            DropdownMenu(expanded=menu,onDismissRequest={menu=false},containerColor=palette.surfaceElevated) {
+                                DropdownMenuItem(text={Text("Rename")},onClick={menu=false;rename=playlist})
+                                DropdownMenuItem(text={Text("Delete")},onClick={menu=false;deleting=playlist})
+                            }
                         }
                     }
                 }
@@ -452,18 +469,19 @@ private fun PlaylistDetailContent(
 
 @Composable
 fun CreatePlaylistDialog(
+    initialName: String? = null,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val palette = LocalTometoPalette.current
-    var name by remember { mutableStateOf("") }
+    var name by remember(initialName) { mutableStateOf(initialName.orEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.surfaceElevated.copy(alpha = .955f),
         titleContentColor = palette.text15,
         textContentColor = palette.text15,
-        title = { Text("New Playlist") },
+        title = { Text(if(initialName==null) "New Playlist" else "Rename playlist") },
         text = {
             OutlinedTextField(
                 value = name,
@@ -477,14 +495,14 @@ fun CreatePlaylistDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(name) },
+                onClick = { onConfirm(name.trim()) }, enabled=name.isNotBlank() && name.trim()!=initialName,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.accent5,
                     contentColor = palette.onAccent
                 ),
                 modifier = Modifier.testTag("confirm_create_playlist")
             ) {
-                Text("Create")
+                Text(if(initialName==null) "Create" else "Save")
             }
         },
         dismissButton = {
