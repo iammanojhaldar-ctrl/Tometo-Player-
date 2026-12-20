@@ -15,6 +15,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import kotlin.math.*
+import com.example.ai.LiveService
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,25 +39,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.verticalScroll
@@ -62,14 +69,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.example.R
 import com.example.ai.VoiceEventLog
 import com.example.ai.VoiceSessionState
-import com.example.ui.theme.LocalTometoPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,7 +89,6 @@ fun VoiceDjSheet(
 ) {
     BackHandler(onBack = onDismiss)
     val context = LocalContext.current
-    val palette = voicePalette()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var hasMicPermission by remember {
@@ -108,290 +111,164 @@ fun VoiceDjSheet(
         }
     }
 
+    val active = sessionState is VoiceSessionState.Active
+    val connecting = sessionState is VoiceSessionState.Connecting
+    val muted = active && LiveService.micMuted.value
+    val failed = sessionState is VoiceSessionState.Error
+    val denied = permissionDeniedExplicitly && !hasMicPermission
+    val status = when {
+        connecting -> "Connecting…"
+        muted -> "Microphone muted"
+        active -> (sessionState as VoiceSessionState.Active).lastAction
+        !hasKey -> "Connect Gemini"
+        denied -> "Microphone access needed"
+        failed -> "Connection interrupted"
+        else -> "Tap to talk"
+    }
+    val hint = when {
+        connecting -> "Tap the centre to cancel"
+        active -> "Mute or stop Live from your notifications."
+        !hasKey -> "Add your AI Studio key to use voice."
+        denied -> "Allow microphone access in App settings, then return."
+        sessionState is VoiceSessionState.Error -> sessionState.message
+        else -> "Live stays on when you switch apps."
+    }
+    val action = when {
+        active -> if (muted) "Unmute" else "Mute"
+        connecting -> "Cancel connection"
+        !hasKey -> "Add Gemini API key"
+        denied -> "Open app settings"
+        failed -> "Retry"
+        else -> "Start Live"
+    }
+    val icon = when {
+        connecting -> Icons.Rounded.Close
+        muted -> Icons.Rounded.MicOff
+        failed -> Icons.Rounded.Refresh
+        else -> Icons.Rounded.Mic
+    }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.surfaceElevated.copy(alpha = .955f),
-        contentColor = palette.text15
+        onDismissRequest = onDismiss, sheetState = sheetState,
+        containerColor = Void, contentColor = Color.White,
+        scrimColor = Void.copy(.72f), dragHandle = null,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = stringResource(R.string.action_voice_dj),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = palette.text15
-                    )
-                    Text(
-                        text = stringResource(R.string.voice_dj_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textMuted
-                    )
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("voice_dj_close_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close Tometo",
-                        tint = palette.textMuted
-                    )
+        Column(Modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Cyan.copy(.065f), Color.Transparent, Cyan.copy(.022f))))
+            .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom=20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.padding(top=10.dp).size(38.dp,4.dp)
+                .background(Color.White.copy(.25f),CircleShape))
+            Row(Modifier.fillMaxWidth().padding(start=22.dp,end=14.dp,top=10.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Rounded.GraphicEq,null,Modifier.size(26.dp),tint=Cyan)
+                Spacer(Modifier.width(10.dp))
+                Text("Tometo Live",fontSize=21.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
+                Spacer(Modifier.weight(1f))
+                IconButton(onDismiss,Modifier.testTag("voice_dj_close_button")
+                    .background(Color.White.copy(.065f),CircleShape)) {
+                    Icon(Icons.Rounded.Close,if(active || connecting) "End and close" else "Close",tint=Color.White)
                 }
             }
-
-            androidx.compose.material3.TextButton(onClick=keyboard,modifier=Modifier.testTag("type_to_tometo")) { Text("Keyboard  ·  Type or identify a song",color=palette.text15) }
-            if (!hasKey) {
-                Text("Add your Google AI Studio API key to talk to Tometo.",color=palette.text15)
-                Button(onClick=configureKey, modifier=Modifier.fillMaxWidth()) { Text("Add Gemini API key") }
-            }
-            if(hasKey) Text("Live continues in the background. Mute or stop from the notification.",
-                color=palette.textMuted,style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.Center)
-            // Animated Voice Orb
-            VoiceLiveOrb(
-                sessionState = sessionState,
-                onClick = {
-                    if (sessionState is VoiceSessionState.Active || sessionState is VoiceSessionState.Connecting) {
-                        onStopVoiceSession()
-                    } else if (!hasKey) {
-                        configureKey()
-                    } else if (hasMicPermission) {
-                        onStartVoiceSession()
-                    } else {
-                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                }
-            )
-
-            // Status Message
-            when (sessionState) {
-                is VoiceSessionState.Idle -> {
-                    Text(
-                        text = if (!hasMicPermission && permissionDeniedExplicitly) {
-                            stringResource(R.string.voice_dj_permission_needed)
-                        } else {
-                            stringResource(R.string.voice_dj_tap_to_start)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.text15,
-                        textAlign = TextAlign.Center
-                    )
-                }
-                is VoiceSessionState.Connecting -> {
-                    Text(
-                        text = "Connecting to Tometo...",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = palette.accent5
-                    )
-                }
-                is VoiceSessionState.Active -> {
-                    Text(
-                        text = if(com.example.ai.LiveService.micMuted.value) "Microphone muted" else sessionState.lastAction,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = palette.accent5,
-                        textAlign = TextAlign.Center
-                    )
-                    Button(
-                        onClick = onStopVoiceSession,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.secondary10,
-                            contentColor = palette.text15
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("voice_dj_stop_button")
-                    ) {
-                        Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.voice_dj_end_session))
-                    }
-                }
-                is VoiceSessionState.Error -> {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.primary20.copy(alpha = 0.25f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ErrorOutline,
-                                contentDescription = null,
-                                tint = palette.accent5
-                            )
-                            Text(
-                                text = sessionState.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.text15,
-                                modifier = Modifier.weight(1f)
-                            )
+            Resonance(active && !muted,connecting) {
+                Box(Modifier.size(94.dp).clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color.White,Cyan,Cyan.copy(.76f))))
+                    .border(1.dp,Color.White.copy(.64f),CircleShape)
+                    .testTag(if(!hasMicPermission && hasKey) "voice_dj_grant_mic_button" else "voice_orb")
+                    .clickable(role=Role.Button,onClickLabel=action) {
+                        when {
+                            connecting -> onStopVoiceSession()
+                            active -> context.startService(android.content.Intent(context,LiveService::class.java).setAction("mute"))
+                            !hasKey -> configureKey()
+                            ContextCompat.checkSelfPermission(context,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED -> {
+                                hasMicPermission=true
+                                onStartVoiceSession()
+                            }
+                            denied -> context.startActivity(android.content.Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:"+context.packageName)))
+                            else -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
-                    }
+                    },contentAlignment=Alignment.Center) {
+                    Icon(icon,action,Modifier.size(40.dp),tint=Void)
                 }
             }
-
-            if (!hasMicPermission) {
-                Button(
-                    onClick = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.accent5,
-                        contentColor = palette.onAccent
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("voice_dj_grant_mic_button")
-                ) {
-                    Icon(Icons.Rounded.Mic, contentDescription = null)
+            Text(status,color=Color.White,fontSize=23.sp,lineHeight=28.sp,fontWeight=FontWeight.SemiBold,
+                modifier=Modifier.padding(horizontal=18.dp),textAlign=TextAlign.Center)
+            Text(hint,color=Color.White.copy(.74f),style=MaterialTheme.typography.bodyMedium,
+                modifier=Modifier.padding(horizontal=24.dp,vertical=7.dp),textAlign=TextAlign.Center)
+            if(active) eventLogs.lastOrNull()?.let {
+                Text(it.detail, color=Cyan,style=MaterialTheme.typography.bodySmall,
+                    modifier=Modifier.padding(horizontal=24.dp),textAlign=TextAlign.Center)
+            }
+            Row(Modifier.padding(horizontal=20.dp,vertical=12.dp).widthIn(max=440.dp).fillMaxWidth(),
+                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Button(keyboard,modifier=Modifier.weight(1f).heightIn(min=50.dp).testTag("type_to_tometo"),
+                    colors=ButtonDefaults.buttonColors(containerColor=Color.White.copy(.085f),contentColor=Color.White)) {
+                    Icon(Icons.Rounded.Keyboard,null,Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.voice_dj_grant_mic))
+                    Text("Keyboard")
                 }
-            }
-
-            // Tool Execution Log
-            if (eventLogs.isNotEmpty()) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(eventLogs, key = { "${it.id}_${it.title}" }) { log ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(palette.background50.copy(alpha = 0.6f))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(log.title, style = MaterialTheme.typography.labelLarge, color = palette.accent5)
-                            Text(log.detail, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
-                        }
-                    }
+                if(active) Button(onStopVoiceSession,
+                    modifier=Modifier.weight(1f).heightIn(min=50.dp).testTag("voice_dj_stop_button"),
+                    colors=ButtonDefaults.buttonColors(containerColor=Cyan,contentColor=Void)) {
+                    Icon(Icons.Rounded.Stop,null,Modifier.size(20.dp))
+                    Text("End Live")
                 }
             }
         }
     }
 }
 
+// Colour Designer 3-116. The motion represents session state, not measured volume.
+private val Void = Color(0xFF0B0F14)
+private val Cyan = Color(0xFF3DF2E0)
+
 @Composable
-private fun VoiceLiveOrb(
-    sessionState: VoiceSessionState,
-    onClick: () -> Unit
-) {
-    val palette = voicePalette()
-    val isActive = sessionState is VoiceSessionState.Active
-    val isConnecting = sessionState is VoiceSessionState.Connecting
-
-    val pulse = if (isActive || isConnecting) {
-        val transition = rememberInfiniteTransition(label = "voice_orb_pulse")
-        val value by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1500, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "orb_ripple"
-        )
-        value
-    } else {
-        0f
-    }
-
-    Box(
-        modifier = Modifier.size(164.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val baseRadius = size.minDimension * 0.34f
-            if (isActive || isConnecting) {
-                val r1 = baseRadius + (size.minDimension * 0.16f * pulse)
-                val r2 = baseRadius + (size.minDimension * 0.16f * ((pulse + 0.5f) % 1f))
-                drawCircle(
-                    color = palette.accent5.copy(alpha = (1f - pulse) * 0.45f),
-                    radius = r1
-                )
-                drawCircle(
-                    color = palette.primary20.copy(alpha = (1f - ((pulse + 0.5f) % 1f)) * 0.45f),
-                    radius = r2
-                )
-            }
-        }
-
-        Surface(
-            shape = CircleShape,
-            color = palette.accent5,
-            modifier = Modifier
-                .size(96.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(palette.accent5, palette.accent5)
-                    )
-                )
-                .clickable(onClick = onClick)
-                .testTag("voice_dj_orb_button")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                when {
-                    isConnecting -> {
-                        CircularProgressIndicator(
-                            color = palette.onAccent,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-                    isActive -> {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = "Voice session active",
-                            tint = palette.onAccent,
-                            modifier = Modifier.size(40.dp)
-                        )
-                    }
-                    else -> {
-                        Icon(
-                            imageVector = Icons.Rounded.Mic,
-                            contentDescription = "Start voice conversation",
-                            tint = palette.onAccent,
-                            modifier = Modifier.size(38.dp)
-                        )
-                    }
+private fun Resonance(active:Boolean, connecting:Boolean, content:@Composable ()->Unit) {
+    val phase = if(active || connecting) rememberInfiniteTransition(label="Live").animateFloat(
+        0f, (2*PI).toFloat(),infiniteRepeatable(tween(if(connecting) 1800 else 3200,
+            easing=LinearEasing),RepeatMode.Restart),label="Signal") else null
+    Box(Modifier.fillMaxWidth().height(222.dp),contentAlignment=Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val angle=phase?.value ?: 0f
+            val r=size.minDimension*.40f
+            val tau=2f*PI.toFloat()
+            drawCircle(Brush.radialGradient(listOf(Cyan.copy(.34f),Cyan.copy(.09f),Color.Transparent),
+                center=center,radius=r*1.25f),radius=r*1.25f)
+            val wave=Path()
+            for(i in 0..8) {
+                wave.reset()
+                for(j in 0..144) {
+                    val t=j/144f
+                    val a=t*tau
+                    val y=center.y+r*(.11f+.26f*sin(a*.5f).pow(2))*sin(a*3+angle+i*.23f)*sin(a*.5f)
+                    if(j==0) wave.moveTo(0f,y) else wave.lineTo(t*size.width,y)
                 }
+                drawPath(wave,Cyan.copy(.11f),style=Stroke(.85.dp.toPx()))
+            }
+            drawCircle(Void.copy(.82f),r*.93f)
+            repeat(15) { layer ->
+                wave.reset()
+                for(j in 0..144) {
+                    val t=tau*j/144
+                    val u=layer/14f
+                    val radius=r*(.76f+.17f*u + (.052f+if(active) .04f else 0f)*
+                        sin(3*t+angle+u*3.6f)+.044f*cos(5*t-angle*2+u*4))
+                    val x=center.x+radius*cos(t)
+                    val y=center.y+radius*sin(t)
+                    if(j==0) wave.moveTo(x,y) else wave.lineTo(x,y)
+                }
+                wave.close()
+                drawPath(wave,Cyan.copy(.18f+.44f*abs(2*layer/14f-1)),style=Stroke(.85.dp.toPx()))
+            }
+            repeat(72) { i ->
+                val a=tau*i/72+angle
+                val dir=Offset(cos(a),sin(a))
+                drawLine(Cyan.copy(if(i%6==0) .58f else .22f),center+dir*(r*1.13f),
+                    center+dir*(r*if(i%6==0) 1.19f else 1.15f),1.dp.toPx())
             }
         }
+        content()
     }
-}
-
-@Composable
-private fun voicePalette(): com.example.ui.theme.TometoPalette {
-    val theme=LocalTometoPalette.current
-    val blue=Color(0xFF20309A)
-    val red=Color(0xFFE0212B)
-    val ink=if(theme.isDark) Color.White else blue
-    val surface=if(theme.isDark) blue else Color.White
-    return theme.copy(surfaceElevated=surface,background50=surface,text15=ink,
-        textSecondary=ink,textMuted=ink.copy(.88f),primary20=ink,secondary10=ink.copy(.10f),
-        accent5=if(theme.isDark) Color.White else red,onAccent=if(theme.isDark) blue else Color.White)
 }

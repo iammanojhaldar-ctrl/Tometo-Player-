@@ -1,5 +1,8 @@
 package com.example
 
+import androidx.activity.compose.setContent
+import com.example.ai.VoiceSessionState
+import com.example.ui.screens.VoiceDjSheet
 import android.content.ComponentName
 import android.content.Intent
 import com.example.player.PlaybackService
@@ -172,5 +175,26 @@ class SearchEntryTest {
         }
         screen.onNodeWithTag("external_toggle").performClick()
         screen.onNodeWithTag("open_spotify").assertIsEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun livePanelControlsOnSmallScreen() {
+        val state = androidx.compose.runtime.mutableStateOf<VoiceSessionState>(VoiceSessionState.Idle)
+        var typed = false
+        screen.runOnUiThread {
+            screen.activity.setContent {
+                VoiceDjSheet(state.value, emptyList(), keyboard = { typed = true },
+                    hasKey = true, configureKey = {}, onStartVoiceSession = {},
+                    onStopVoiceSession = { state.value = VoiceSessionState.Idle }, onDismiss = {})
+            }
+        }
+        screen.onNodeWithText("Tap to talk").assertIsDisplayed()
+        screen.runOnIdle { state.value = VoiceSessionState.Active() }
+        screen.onNodeWithContentDescription("Mute").assertIsDisplayed()
+        screen.onNodeWithTag("voice_dj_stop_button").performScrollTo().assertIsDisplayed().performClick()
+        screen.onNodeWithText("Tap to talk").assertIsDisplayed()
+        screen.onNodeWithTag("type_to_tometo").performScrollTo().performClick()
+        screen.runOnIdle { check(typed) }
     }
 }
