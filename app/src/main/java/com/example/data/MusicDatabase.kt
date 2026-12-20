@@ -134,7 +134,7 @@ interface MusicDao {
 
     @Query("SELECT trackId FROM play_history ORDER BY playedAt DESC, trackId")
     fun observeHistoryIds(): Flow<List<String>>
-    @Query("SELECT * FROM play_history WHERE trackId GLOB 'yt_*' ORDER BY playedAt DESC, trackId LIMIT 200")
+    @Query("SELECT * FROM play_history WHERE trackId GLOB 'yt_*' ORDER BY playedAt DESC, trackId LIMIT 50")
     suspend fun cloudHistory(): List<PlayHistoryEntity>
 
     @Query("SELECT * FROM play_history ORDER BY playedAt DESC LIMIT 20")
