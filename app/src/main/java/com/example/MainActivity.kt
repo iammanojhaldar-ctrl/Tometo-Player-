@@ -1,5 +1,8 @@
 package com.example
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import com.example.ui.components.FamilySharingPanel
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -385,6 +388,9 @@ private fun TometoPlayerApp(
             }
         }
     }
+    // Animate only the incoming surface. Keeping two destinations alive duplicates media effects.
+    val entrance = remember(destination) { Animatable(0f) }
+    LaunchedEffect(entrance) { entrance.animateTo(1f,tween(210)) }
     val keyboardVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
     val live = voiceSessionState is com.example.ai.VoiceSessionState.Active ||
         voiceSessionState is com.example.ai.VoiceSessionState.Connecting
@@ -442,7 +448,11 @@ private fun TometoPlayerApp(
             val top=innerPadding.calculateTopPadding()
             val bottom=innerPadding.calculateBottomPadding()
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().drawWithContent {
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    val remaining=1f-entrance.value
+                    alpha=1f-.28f*remaining
+                    translationY=(if(destination==AppDestination.PLAYER) 18.dp else 7.dp).toPx()*remaining
+                }.drawWithContent {
                     if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
                         drawContent()
                         return@drawWithContent
@@ -480,9 +490,10 @@ private fun TometoPlayerApp(
                 AppDestination.HOME -> Discover(allTracks,recent,if(privateMode) emptyList() else counts,playbackState,
                     online,{ search("") },
                     homeList,bottom,viewModel::playTrack,
-                    { go(AppDestination.LIBRARY) },Modifier.padding(top=top),
+                    { viewModel.updateSearchQuery(""); viewModel.selectFilter(LibraryFilter.DEVICE)
+                        go(AppDestination.LIBRARY); triggerScanDevice() },Modifier.padding(top=top),
                     onResume = viewModel::resumeTrack,
-                    onBrowseImports = { viewModel.selectFilter(LibraryFilter.IMPORTED); go(AppDestination.LIBRARY) })
+                    onBrowseImports = { viewModel.updateSearchQuery(""); viewModel.selectFilter(LibraryFilter.IMPORTED); go(AppDestination.LIBRARY) })
                 AppDestination.PLAYER -> {
                     NowPlayingScreen(
                         playbackState = playbackState,
@@ -638,7 +649,7 @@ private fun TometoPlayerApp(
     trackForPlaylistPicker?.let { track ->
         AddToPlaylistSheet(
             track = track,
-            playlists = playlists,
+            playlists = playlists.filterNot { it.id in pendingDeletes },
             onSelectPlaylist = { playlistId ->
                 viewModel.addTrackToPlaylist(playlistId, track)
                 trackForPlaylistPicker = null

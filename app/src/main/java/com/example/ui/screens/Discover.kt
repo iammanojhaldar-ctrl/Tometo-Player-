@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -97,6 +99,7 @@ internal fun shelves(tracks: List<Track>, recent: List<Track>, popular: List<Tra
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun Discover(
     tracks: List<Track>,
     recent: List<Track>,
@@ -151,9 +154,9 @@ fun Discover(
                         }, color = p.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                         Spacer(Modifier.height(19.dp))
                         if (online && mix.isEmpty()) Button(openOnline) { Text("Search YouTube") }
-                        if (mix.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (mix.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                             Button(onClick = { onPlay(mix.first(), mix) },
-                                modifier = Modifier.heightIn(min = 46.dp).testTag("play_daily_mix"),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("play_daily_mix"),
                                 colors = ButtonDefaults.buttonColors(containerColor = p.accent5, contentColor = p.onAccent),
                                 contentPadding = PaddingValues(horizontal = 10.dp)) {
                                 Icon(Icons.Rounded.PlayArrow, null, Modifier.size(22.dp))
@@ -163,7 +166,7 @@ fun Discover(
                             if (mix.size > 1) TextButton(onClick = {
                                 val song = mix.filterNot { it.id == state.currentTrack?.id }.ifEmpty { mix }.random()
                                 onPlay(song, mix)
-                            }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.testTag("surprise")) {
+                            }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.heightIn(min=48.dp).testTag("surprise")) {
                                 Text("Surprise me", color = p.text15)
                             }
                         }

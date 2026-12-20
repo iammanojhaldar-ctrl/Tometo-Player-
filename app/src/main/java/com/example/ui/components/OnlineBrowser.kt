@@ -98,10 +98,10 @@ internal fun OnlineBrowser(
                 Text("Search in another app (" + services.joinToString() + ")", Modifier.weight(1f), color = palette.text15)
                 Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, "External search")
             }
-            if (expanded) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (parsed?.service != Service.SPOTIFY) SourceButton("YouTube Music", true, Modifier.weight(1.4f), "open_youtube") { launch(Service.YOUTUBE) }
-                if (parsed?.service != Service.YOUTUBE) SourceButton("Spotify", true, Modifier.weight(1f), "open_spotify") { launch(Service.SPOTIFY) }
-                if (pipe && parsed?.service != Service.SPOTIFY) SourceButton("NewPipe", true, Modifier.weight(1f), "open_newpipe") { launch(null) }
+            if (expanded) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (parsed?.service != Service.SPOTIFY) SourceButton("YouTube Music", true, Modifier.fillMaxWidth(), "open_youtube") { launch(Service.YOUTUBE) }
+                if (parsed?.service != Service.YOUTUBE) SourceButton("Spotify", true, Modifier.fillMaxWidth(), "open_spotify") { launch(Service.SPOTIFY) }
+                if (pipe && parsed?.service != Service.SPOTIFY) SourceButton("NewPipe", true, Modifier.fillMaxWidth(), "open_newpipe") { launch(null) }
             }
             if (message.isNotEmpty()) Text(message, color = palette.textSecondary)
         }
@@ -232,7 +232,7 @@ internal fun YouTubePanel(
         }
     }
 
-        LaunchedEffect(query, startSearch) {
+    LaunchedEffect(query, startSearch) {
             if (video == null && query.isNotBlank() && !hasSearched) {
                 if (!startSearch) kotlinx.coroutines.delay(750)
                 if (!hasSearched && results.isEmpty() && message.isEmpty() && !busy) {

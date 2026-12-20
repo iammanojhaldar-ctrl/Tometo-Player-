@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -157,7 +159,7 @@ fun NowPlayingScreen(
                     // Electric Blue Heart (#0066FF inside --heartBed circle)
                     IconButton(
                         onClick = {onToggleFavorite(track)},
-                        modifier = Modifier.testTag("deck_favorite_button")
+                        modifier = Modifier.semantics { stateDescription=if(track.isFavorite) "Liked" else "Not liked" }.testTag("deck_favorite_button")
                     ) {
                         Box(
                             modifier = Modifier
@@ -172,7 +174,7 @@ fun NowPlayingScreen(
                                 } else {
                                     Icons.Rounded.FavoriteBorder
                                 },
-                                contentDescription = stringResource(R.string.action_favorite),
+                                contentDescription = if(track.isFavorite) "Unlike" else "Like",
                                 tint = palette.heart,
                                 modifier = Modifier.size(21.dp)
                             )

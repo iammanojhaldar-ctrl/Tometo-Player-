@@ -44,12 +44,36 @@ class SearchEntryTest {
         screen.onNodeWithTag("discover").assertIsDisplayed()
     }
 
+    @Test fun playlistMenuRenameAndUndo() {
+        screen.onNodeWithTag("nav_library_button").performClick()
+        screen.onNodeWithTag("library_tab_playlists").performClick()
+        screen.onNodeWithTag("create_playlist_button").performClick()
+        screen.onNodeWithTag("playlist_name_input").performTextReplacement("Amber")
+        screen.onNodeWithTag("confirm_create_playlist").performClick()
+        fun options(name:String) {
+            screen.waitUntil(5000) { screen.onAllNodesWithContentDescription("Options for "+name).fetchSemanticsNodes().isNotEmpty() }
+            screen.onNodeWithContentDescription("Options for "+name).performClick()
+        }
+        options("Amber")
+        screen.onNodeWithText("Rename").performClick()
+        screen.onNodeWithTag("playlist_name_input").performTextReplacement("Night drive")
+        screen.onNodeWithTag("confirm_create_playlist").performClick()
+        options("Night drive")
+        screen.onNodeWithText("Delete").performClick()
+        screen.onNodeWithTag("confirm_delete_playlist").performClick()
+        screen.onNodeWithText("Undo").performClick()
+        screen.onNodeWithText("Night drive").assertExists()
+    }
+
     @Test fun guestSurvivesRecreationAndCanReturnToEmail() {
         screen.activityRule.scenario.recreate()
         screen.onNodeWithTag("discover").assertIsDisplayed()
         screen.onNodeWithTag("top_bar_settings_button").performClick()
         screen.onNodeWithText("Sign in with email").performScrollTo().performClick()
         screen.onNodeWithTag("account_submit").assertIsNotEnabled()
+        screen.onNodeWithTag("password_visibility").performClick()
+        screen.onNodeWithContentDescription("Hide password").assertExists()
+        screen.onNodeWithTag("password_visibility").performClick()
         screen.onNodeWithText("Forgot password?").performScrollTo().performClick()
         screen.onNodeWithTag("account_password").assertDoesNotExist()
         screen.onNodeWithTag("account_email").performTextReplacement("guest@example.org")

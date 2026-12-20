@@ -474,6 +474,7 @@ internal fun localChat(q:String,previous:String?,find:(String)->Unit):String? {
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,find:(String)->Unit) {
     val messages=hub.messages
     var input by remember { mutableStateOf("") }
@@ -550,7 +551,7 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
     Column(Modifier.fillMaxSize().testTag("pet_chat").liquid(palette,26.dp)
         .background(Brush.verticalGradient(listOf(field.copy(.78f),field.copy(.62f),field.copy(.84f))))
         .padding(12.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             FilterChip(selected=hub.activeProvider=="gemini",onClick={hub.selectProvider("gemini")},label={Text("Gemini")},enabled=job==null)
             FilterChip(selected=hub.activeProvider=="openrouter",onClick={hub.selectProvider("openrouter")},label={Text("OpenRouter")},enabled=job==null)
         }

@@ -24,6 +24,15 @@ class LayoutTest {
     private val song=testSongs.first().copy(durationMs=100000)
     private val state=PlaybackUiState(currentTrack=song,queue=listOf(song),durationMs=100000)
 
+    @Test fun disabledNextWhenNoSuccessor() {
+        screen.setContent {
+            TometoMusicTheme {
+                NowPlayingScreen(state,PaddingValues(0.dp),{},{},{},{},{},{},{},{},{})
+            }
+        }
+        screen.onNodeWithTag("stage_next_button").performScrollTo().assertIsNotEnabled()
+    }
+
     @Test fun seekAndTransport() {
         var position=0L
         val actions=mutableListOf<String>()

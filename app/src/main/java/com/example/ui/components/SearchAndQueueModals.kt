@@ -99,7 +99,7 @@ fun SearchScreen(
             TometoChat(hub, handleAction, playRequest, findSong)
         } else {
             OutlinedTextField(query, onQueryChange, singleLine = true, shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth().testTag("online_query"),
+                modifier = Modifier.fillMaxWidth().liquid(p,24.dp).testTag("online_query"),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = {
                     if (query.isNotBlank() && !com.example.sources.MusicLinks.looksLikeLink(query)) findSong(query)

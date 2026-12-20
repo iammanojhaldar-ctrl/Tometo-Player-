@@ -160,7 +160,7 @@ fun VoiceDjSheet(
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = sheetState,
-        containerColor = Void, contentColor = Color.White,
+        containerColor = Void.copy(alpha=.92f), contentColor = Color.White,
         scrimColor = Void.copy(.72f), dragHandle = null,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     ) {
@@ -174,8 +174,7 @@ fun VoiceDjSheet(
                 verticalAlignment=Alignment.CenterVertically) {
                 Icon(Icons.Rounded.GraphicEq,null,Modifier.size(26.dp),tint=Cyan)
                 Spacer(Modifier.width(10.dp))
-                Text("Tometo Live",fontSize=21.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
-                Spacer(Modifier.weight(1f))
+                Text("Tometo Live",modifier=Modifier.weight(1f),maxLines=2,fontSize=21.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
                 IconButton(onDismiss,Modifier.testTag("voice_dj_close_button")
                     .background(Color.White.copy(.065f),CircleShape)) {
                     if(active || connecting) Icon(Icons.Rounded.KeyboardArrowDown,"Minimize Live",tint=Color.White)

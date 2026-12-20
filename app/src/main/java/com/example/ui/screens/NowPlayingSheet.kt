@@ -1,4 +1,5 @@
 package com.example.ui.screens
+import com.example.ui.components.liquid
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 
@@ -96,8 +97,8 @@ fun AudioToolsSheet(
     val palette = LocalTometoPalette.current
 
     var showEqSheet by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest=onDismiss,containerColor=palette.surfaceElevated) {
-        Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    ModalBottomSheet(onDismissRequest=onDismiss,containerColor=palette.surfaceElevated.copy(.92f)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp).liquid(palette,24.dp).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text("Audio tools",style=MaterialTheme.typography.headlineSmall,color=palette.text15)
             val speeds=listOf(.75f,1f,1.25f,1.5f)
             TextButton({onSetSpeed(speeds[(speeds.indexOf(playbackState.playbackSpeed)+1)%speeds.size])}) {
