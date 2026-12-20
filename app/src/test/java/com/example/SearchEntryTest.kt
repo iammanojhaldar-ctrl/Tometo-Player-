@@ -122,6 +122,17 @@ class SearchEntryTest {
         screen.onNodeWithTag("identify_music").assertDoesNotExist()
     }
 
+    @Test fun openRouterWithoutKeyNamesTheSelectedProvider() {
+        screen.onNodeWithTag("top_bar_tometo").performClick()
+        screen.onNodeWithText("OpenRouter").performClick()
+        try {
+            screen.onNodeWithTag("tometo_chat").performTextReplacement("hi")
+            awaitSend()
+            waitReply("OpenRouter API key")
+            screen.onNodeWithTag("online_query").assertDoesNotExist()
+        } finally { screen.onNodeWithText("Gemini").performClick() }
+    }
+
     @Test fun chatWithoutKeyExplainsSetupAndDoesNotRunCommands() {
         screen.onNodeWithTag("top_bar_tometo").performClick()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("Gaan khojo")

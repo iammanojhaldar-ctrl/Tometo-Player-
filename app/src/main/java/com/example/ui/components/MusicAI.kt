@@ -498,7 +498,8 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
         val model=hub.openRouterModel
         hub.submit(q) { prior,previous ->
                 val answer=when {
-                    key.isBlank() -> "Add a key for your selected AI provider in Settings."
+                    key.isBlank() -> if (provider == "openrouter") "Add your OpenRouter API key in Settings → AI Providers."
+                        else "Add your Gemini API key in Settings → AI Providers."
                     else -> {
                         val status=action("help")
                         val response=withTimeoutOrNull(26000) {
