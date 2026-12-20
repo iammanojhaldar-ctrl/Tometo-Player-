@@ -90,6 +90,9 @@ class VoiceDjManager(private val scope: CoroutineScope, private val bridge: Voic
             catch (e: Exception) {
                 val message = e.message.orEmpty()
                 fail(when {
+                    message == "Live session ended" -> "Live session ended. Tap retry to reconnect."
+                    message == "HTTP 0" || e is java.io.IOException -> "Network interrupted. Check your connection and retry."
+                    e is SecurityException -> "Microphone access denied. Allow it in App settings."
                     message.contains("HTTP 401") || message.contains("HTTP 403") -> "Google rejected this API key or Live access."
                     message.contains("HTTP 429") -> "Gemini quota reached. Try again later."
                     message == "No Live model" -> "No Gemini Live model is available for this key."

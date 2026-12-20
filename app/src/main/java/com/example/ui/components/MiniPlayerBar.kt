@@ -32,10 +32,20 @@ import android.os.Build
 
 @Composable
 fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Unit,
-              onSettings: () -> Unit, find:(String)->Unit, track:Track?, options:(Track)->Unit) {
+              onSettings: () -> Unit, openAssistant:()->Unit, live:Boolean, track:Track?, options:(Track)->Unit) {
     val p=LocalTometoPalette.current
     Row(Modifier.fillMaxWidth().statusBarsPadding().height(66.dp).padding(horizontal=12.dp),
         verticalAlignment=Alignment.CenterVertically) {
+        val assistant: @Composable () -> Unit = {
+            IconButton(openAssistant,Modifier.testTag("top_bar_tometo")
+                .background(if(live) p.accent5.copy(.16f) else Color.Transparent,CircleShape)) {
+                when {
+                    live -> Icon(Icons.Rounded.GraphicEq,"Live controls",tint=p.accent5)
+                    destination==AppDestination.TOMETO -> Icon(Icons.Rounded.Mic,"Voice",tint=p.accent5)
+                    else -> Icon(Icons.Rounded.ChatBubbleOutline,"Tometo AI",tint=p.accent5)
+                }
+            }
+        }
         if(destination==AppDestination.PLAYER) {
             IconButton(onBack,Modifier.testTag("collapse_player")) {Icon(Icons.Rounded.KeyboardArrowDown,"Close player",tint=p.text15)}
             val source=when(track?.sourceType) {
@@ -44,18 +54,21 @@ fun AppHeader(destination: AppDestination, onHome: () -> Unit, onBack: () -> Uni
                 else -> "Library"
             }
             Text("Playing from $source",Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Center,color=p.text15)
+            assistant()
             if(track!=null) IconButton({options(track)}) {Icon(Icons.Rounded.MoreVert,"More options",tint=p.text15)}
         } else {
             Row(Modifier.weight(1f).clickable(onClick=onHome),verticalAlignment=Alignment.CenterVertically) {
                 TometoBrandLogo(tint=p.accent5,modifier=Modifier.size(31.dp))
                 Spacer(Modifier.width(7.dp))
                 Text(when(destination) {
+                    AppDestination.SEARCH -> "Search"
+                    AppDestination.TOMETO -> "Tometo AI"
                     AppDestination.LIBRARY -> "Library"
                     else -> "Tometo Music"
                 },fontSize=if(LocalConfiguration.current.screenWidthDp<372) 17.sp else 20.sp,
                     fontWeight=FontWeight.Bold,color=p.text15,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
-            com.example.recognition.Identify(find)
+            assistant()
             IconButton(onSettings,Modifier.testTag("top_bar_settings_button")) {Icon(Icons.Rounded.Settings,"Settings",tint=p.text15)}
         }
     }
@@ -129,8 +142,7 @@ fun FloatingDock(destination: AppDestination, backdrop: GraphicsLayer, state:Pla
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                     listOf(Triple("Home",Icons.Rounded.Home,AppDestination.HOME),
                         Triple("Search",Icons.Rounded.Search,AppDestination.SEARCH),
-                        Triple("Library",Icons.Rounded.LibraryMusic,AppDestination.LIBRARY),
-                        Triple("Tometo",Icons.Rounded.ChatBubbleOutline,AppDestination.TOMETO)).forEach { (name,icon,route) ->
+                        Triple("Library",Icons.Rounded.LibraryMusic,AppDestination.LIBRARY)).forEach { (name,icon,route) ->
                         val active=route==destination
                         val ink=if(active) p.accent5 else p.textSecondary
                         Column(Modifier.weight(1f).heightIn(min=54.dp).clip(RoundedCornerShape(24.dp))

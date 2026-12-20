@@ -105,7 +105,6 @@ fun NowPlayingScreen(
     onCycleRepeat: () -> Unit,
     onToggleFavorite: (Track) -> Unit,
     onTimer:(Int?)->Unit,
-    onOpenAiSearch: () -> Unit,
     onOpenQueue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -314,7 +313,7 @@ fun NowPlayingScreen(
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                 if(playbackState.queue.isNotEmpty()) TextButton(onOpenQueue){Text("Queue")}
                 TextButton({timer=true}){Text(playbackState.sleepTimerRemainingMs?.let { "${(it+59999)/60000}m" } ?: "Sleep Timer")}
-                TextButton(onOpenAiSearch){Text("Tometo AI")}
+
             }
             }
         }

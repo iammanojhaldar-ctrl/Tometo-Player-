@@ -386,7 +386,10 @@ class TometoPlayerViewModel(application: Application) : AndroidViewModel(applica
         playerController.connect()
         viewModelScope.launch {
             voiceSessionState.collect { state ->
-                if (state is VoiceSessionState.Error) closeLiveService()
+                if (state is VoiceSessionState.Error) {
+                    closeLiveService()
+                    _statusBanner.value = state.message
+                }
                 if (state is VoiceSessionState.Error && wasPlayingBeforeVoice) {
                     wasPlayingBeforeVoice = false
                     playerController.resume()

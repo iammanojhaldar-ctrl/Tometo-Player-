@@ -50,10 +50,10 @@ class SearchEntryTest {
         screen.onNodeWithTag("library_tab_history").performClick()
         screen.onNodeWithTag("library_tab_tracks").performClick()
         screen.onNodeWithTag("nav_home_button").performClick()
-        screen.onNodeWithTag("tomato_mascot_button").performClick()
+        screen.onNodeWithTag("top_bar_tometo").performClick()
         screen.onNodeWithTag("tometo_chat").assertIsDisplayed()
         screen.onNodeWithTag("nav_home_button").performClick()
-        screen.onNodeWithTag("identify_music").assertIsDisplayed()
+        screen.onNodeWithTag("identify_music").assertDoesNotExist()
         screen.onNodeWithTag("top_bar_settings_button").performClick()
         screen.onNodeWithTag("settings_theme_light").performScrollTo().performClick()
         screen.onNodeWithTag("settings_theme_dark").performScrollTo().performClick()
@@ -72,19 +72,21 @@ class SearchEntryTest {
     }
 
     @Test fun keyboardAndRecognitionAreReachable() {
+        screen.onNodeWithTag("nav_tometo_button").assertDoesNotExist()
         screen.onNodeWithTag("nav_search_button").performClick()
-        screen.onNodeWithTag("nav_tometo_button").performClick()
+        screen.onNodeWithTag("identify_music").assertIsDisplayed().assertIsEnabled()
+        screen.onNodeWithTag("top_bar_tometo").performClick()
         screen.onNodeWithTag("diagnose").assertDoesNotExist()
         screen.onNodeWithTag("chat_play").assertDoesNotExist()
         screen.onNodeWithTag("search_modal_ai_action_button").assertDoesNotExist()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("পরের গান")
         awaitSend()
         screen.onNodeWithTag("chat_reply").assertIsDisplayed()
-        screen.onNodeWithTag("identify_music").assertIsDisplayed().assertIsEnabled()
+        screen.onNodeWithTag("identify_music").assertDoesNotExist()
     }
 
     @Test fun chatWithoutKeyExplainsSetupAndDoesNotRunCommands() {
-        screen.onNodeWithTag("nav_tometo_button").performClick()
+        screen.onNodeWithTag("top_bar_tometo").performClick()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("Gaan khojo")
         awaitSend()
         waitReply("Gemini API key")
@@ -114,12 +116,12 @@ class SearchEntryTest {
     }
 
     @Test fun chatPersistsAcrossTabsAndDiagnosticsAreReachable() {
-        screen.onNodeWithTag("nav_tometo_button").performClick()
+        screen.onNodeWithTag("top_bar_tometo").performClick()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("hi")
         awaitSend()
         waitReply("Gemini API key")
         screen.onNodeWithTag("nav_search_button").performClick()
-        screen.onNodeWithTag("nav_tometo_button").performClick()
+        screen.onNodeWithTag("top_bar_tometo").performClick()
         waitReply("Gemini API key")
         screen.onNodeWithTag("nav_home_button").performClick()
         screen.onNodeWithTag("top_bar_settings_button").performClick()
@@ -128,12 +130,12 @@ class SearchEntryTest {
         screen.onNodeWithTag("delete_chat_history").performScrollTo().performClick()
         screen.onNodeWithTag("confirm_delete_chat").performClick()
         screen.onNodeWithTag("settings_close_button").performScrollTo().performClick()
-        screen.onNodeWithTag("nav_tometo_button").performClick()
+        screen.onNodeWithTag("top_bar_tometo").performClick()
         screen.waitUntil(10000){screen.onAllNodesWithTag("chat_reply").fetchSemanticsNodes().isEmpty()}
     }
 
     @Test fun privateChatDoesNotReplaceSavedConversation() {
-        screen.onNodeWithTag("nav_tometo_button").performClick()
+        screen.onNodeWithTag("top_bar_tometo").performClick()
         screen.onNodeWithTag("tometo_chat").performTextReplacement("hi")
         awaitSend()
         waitReply("Gemini API key")
@@ -142,7 +144,7 @@ class SearchEntryTest {
             screen.onNodeWithTag("top_bar_settings_button").performClick()
             screen.onNodeWithTag("Private listening").performScrollTo().performClick()
             screen.onNodeWithTag("settings_close_button").performScrollTo().performClick()
-            screen.onNodeWithTag("nav_tometo_button").performClick()
+            screen.onNodeWithTag("top_bar_tometo").performClick()
         }
         changePrivacy()
         screen.onNodeWithTag("chat_reply").assertDoesNotExist()
@@ -182,16 +184,21 @@ class SearchEntryTest {
     fun livePanelControlsOnSmallScreen() {
         val state = androidx.compose.runtime.mutableStateOf<VoiceSessionState>(VoiceSessionState.Idle)
         var typed = false
+        var minimized = false
         screen.runOnUiThread {
             screen.activity.setContent {
                 VoiceDjSheet(state.value, emptyList(), keyboard = { typed = true },
                     hasKey = true, configureKey = {}, onStartVoiceSession = {},
-                    onStopVoiceSession = { state.value = VoiceSessionState.Idle }, onDismiss = {})
+                    onStopVoiceSession = { state.value = VoiceSessionState.Idle }, onDismiss = { minimized = true })
             }
         }
         screen.onNodeWithText("Tap to talk").assertIsDisplayed()
         screen.runOnIdle { state.value = VoiceSessionState.Active() }
         screen.onNodeWithContentDescription("Mute").assertIsDisplayed()
+        screen.onNodeWithContentDescription("Minimize Live").performClick()
+        screen.runOnIdle { check(minimized && state.value is VoiceSessionState.Active) }
+        screen.onNodeWithTag("type_to_tometo").performScrollTo().performClick()
+        screen.runOnIdle { check(typed && state.value is VoiceSessionState.Active) }
         screen.onNodeWithTag("voice_dj_stop_button").performScrollTo().assertIsDisplayed().performClick()
         screen.onNodeWithText("Tap to talk").assertIsDisplayed()
         screen.onNodeWithTag("type_to_tometo").performScrollTo().performClick()

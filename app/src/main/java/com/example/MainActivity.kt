@@ -229,7 +229,6 @@ private fun TometoPlayerApp(
         viewModel.pendingSearch.collect { song ->
             if(song!=null) {
                 viewModel.pendingSearch.value=null
-                viewModel.stopVoiceDj()
                 showVoiceDj=false
                 showSettingsHub=false
                 modalQuery=song
@@ -341,7 +340,6 @@ private fun TometoPlayerApp(
                 "pet_on","pet_off" -> {showPet=cmd=="pet_on";profile.edit().putBoolean("pet",showPet).apply()}
                 "roam_on","roam_off" -> {roam=cmd=="roam_on";profile.edit().putBoolean("roam",roam).apply()}
                 else -> {
-                    viewModel.stopVoiceDj()
                     showVoiceDj=false;showSettingsHub=false;showNowPlayingTools=false
                     when(cmd) {
                         "home" -> go(AppDestination.HOME)
@@ -360,7 +358,8 @@ private fun TometoPlayerApp(
         }
     }
     val keyboardVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)>0
-    val ownHeader = destination == AppDestination.TOMETO || destination == AppDestination.SEARCH
+    val live = voiceSessionState is com.example.ai.VoiceSessionState.Active ||
+        voiceSessionState is com.example.ai.VoiceSessionState.Connecting
     val backdrop = rememberGraphicsLayer()
     val search: (String) -> Unit = { q ->
         modalQuery=q
@@ -393,8 +392,7 @@ private fun TometoPlayerApp(
                     }
                 }
             },
-            // Reserve header space only for screens that share the app bar.
-            topBar = { Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(if(!ownHeader)66.dp else 0.dp)) },
+            topBar = { Spacer(Modifier.fillMaxWidth().statusBarsPadding().height(66.dp)) },
             bottomBar = {
                 if(destination!=AppDestination.PLAYER) FloatingDock(destination,backdrop,
                     playbackState,
@@ -432,7 +430,7 @@ private fun TometoPlayerApp(
                                 onToggleFavorite = viewModel::toggleFavorite,
                                 onAddToQueue = viewModel::addToQueueNext,
                                 onAddToPlaylist = { trackForPlaylistPicker = it },
-                                onOpenVoiceDj = { showVoiceDj = true },
+                                live = live,
                                 recent = recent,
                                 onExternalPlayback = viewModel::pauseForHandoff,
                                 getCachedSearch = viewModel::getCachedYouTubeSearch,
@@ -457,7 +455,6 @@ private fun TometoPlayerApp(
                         onToggleShuffle = viewModel::toggleShuffle,
                         onCycleRepeat = viewModel::cycleRepeatMode,
                         onToggleFavorite = viewModel::toggleFavorite,
-                        onOpenAiSearch = { go(AppDestination.TOMETO) },
                         onOpenQueue = { showQueueSheet = true },
                         modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
                     )
@@ -498,11 +495,14 @@ private fun TometoPlayerApp(
                 }
                     }
                 }
-                if(!ownHeader) {
+                Box(Modifier.fillMaxWidth()) {
                     AppHeader(destination,{go(AppDestination.HOME)},{go(beforePlayer)},
-                        {openHub=false;showSettingsHub=true},viewModel::searchSong,playbackState.currentTrack,{optionsTrack=it})
+                        {openHub=false;showSettingsHub=true}, {
+                            if (live || destination == AppDestination.TOMETO) showVoiceDj=true
+                            else go(AppDestination.TOMETO)
+                        },live,playbackState.currentTrack,{optionsTrack=it})
                     if(showPet && onCover && !showNowPlayingTools) {
-                        PetLayer(playbackState,true,roam,top,bottom,resetPet,false) { go(AppDestination.TOMETO) }
+                        PetLayer(playbackState,true,roam,top,bottom,resetPet,false)
                     }
                 }
             }
@@ -522,7 +522,7 @@ private fun TometoPlayerApp(
 
     if (showSettingsHub) {
         SettingsHubSheet(
-            account={ AccountPanel(viewModel.cloud,hub) },hub=hub,openHub=openHub,diagnostic={viewModel.diagnosticsForSettings()},useSearch={showSettingsHub=false;go(AppDestination.TOMETO)},
+            account={ AccountPanel(viewModel.cloud,hub) },hub=hub,openHub=openHub,diagnostic={viewModel.diagnosticsForSettings()},
             selectedPaletteId = selectedPaletteId,
             activePalette = activePalette,
             isScanningDevice = isScanningDevice,
@@ -532,7 +532,6 @@ private fun TometoPlayerApp(
             privateMode=privateMode,onPrivate=viewModel::setPrivate,
             roaming=roam,onRoaming={roam=it;profile.edit().putBoolean("roam",it).apply()},
             showPet=showPet,onPet={showPet=it;profile.edit().putBoolean("pet",it).apply()},
-            onOpenVoiceDj = { showVoiceDj = true },
             onOpenSearchOnline = { showSettingsHub = false; go(AppDestination.SEARCH) },
             onOpenNowPlayingTools = { showNowPlayingTools = true },
             onScanDeviceMusic = triggerScanDevice,
@@ -576,7 +575,6 @@ private fun TometoPlayerApp(
         }
         VoiceDjSheet(
             keyboard = {
-                viewModel.stopVoiceDj()
                 showVoiceDj=false
                 go(AppDestination.TOMETO)
             },
@@ -591,7 +589,6 @@ private fun TometoPlayerApp(
             },
             onStopVoiceSession = viewModel::stopVoiceDj,
             onDismiss = {
-                viewModel.stopVoiceDj()
                 showVoiceDj = false
             }
         )

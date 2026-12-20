@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Refresh
@@ -167,7 +168,8 @@ fun VoiceDjSheet(
                 Spacer(Modifier.weight(1f))
                 IconButton(onDismiss,Modifier.testTag("voice_dj_close_button")
                     .background(Color.White.copy(.065f),CircleShape)) {
-                    Icon(Icons.Rounded.Close,if(active || connecting) "End and close" else "Close",tint=Color.White)
+                    if(active || connecting) Icon(Icons.Rounded.KeyboardArrowDown,"Minimize Live",tint=Color.White)
+                    else Icon(Icons.Rounded.Close,"Close",tint=Color.White)
                 }
             }
             Resonance(active && !muted,connecting) {

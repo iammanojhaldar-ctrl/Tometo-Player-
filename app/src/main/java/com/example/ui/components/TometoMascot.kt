@@ -207,18 +207,18 @@ fun TometoMascotButton(
         }
     }
     val paths = remember { TomatoVectorPaths() }
-    val tomatoContentDesc = stringResource(R.string.action_tomato_pick)
+    val tomatoContentDesc = if (sleeping) stringResource(R.string.action_tomato_pick) else "Tometo mascot"
 
     Box(
         modifier = modifier
             .size(buttonSize)
             .semantics { contentDescription = tomatoContentDesc }
-            .clickable(
+            .then(if (!sleeping) Modifier else Modifier.clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(bounded = false, color = palette.tomato),
                 role = Role.Button,
                 onClick = onClick
-            )
+            ))
             .testTag("tomato_mascot_button"),
         contentAlignment = Alignment.Center
     ) {

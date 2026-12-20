@@ -87,7 +87,7 @@ fun SearchScreen(
     onToggleFavorite: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
-    onOpenVoiceDj: () -> Unit,
+    live: Boolean,
     recent: List<Track>,
     onExternalPlayback: () -> Unit,
     getCachedSearch: (String) -> Pair<List<Track>, String>? = { null },
@@ -95,13 +95,8 @@ fun SearchScreen(
 ) {
     val p = LocalTometoPalette.current
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (ai) "🍅 Tometo AI" else "Search", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
-                fontSize = if (ai) 19.sp else 24.sp, color = p.text15)
-            if (ai) com.example.recognition.Identify(findSong, true)
-        }
         if (ai) {
-            TometoChat(hub, handleAction, playRequest, findSong, onOpenVoiceDj)
+            TometoChat(hub, handleAction, playRequest, findSong)
         } else {
             OutlinedTextField(query, onQueryChange, singleLine = true, shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth().testTag("online_query"),
@@ -113,7 +108,7 @@ fun SearchScreen(
                 trailingIcon = {
                     Row {
                         if (query.isNotEmpty()) IconButton({ onQueryChange("") }) { Icon(Icons.Rounded.Close, "Clear") }
-                        com.example.recognition.Identify(findSong)
+                        com.example.recognition.Identify(findSong, live)
                     }
                 })
             OnlineBrowser(

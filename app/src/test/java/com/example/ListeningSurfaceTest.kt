@@ -55,16 +55,16 @@ class ListeningSurfaceTest {
                         Discover(testSongs,emptyList(),emptyList(),state,true,{},
                             rememberLazyListState(),150.dp,{t,_->chosen=t},{},Modifier.padding(top=66.dp))
                     }
-                    AppHeader(AppDestination.HOME,{}, {}, {},{},state.currentTrack,{})
+                    AppHeader(AppDestination.HOME,{}, {}, {},{},false,state.currentTrack,{})
                     Box(Modifier.align(Alignment.BottomCenter)) {
                         FloatingDock(AppDestination.HOME,layer,state,{},{},{},{})
                     }
-                    PetLayer(state,true,false,66.dp,150.dp,0){}
+                    PetLayer(state,true,false,66.dp,150.dp,0)
                 }
             }
         }
         screen.onNodeWithTag("tomato_mascot_button").assertIsDisplayed()
-        screen.onNodeWithTag("nav_tometo_button").assertIsDisplayed()
+        screen.onNodeWithTag("top_bar_tometo").assertIsDisplayed()
         capture("dark")
         screen.onNodeWithTag("top_bar_theme_toggle").assertDoesNotExist()
         screen.runOnIdle {isDark=false}

@@ -76,7 +76,6 @@ fun SettingsHubSheet(
     hub:MusicAI,
     openHub:Boolean,
     diagnostic:()->String,
-    useSearch:()->Unit,
     selectedPaletteId: String,
     activePalette: TometoPalette,
     isScanningDevice: Boolean,
@@ -89,7 +88,6 @@ fun SettingsHubSheet(
     onRoaming: (Boolean) -> Unit,
     showPet: Boolean,
     onPet: (Boolean) -> Unit,
-    onOpenVoiceDj: () -> Unit,
     onOpenSearchOnline: () -> Unit,
     onOpenNowPlayingTools: () -> Unit,
     onScanDeviceMusic: () -> Unit,
@@ -264,7 +262,7 @@ fun SettingsHubSheet(
                     }
 
                     Text("Tometo",style=MaterialTheme.typography.titleMedium,color=palette.text15)
-                    PreferenceSwitch("Show Tometo","Tap to chat or drag to move.",showPet,onPet)
+                    PreferenceSwitch("Show Tometo","Tap to wake or drag to move.",showPet,onPet)
                     if(showPet) PreferenceSwitch("Roam freely","Rest in place when turned off.",roaming,onRoaming)
                     account()
                     PreferenceSwitch("Private listening","Hide listening and chat history; do not save new plays or chats.",privateMode,onPrivate)
@@ -446,8 +444,6 @@ fun SettingsHubSheet(
 
                 SettingsModalPage.MULTI_AI_HUB -> {
                     GeminiKeyEditor(hub)
-                    if(hub.key.isNotBlank()) Button(onClick=useSearch,modifier=Modifier.fillMaxWidth()) { Text("Open Tometo") }
-                    if(hub.key.isNotBlank()) TextButton(onClick={onDismiss();onOpenVoiceDj()}) {Text("Talk to Tometo")}
                 }
             }
         }

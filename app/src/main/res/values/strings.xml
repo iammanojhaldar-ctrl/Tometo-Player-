@@ -9,7 +9,7 @@
     <string name="action_ai_search">Tometo</string>
     <string name="action_settings">Settings &amp; Tometo</string>
     <string name="action_colour_studio">Appearance</string>
-    <string name="action_tomato_pick">Talk to Tometo</string>
+    <string name="action_tomato_pick">Wake Tometo</string>
     <string name="action_scan_device_music">Scan Device Audio</string>
     <string name="action_import_audio">Import Audio Files</string>
     <string name="action_play">Play</string>

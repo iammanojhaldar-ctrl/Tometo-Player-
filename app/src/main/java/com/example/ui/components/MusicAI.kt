@@ -407,7 +407,7 @@ internal fun localChat(q:String,previous:String?,find:(String)->Unit):String? {
 }
 
 @Composable
-fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,find:(String)->Unit,voice:()->Unit) {
+fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,find:(String)->Unit) {
     val messages=hub.messages
     var input by remember { mutableStateOf("") }
     val job=hub.job
@@ -484,9 +484,6 @@ fun TometoChat(hub:MusicAI,action:(String)->String,play:suspend(String)->String,
                 modifier=Modifier.weight(1f).testTag("tometo_chat"),
                 keyboardOptions=KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Send),
                 keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSend={send(input)}))
-            if(hub.key.isNotBlank() && job==null) IconButton(voice,Modifier.testTag("search_modal_ai_action_button")) {
-                Icon(Icons.Rounded.Mic,"Voice",tint=blue)
-            }
             if(job==null) IconButton({send(input)},Modifier.testTag("chat_send")
                 .background(if(input.isBlank()) blue.copy(.08f) else red, RoundedCornerShape(24.dp)),
                 enabled=hub.ready && input.isNotBlank()) {

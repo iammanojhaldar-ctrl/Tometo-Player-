@@ -31,7 +31,7 @@ import kotlinx.coroutines.delay
 internal fun safePosition(x:Float,y:Float) = Offset(x.coerceIn(0f,1f), y.coerceIn(0f,1f))
 
 @Composable
-fun PetLayer(state:PlaybackUiState,large:Boolean,roam:Boolean,top:Dp,bottom:Dp,reset:Int,atStart:Boolean=false,onTap:()->Unit) {
+fun PetLayer(state:PlaybackUiState,large:Boolean,roam:Boolean,top:Dp,bottom:Dp,reset:Int,atStart:Boolean=false) {
     val density=LocalDensity.current
     val context=LocalContext.current
     val motion=remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE,1f)>0f }
@@ -111,7 +111,7 @@ fun PetLayer(state:PlaybackUiState,large:Boolean,roam:Boolean,top:Dp,bottom:Dp,r
             if (asleep) Text("z Z",color=LocalTometoPalette.current.text15,
                 fontWeight=FontWeight.Bold,modifier=Modifier.align(Alignment.TopEnd))
             TometoMascotButton(state.isPlaying,state.isBuffering,state.positionMs,
-                onClick={touch++;onTap()},buttonSize=side,speed=state.playbackSpeed,sleeping=asleep,
+                onClick={touch++},buttonSize=side,speed=state.playbackSpeed,sleeping=asleep,
                 energy=when(state.currentTrack?.genre) {
                     "Chillstep","Bengali","Neo-Soul","Ambient Pop" -> .82f
                     "Electronic","Bhojpuri" -> 1.26f

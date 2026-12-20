@@ -30,7 +30,7 @@ class LayoutTest {
             TometoMusicTheme {
                 NowPlayingScreen(state,PaddingValues(0.dp),{actions.add("play")},{actions.add("prev")},
                     {actions.add("next")},{position=it},{actions.add("shuffle")},{actions.add("repeat")},
-                    {actions.add("like")},{actions.add("timer")},{actions.add("ai")},{actions.add("queue")})
+                    {actions.add("like")},{actions.add("timer")},{actions.add("queue")})
             }
         }
         screen.onNodeWithTag("hero_cover_zoom_button").assertDoesNotExist()

@@ -48,7 +48,7 @@ private suspend fun capture():String {
 }
 
 @Composable
-fun Identify(find:(String)->Unit,pill:Boolean=false) {
+fun Identify(find:(String)->Unit,live:Boolean=false) {
     val scope=rememberCoroutineScope()
     var job by remember { mutableStateOf<Job?>(null) }
     var message by remember { mutableStateOf("") }
@@ -67,14 +67,15 @@ fun Identify(find:(String)->Unit,pill:Boolean=false) {
     }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { onPauseOrDispose { job?.cancel() } }
     val tap:()->Unit={
-        if(job!=null) job?.cancel() else permission.launch(android.Manifest.permission.RECORD_AUDIO)
+        if(job!=null) job?.cancel()
+        else if(live) message="End Tometo Live to free the microphone."
+        else permission.launch(android.Manifest.permission.RECORD_AUDIO)
     }
     val label=if(job==null) "Identify Music" else "Stop listening"
-    if(pill) Button(tap,Modifier.testTag("identify_music"),contentPadding=androidx.compose.foundation.layout.PaddingValues(androidx.compose.ui.unit.Dp(10f))) {Text(label)}
-    else IconButton(tap,Modifier.testTag("identify_music")) {
+    IconButton(tap,Modifier.testTag("identify_music")) {
         Icon(if(job==null) Icons.Rounded.GraphicEq else Icons.Rounded.Stop,label,
             tint=com.example.ui.theme.LocalTometoPalette.current.accent5)
     }
     val context=androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(message) { if(message.isNotBlank()) android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show() }
+    LaunchedEffect(message) { if(message.isNotBlank()) android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show(); message="" }
 }
