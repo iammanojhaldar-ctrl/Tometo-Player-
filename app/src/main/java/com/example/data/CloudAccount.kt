@@ -169,6 +169,9 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
                     "mailer" -> "Email delivery is not enabled for this address."
                     "slow" -> "Too many requests. Try again later."
                     "unlock" -> "Check your recovery passphrase and backup."
+                    "family_device" -> "This is not the registered admin device."
+                    "family_private" -> "Turn off private listening for sharing."
+                    "family_changed" -> "Recipient changed. Refresh and consent again."
                     else -> "Cloud unavailable. Local library is safe. Retry later."
                 } }
                 finally { busy=false }
@@ -277,7 +280,7 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
     private fun clearSession() {
         switching=true
         prefs.edit().remove("uid").remove("refresh").remove("email").remove("pkce").remove("guest").apply()
-        uid=""; email=""; access=""; expiry=0L
+        uid=""; email=""; access=""; expiry=0L; family=null; clearFamilyReveal()
     }
     fun logout() = runCloud {
         try {
@@ -345,6 +348,59 @@ class CloudAccount(private val app:Context,private val db:MusicDatabase,
         request("/rest/v1/key_backups",JSONObject().put("user_id",id).put("sealed_key",sealed))
         prefs.edit().putString(lastKey,digest(key)).apply()
     }
+    // Family sharing is separate from automatic recovery backups and never runs in background sync.
+    var family by mutableStateOf<FamilyStatus?>(null)
+        private set
+    var familyRevealed by mutableStateOf<String?>(null)
+        private set
+    private var familyRevealEpoch=0L
+    fun clearFamilyReveal() { familyRevealEpoch++; familyRevealed=null }
+    private suspend fun familyAction(body:JSONObject):JSONObject =
+        JSONObject(request("/rest/v1/rpc/family_key_action",body))
+    private suspend fun refreshFamily() {
+        family=FamilyStatus.parse(familyAction(JSONObject().put("p_action","status")))
+    }
+    fun openFamily()=runCloud { authorize(); clearFamilyReveal(); refreshFamily() }
+    fun registerFamilyDevice()=runCloud {
+        authorize()
+        check(family?.admin==true) { "auth" }
+        val publicKey=withContext(Dispatchers.IO){FamilyKeyCrypto.publicKey(uid)}
+        familyAction(JSONObject().put("p_action","register").put("p_public",publicKey))
+        refreshFamily()
+        status="Admin device registered."
+    }
+    // Call only from the affirmative, explicit confirmation button in the family sharing dialog.
+    fun shareFamilyKey(recipient:FamilyRecipient,key:String)=runCloud {
+        authorize()
+        check(!privateMode.value) { "family_private" }
+        check(family?.recipient==recipient) { "family_changed" }
+        val envelope=withContext(Dispatchers.Default) { FamilyKeyCrypto.encrypt(uid,recipient,key) }
+        familyAction(JSONObject().put("p_action","share").put("p_recipient",recipient.id)
+            .put("p_public",recipient.publicKey).put("p_envelope",envelope).put("p_consent",1))
+        refreshFamily()
+        status="Key shared with the admin you approved."
+    }
+    fun revokeFamilyKey()=runCloud {
+        authorize()
+        familyAction(JSONObject().put("p_action","revoke"))
+        refreshFamily()
+        status="Sharing revoked. Rotate your provider key if it was already viewed."
+    }
+    fun revealFamilyKey(sender:String)=runCloud {
+        authorize()
+        clearFamilyReveal()
+        check(family?.admin==true) { "auth" }
+        val epoch=familyRevealEpoch
+        val envelope=familyAction(JSONObject().put("p_action","reveal").put("p_sender",sender))
+            .getString("envelope")
+        val revealed=withContext(Dispatchers.IO) { FamilyKeyCrypto.decrypt(sender,uid,envelope) }
+        if(epoch==familyRevealEpoch) {
+            familyRevealed=revealed
+            scope.launch { delay(30000); if(epoch==familyRevealEpoch) clearFamilyReveal() }
+        }
+        status="Key reveal recorded in the audit log."
+    }
+
     private suspend fun backupChangedKey() {
         val key=hub?.key.orEmpty()
         if(!automatic || key.isBlank() || digest(key)==prefs.getString(lastKey,null)) return
